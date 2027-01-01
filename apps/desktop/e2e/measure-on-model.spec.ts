@@ -11,8 +11,8 @@ import { launchApp, lookAgain, projectTab } from './launch';
 import { cameraOf, cameraSettled } from './view';
 
 const ask = async (page: Page, round: unknown) => {
-  await page.getByRole('textbox', { name: 'Message to the assistant' }).fill(`ask this: ${JSON.stringify(round)}`);
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await page.getByRole('textbox', { name: /^(Message to the assistant|Nachricht an den Assistenten)$/ }).fill(`ask this: ${JSON.stringify(round)}`);
+  await page.getByRole('button', { name: /^(Send|Senden)$/ }).click();
   await expect(page.getByTestId('question-card').last()).toBeVisible({ timeout: 30_000 });
 };
 const turnView = async (page: Page, across: number, down: number) => {
@@ -122,6 +122,7 @@ test('pictures of the lines on a scan', async () => {
   const launched = await launchApp({
     isolated: false,
     work,
+    args: ['--lang=de-DE'],
     env: { SOLIDCRAFT_CONTROL_DIR: join(work, 'control'), PARTBUDDY_SOLIDCRAFT_PORT: '7941', PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e', PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]) },
   });
   const { page } = launched;
@@ -140,12 +141,16 @@ test('pictures of the lines on a scan', async () => {
     await projectTab(page, 'structure');
     await page.evaluate((path) => (globalThis as unknown as { partbuddy: { design: { insert(path: string): Promise<unknown> } } }).partbuddy.design.insert(path), scan);
     await expect(page.getByTestId('structure-scan')).toHaveAttribute('data-status', 'ready', { timeout: 90_000 });
+    // The scan is handed over to the chat by then, so its panel is closed (SC-7), and the part stands in the middle.
+    await page.getByTestId('scan-guide-close').click();
+    await page.getByTestId('viewport').hover();
+    await page.keyboard.press('0');
     await cameraSettled(page);
     const round = JSON.parse(process.env.PARTBUDDY_MEASURE_ASK ?? '{}') as { questions: { measures?: { place?: unknown }[] }[] };
     // The same sheet without its places is the card of words alone, as before.
     await ask(page, { questions: round.questions.map((entry) => ({ ...entry, measures: entry.measures?.map((measure) => ({ ...measure, place: undefined })) })) });
     await shot('0-vorher');
-    await page.getByTestId('question-card').last().getByRole('button', { name: 'Answer' }).click();
+    await page.getByTestId('question-card').last().getByRole('button', { name: /^(Answer|Antworten)$/ }).click();
     await ask(page, round);
     await expect(page.getByTestId('measure-ask-label').first()).toBeVisible({ timeout: 30_000 });
     await shot('1-ruhe');
@@ -159,7 +164,7 @@ test('pictures of the lines on a scan', async () => {
     await shot('3-gedreht');
     await page.getByTestId('measure-ask-input').first().fill('154,8');
     await shot('4-eingetragen');
-    await page.getByTestId('question-card').last().getByRole('button', { name: 'Answer' }).click();
+    await page.getByTestId('question-card').last().getByRole('button', { name: /^(Answer|Antworten)$/ }).click();
     await expect(page.getByTestId('measure-ask-label')).toHaveCount(0);
     await expect(page.getByTestId('question-chosen').last()).toContainText('154,8 mm');
   } finally {

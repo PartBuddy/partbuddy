@@ -14,7 +14,7 @@ import { Arrow, STYLE } from './DimensionLines';
 import { overlayRects } from './Dimensions';
 import { leaderStart, stackLabels, type LabelBox, type Segment } from './labelLayout';
 import { bestLook, bestSide, lineBeside, sidesOf } from './measureDrawing';
-import { frameBoxes } from './motion';
+import { frameBoxes, overlays } from './motion';
 import { keeps } from './section';
 
 const noRaycast = () => null;
@@ -32,17 +32,20 @@ interface Around {
   geometry: BufferGeometry;
   others: readonly BufferGeometry[];
   planes: readonly Plane[];
+  jaw: number;
 }
+const jawOf = (size: number) => Math.max(CLEAR, size * 0.015);
 /** Whether nothing shown lies between a place on its surface and an eye in that direction. */
-function seesFrom({ geometry, others, planes }: Around, along: Vector3, at: Vector3, eye: Vector3): boolean {
+function seesFrom({ geometry, others, planes, jaw }: Around, along: Vector3, at: Vector3, eye: Vector3): boolean {
   const hidden = (thing: BufferGeometry, ray: Ray, near: number) => {
     const tree = thing.boundsTree as unknown as MeshBVH | undefined;
     if (!tree) return false;
     if (planes.length === 0 && near === 0) return tree.raycastFirst(ray, DoubleSide) !== null;
     return tree.raycast(ray, DoubleSide).some(({ point, distance }) => distance > near && keeps(planes, point));
   };
-  // On either side of the wall: one of them is the air the caliper's jaw stands in.
-  return [CLEAR, -CLEAR].some((aside) => {
+  // On either side of the wall: one of them is the air the caliper's jaw stands in. A jaw is thick, so one a little farther
+  // out counts too: a near eye sees the widest place of a round thing just behind its edge.
+  return [CLEAR, -CLEAR, jaw, -jaw].some((aside) => {
     const ray = new Ray(at.clone().addScaledVector(along, aside).addScaledVector(eye, CLEAR), eye);
     return !hidden(geometry, ray, 0) && !others.some((other) => other !== geometry && hidden(other, ray, AGAINST));
   });
@@ -134,19 +137,21 @@ export function MeasureAsk({ bodies, planes, color, halo, active: lit }: { bodie
     turned.current = shown.serial;
     const entry = drawn.find(({ line }) => line.key === shown.key);
     if (!entry) return;
-    const { line, way, a, b } = entry;
+    const { line, way, extent, a, b } = entry;
     const { camera } = get();
     const ends = [new Vector3(...line.place.from), new Vector3(...line.place.to)] as const;
     const eye = camera.getWorldDirection(new Vector3()).negate();
-    const sees = (at: Vector3, from: Vector3) => seesFrom({ geometry: line.geometry, others, planes }, way, at, from);
+    const sees = (at: Vector3, from: Vector3) => seesFrom({ geometry: line.geometry, others, planes, jaw: jawOf(line.own) }, way, at, from);
     const inView = [...ends, a, b].every((at) => {
       const p = at.clone().project(camera);
       return Math.abs(p.x) < 0.85 && Math.abs(p.y) < 0.85 && p.z < 1;
     });
     if (inView && Math.abs(way.dot(eye)) < 0.5 && ends.every((at) => sees(at, eye))) return;
     const look = bestLook(line.place, eye, sees);
-    const box = new Box3().setFromPoints([...ends, a, b]);
-    frameBoxes(controls, [box.expandByScalar(Math.max(10, line.own * 0.25))], look);
+    // With the line where it will stand then, and enough round it to tell which part of the thing it is.
+    const then = lineBeside(line.place, extent, sidesOf(way)[bestSide(line.place, extent, look.clone().negate(), null)] as Vector3);
+    const box = new Box3().setFromPoints([...ends, then.a, then.b]);
+    frameBoxes(controls, [box.expandByScalar(Math.max(10, line.own * 0.3))], look, overlays(['view-panels'], true));
   }, [shown, controls, drawn, others, planes, get]);
 
   useFrame(({ camera: any, size, gl }) => {
@@ -173,13 +178,14 @@ export function MeasureAsk({ bodies, planes, color, halo, active: lit }: { bodie
         side: bestSide(line.place, extent, eyeFrom(middle).negate(), seen[line.key] ? side : null),
         behind: [line.place.from, line.place.to].every((place) => {
           const at = new Vector3(...place);
-          return !seesFrom({ geometry: line.geometry, others, planes }, way, at, eyeFrom(at));
+          return !seesFrom({ geometry: line.geometry, others, planes, jaw: jawOf(line.own) }, way, at, eyeFrom(at));
         }),
       };
       next[line.key] = now;
       if (!seen[line.key] || now.side !== side || now.behind !== behind) changed = true;
       const own: Segment = [screen(a), screen(b)];
-      segments.push(own);
+      const ends = [screen(new Vector3(...line.place.from)), screen(new Vector3(...line.place.to))] as const;
+      segments.push(own, [ends[0], own[0]], [ends[1], own[1]]);
       const label = slots.current.get(line.key)?.label;
       if (!label || label.offsetWidth === 0) {
         if (tries.current < 30) {
@@ -191,9 +197,13 @@ export function MeasureAsk({ bodies, planes, color, halo, active: lit }: { bodie
       }
       const at = screen(middle);
       const [width, height] = [label.offsetWidth, label.offsetHeight];
-      // On its line, which it breaks as in a drawing; with its words open, above it, so they do not cover what is measured.
-      const open = active === line.key || Math.hypot(own[0].x - own[1].x, own[0].y - own[1].y) < width + 4 * STYLE.arrowLength;
-      boxes.push({ id: line.key, x: at.x, y: open ? at.y - LIFT - height / 2 : at.y, width, height, anchor: at, along: [own], ...(open ? {} : { own: [own] }) });
+      // On its line, which it breaks as in a drawing; with its words open, or on a short line, beyond it: away from what is measured.
+      const beyond = active === line.key || Math.hypot(own[0].x - own[1].x, own[0].y - own[1].y) < width + 4 * STYLE.arrowLength;
+      const [ox, oy] = [at.x - (ends[0].x + ends[1].x) / 2, at.y - (ends[0].y + ends[1].y) / 2];
+      const far = Math.hypot(ox, oy) || 1;
+      const [nx, ny] = [ox / far, oy / far];
+      const away = LIFT + (Math.abs(nx) * width + Math.abs(ny) * height) / 2;
+      boxes.push({ id: line.key, x: beyond ? at.x + nx * away : at.x, y: beyond ? at.y + ny * away : at.y, width, height, anchor: at, along: [own], ...(beyond ? {} : { own: [own] }) });
     }
     if (changed) setSeen(next);
     // The one being filled in keeps its place, the others make room.
@@ -243,7 +253,7 @@ export function MeasureAsk({ bodies, planes, color, halo, active: lit }: { bodie
         const on = active === line.key;
         const shade = on ? lit : color;
         const opacity = behind ? 0.35 : 1;
-        const width = on ? 2.5 : 1.75;
+        const width = on ? 2 : 1.5;
         const order = on ? 5 : 3;
         const over = out.clone().multiplyScalar(a.distanceTo(new Vector3(...line.place.from)) * 0.08);
         const ends = [
@@ -265,7 +275,7 @@ export function MeasureAsk({ bodies, planes, color, halo, active: lit }: { bodie
             {[line.place.from, line.place.to].map((at, i) => (
               <Html key={`${String(i)}-${String(on)}`} position={at} center zIndexRange={[0, 0]} style={{ pointerEvents: 'none' }}>
                 <span
-                  className={`block rounded-full ${on ? 'size-3' : 'size-2'}`}
+                  className={`block rounded-full ${on ? 'size-2.5' : 'size-1.5'}`}
                   style={{ background: `#${shade.getHexString()}`, boxShadow: `0 0 0 ${String(HALO)}px #${halo.getHexString()}`, opacity }}
                   data-testid="measure-ask-end"
                   aria-hidden
@@ -320,7 +330,7 @@ function AskLabel({ line, on, behind, onward, label, input }: { line: MeasureLin
     <div
       ref={label}
       style={{ visibility: 'hidden' }}
-      className={`pointer-events-auto absolute left-0 top-0 flex w-max flex-col gap-1 rounded-lg border bg-surface-raised p-1 shadow-2 transition-opacity ${on ? 'max-w-60 border-accent' : 'border-dimension/50 hover:border-dimension'} ${behind && !on ? 'opacity-70' : ''}`}
+      className={`pointer-events-auto absolute left-0 top-0 flex w-max flex-col border bg-surface-raised ${on ? 'max-w-60 gap-1 rounded-lg border-accent p-2 shadow-2' : 'rounded-full border-dimension/50 p-0.5 pr-1 shadow-1 hover:border-dimension'}`}
       data-testid="measure-ask-label"
       data-measure={key}
       data-active={on || undefined}
@@ -362,7 +372,8 @@ function AskLabel({ line, on, behind, onward, label, input }: { line: MeasureLin
           inputMode="decimal"
           unit={asked.unit}
           size="sm"
-          className="w-24"
+          // At rest only its number and value, as the figure on a drawing; the frame of a field comes with the focus.
+          className={on ? 'w-28' : 'w-16 [&_[role=group]]:h-6 [&_[role=group]]:border-transparent [&_[role=group]]:bg-transparent'}
           inputRef={input}
           inputTestId="measure-ask-input"
         />

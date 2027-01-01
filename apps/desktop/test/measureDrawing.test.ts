@@ -13,8 +13,9 @@ describe('a dimension line on the model', () => {
       const { a, b } = lineBeside(across, box, out);
       expect(a.distanceTo(b)).toBeCloseTo(100);
       expect(b.clone().sub(a).normalize().x).toBeCloseTo(1);
-      const beyond = out.y !== 0 ? Math.abs(a.y) - 20 : out.z > 0 ? a.z - 30 : -a.z;
-      expect(beyond).toBeGreaterThan(0);
+      // Outside the box, and beyond all of it to this side.
+      expect(Math.max(Math.abs(a.y) - 20, a.z - 30, -a.z)).toBeGreaterThan(0);
+      expect(a.dot(out)).toBeGreaterThan(Math.abs(out.y) * 20 + Math.max(out.z * 30, 0));
     }
   });
 

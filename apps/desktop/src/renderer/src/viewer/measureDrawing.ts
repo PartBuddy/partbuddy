@@ -11,12 +11,17 @@ export interface Extent {
 const AXES = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)] as const;
 const ALIGNED = 0.9999;
 
-/** The four sides a dimension line can stand off to: along the other axes where the size runs along one. */
+/** All round the size, so from wherever one looks a line finds its place beside the thing, not across it. */
+export const SIDES = 24;
+/** The sides a dimension line can stand off to; the first of each quarter along the other axes where the size runs along one. */
 export function sidesOf(along: Vector3): Vector3[] {
   const aligned = AXES.find((axis) => Math.abs(axis.dot(along)) > ALIGNED);
   const u = aligned ? (AXES.find((axis) => axis !== aligned) as Vector3).clone() : along.clone().cross(Math.abs(along.z) < 0.9 ? AXES[2] : AXES[0]).normalize();
   const w = along.clone().cross(u).normalize();
-  return [u, w, u.clone().negate(), w.clone().negate()];
+  return Array.from({ length: SIDES }, (_, i) => {
+    const turn = (2 * Math.PI * i) / SIDES;
+    return u.clone().multiplyScalar(Math.cos(turn)).addScaledVector(w, Math.sin(turn));
+  });
 }
 
 /** The dimension line beside the thing on one side, its ends square over the two places on the surface. */
@@ -36,14 +41,14 @@ export function lineBeside({ from, to, along }: MeasurePlaceOn, { min, max }: Ex
 }
 
 /** A side already taken stays until another is clearly better, so the lines do not jump to and fro while the view turns. */
-const STAY = 0.15;
+const STAY = 0.1;
 
 /** The side on which the line is seen best when looking along `view`: across the view rather than along it, and near the thing. */
 export function bestSide(place: MeasurePlaceOn, extent: Extent, view: Vector3, now: number | null): number {
   const radius = Math.max(1, extent.max.distanceTo(extent.min) / 2);
   let best = { side: 0, score: -Infinity };
   sidesOf(new Vector3(...place.along)).forEach((side, i) => {
-    const score = Math.sqrt(Math.max(0, 1 - side.dot(view) ** 2)) - 0.3 * (lineBeside(place, extent, side).off / radius) - 0.05 * side.dot(view) + (i === now ? STAY : 0);
+    const score = 2 * Math.sqrt(Math.max(0, 1 - side.dot(view) ** 2)) - 0.3 * (lineBeside(place, extent, side).off / radius) - 0.05 * side.dot(view) + (i === now ? STAY : 0);
     if (score > best.score) best = { side: i, score };
   });
   return best.side;
@@ -60,7 +65,8 @@ const STEEP = 0.07;
  */
 export function bestLook({ from, to, along }: MeasurePlaceOn, now: Vector3, sees: (at: Vector3, eye: Vector3) => boolean): Vector3 {
   const way = new Vector3(...along);
-  const [u, w] = sidesOf(way) as [Vector3, Vector3];
+  const sides = sidesOf(way);
+  const [u, w] = [sides[0], sides[SIDES / 4]] as [Vector3, Vector3];
   let best = { look: now.clone(), score: -Infinity };
   for (let i = 0; i < LOOKS; i += 1) {
     const turned = (turn: number) => u.clone().multiplyScalar(Math.cos(turn)).addScaledVector(w, Math.sin(turn));
