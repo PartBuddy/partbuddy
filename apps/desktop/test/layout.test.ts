@@ -23,6 +23,14 @@ describe('resolveLayout', () => {
     expect(resolveLayout(layout(320, 400, { last: 'project' }), 1024)).toMatchObject({ project: { open: true }, assistant: { open: false } });
   });
 
+  it("opens the project panel for a picked face's tools, in a narrow window in place of the chat", () => {
+    const state = layout(320, 400, { last: 'assistant', tools: true });
+    expect(resolveLayout(state, 1024)).toMatchObject({ project: { open: true }, assistant: { open: false } });
+    state.panels.project.open = false;
+    expect(resolveLayout(state, 1440)).toMatchObject({ project: { open: true }, assistant: { open: true } });
+    expect(resolveLayout({ ...state, tools: false }, 1440)).toMatchObject({ project: { open: false }, assistant: { open: true } });
+  });
+
   it('opens the other panel when the one used last is folded', () => {
     const state = layout(320, 400, { last: 'assistant' });
     state.panels.assistant.open = false;

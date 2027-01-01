@@ -21,6 +21,7 @@ import { fitBoxes } from './fitTest';
 import { bodiesBox, faceSection } from './section';
 import { platform } from '../platform';
 import { failureNotice } from '../ui/failure';
+import { useToolPlace } from './FaceTools';
 import { ACTION_ICONS, requestAction, useActionKinds } from './SelectionActions';
 import { DisplayModeList, rowSections, type ToolRow } from './ViewTools';
 
@@ -456,6 +457,8 @@ export function ViewportControls({ bodies }: { bodies: BodyModel[] }) {
     };
   }, []);
 
+  // One face's tools stand in the project panel: no second row of them at the face.
+  const tooled = useToolPlace() !== 'dock';
   const showPick = target === 'pick' && selections.length > 0 && !moved;
   const tools: ContextMenuTool[] = showPick
     ? offers(offerState, 'context', (id) => commandState(id) === true).map((offer) => ({
@@ -475,7 +478,7 @@ export function ViewportControls({ bodies }: { bodies: BodyModel[] }) {
     <>
       {/* Where the menu opens from the keys: the middle of the view. */}
       <span ref={centre} aria-hidden className="pointer-events-none absolute top-1/2 left-1/2 size-0" />
-      {selections.length > 0 && !moved ? (
+      {selections.length > 0 && !moved && !tooled ? (
         <SelectionBar
           bodies={bodies}
           picks={selections}

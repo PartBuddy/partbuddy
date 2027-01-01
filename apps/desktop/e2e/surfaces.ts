@@ -63,6 +63,7 @@ export const SURFACES: Surface[] = [
   { area: '3D-Ansicht', name: 'Druckplatte', file: 'viewer/PlateBar.tsx', open: 'K', states: 'eine/mehrere Platten, passt nicht', steps: ['plate'] },
   { area: '3D-Ansicht', name: 'Maße', file: 'viewer/Dimensions.tsx', open: 'K / T M', states: 'Auswahl, alle, bearbeiten', steps: ['dimensions', 'dimensions-all', 'dimension-edit'], inventory: true },
   { area: '3D-Ansicht', name: 'Auswahl-HUD (Dock)', file: 'viewer/DimensionHud.tsx', open: 'K Fläche/Kante', states: 'Fläche, Kante, Hinweis, eingeklappt', steps: ['dock-hint', 'face-selected', 'edge-selected', 'dimension-preview'], inventory: true },
+  { area: '3D-Ansicht', name: 'Werkzeuge der Fläche (linke Spalte)', file: 'viewer/FaceTools.tsx', open: 'K Fläche', states: 'Liste, Suche, nichts gefunden, Formular', steps: ['face-selected', 'hud-actions', 'action-extrude'], inventory: true },
   { area: '3D-Ansicht', name: 'Aktionen der Auswahl', file: 'viewer/SelectionActions.tsx', open: 'K', states: 'Liste, Feld, Fehler', steps: ['hud-actions', 'action-extrude'], inventory: true },
   { area: '3D-Ansicht', name: 'Funktionsbausteine', file: 'viewer/BlockPanel.tsx', open: 'K Aktion', states: 'Kacheln, Formular, Fehler', steps: ['block-panel', 'block-screw-hole'] },
   { area: '3D-Ansicht', name: 'Schrift-Auswahl (ComboBox)', file: 'viewer/FontChoice.tsx', open: 'K / Tippen', states: 'offen, gefiltert', steps: ['block-text-font'] },
