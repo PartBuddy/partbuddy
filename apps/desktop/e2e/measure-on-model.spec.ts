@@ -10,10 +10,11 @@ import { FakeSolidCraft } from '../test/fakeSolidCraft';
 import { launchApp, lookAgain, projectTab } from './launch';
 import { cameraOf, cameraSettled } from './view';
 
-const ask = async (page: Page, round: unknown) => {
-  await page.getByRole('textbox', { name: /^(Message to the assistant|Nachricht an den Assistenten)$/ }).fill(`ask this: ${JSON.stringify(round)}`);
-  await page.getByRole('button', { name: /^(Send|Senden)$/ }).click();
+const ask = async (page: Page, words: string) => {
+  await page.getByRole('textbox', { name: 'Nachricht an den Assistenten' }).fill(words);
+  await page.getByRole('button', { name: 'Senden', exact: true }).click();
   await expect(page.getByTestId('question-card').last()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('composer-stop')).toHaveCount(0, { timeout: 30_000 });
 };
 const turnView = async (page: Page, across: number, down: number) => {
   const view = await page.getByTestId('viewport').boundingBox();
@@ -146,13 +147,15 @@ test('pictures of the lines on a scan', async () => {
     await page.getByTestId('viewport').hover();
     await page.keyboard.press('0');
     await cameraSettled(page);
-    const round = JSON.parse(process.env.PARTBUDDY_MEASURE_ASK ?? '{}') as { questions: { measures?: { place?: unknown }[] }[] };
+    if ((await page.getByTestId('notice-close').count()) > 0) await page.getByTestId('notice-close').click();
     // The same sheet without its places is the card of words alone, as before.
-    await ask(page, { questions: round.questions.map((entry) => ({ ...entry, measures: entry.measures?.map((measure) => ({ ...measure, place: undefined })) })) });
+    await ask(page, 'Ich brauche einen Ständer dafür (nur Worte)');
     await shot('0-vorher');
-    await page.getByTestId('question-card').last().getByRole('button', { name: /^(Answer|Antworten)$/ }).click();
-    await ask(page, round);
+    await page.getByTestId('question-card').last().getByRole('button', { name: 'Antworten' }).click();
+    await expect(page.getByText('Danke.')).toBeVisible({ timeout: 30_000 });
+    await ask(page, 'Ich brauche einen Ständer dafür');
     await expect(page.getByTestId('measure-ask-label').first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Without a dimension line')).toHaveCount(0);
     await shot('1-ruhe');
     const numbers = page.getByTestId('measure-number');
     for (let i = 0; i < (await numbers.count()); i += 1) {
@@ -164,7 +167,7 @@ test('pictures of the lines on a scan', async () => {
     await shot('3-gedreht');
     await page.getByTestId('measure-ask-input').first().fill('154,8');
     await shot('4-eingetragen');
-    await page.getByTestId('question-card').last().getByRole('button', { name: /^(Answer|Antworten)$/ }).click();
+    await page.getByTestId('question-card').last().getByRole('button', { name: 'Antworten' }).click();
     await expect(page.getByTestId('measure-ask-label')).toHaveCount(0);
     await expect(page.getByTestId('question-chosen').last()).toContainText('154,8 mm');
   } finally {

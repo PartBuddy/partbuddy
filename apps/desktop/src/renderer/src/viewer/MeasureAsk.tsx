@@ -18,8 +18,9 @@ import { frameBoxes, overlays } from './motion';
 import { keeps } from './section';
 
 const noRaycast = () => null;
+const IN_SIGHT = [false, false] as const;
 /** A rim in the view's background colour, as round the measure tool's lines: they run over light and dark alike. */
-const HALO = 1.5;
+const HALO = 1;
 /** From the line to a label beside it, in CSS pixels. */
 const LIFT = 10;
 /** Clear (mm) of the surface a place lies on, to look from it to the eye. */
@@ -54,8 +55,8 @@ function seesFrom({ geometry, others, planes, jaw }: Around, along: Vector3, at:
 interface Seen {
   /** Which of the sides the line stands off to. */
   side: number;
-  /** Both places are behind the thing. */
-  behind: boolean;
+  /** Which of both places lie behind something. */
+  hidden: readonly [boolean, boolean];
 }
 interface Slot {
   label: HTMLElement | null;
@@ -122,10 +123,11 @@ export function MeasureAsk({ bodies, planes, color, halo, active: lit }: { bodie
       lines.map((line) => {
         const way = new Vector3(...line.place.along);
         const extent = line.geometry.boundingBox ?? new Box3().setFromBufferAttribute(line.geometry.getAttribute('position') as never);
-        const { side = 0, behind = false } = seen[line.key] ?? {};
+        const { side = 0, hidden = IN_SIGHT } = seen[line.key] ?? {};
+        const behind = hidden[0] && hidden[1];
         const out = sidesOf(way)[side] as Vector3;
         const { a, b } = lineBeside(line.place, extent, out);
-        return { line, way, extent, side, behind, out, a, b, middle: a.clone().add(b).multiplyScalar(0.5) };
+        return { line, way, extent, side, hidden, behind, out, a, b, middle: a.clone().add(b).multiplyScalar(0.5) };
       }),
     [lines, seen],
   );
@@ -146,7 +148,8 @@ export function MeasureAsk({ bodies, planes, color, halo, active: lit }: { bodie
       const p = at.clone().project(camera);
       return Math.abs(p.x) < 0.85 && Math.abs(p.y) < 0.85 && p.z < 1;
     });
-    if (inView && Math.abs(way.dot(eye)) < 0.5 && ends.every((at) => sees(at, eye))) return;
+    const flat = (camera as OrthographicCamera).isOrthographicCamera;
+    if (inView && Math.abs(way.dot(eye)) < 0.5 && ends.every((at) => sees(at, flat ? eye : camera.position.clone().sub(at).normalize()))) return;
     const look = bestLook(line.place, eye, sees);
     // With the line where it will stand then, and enough round it to tell which part of the thing it is.
     const then = lineBeside(line.place, extent, sidesOf(way)[bestSide(line.place, extent, look.clone().negate(), null)] as Vector3);
@@ -171,18 +174,19 @@ export function MeasureAsk({ bodies, planes, color, halo, active: lit }: { bodie
     };
     const boxes: LabelBox[] = [];
     const segments: Segment[] = [];
-    for (const { line, way, extent, side, behind, a, b, middle } of drawn) {
+    for (const { line, way, extent, side, hidden, a, b, middle } of drawn) {
       const flat = (camera as OrthographicCamera).isOrthographicCamera;
       const eyeFrom = (at: Vector3) => (flat ? view.clone().negate() : camera.position.clone().sub(at).normalize());
+      const covered = (place: readonly [number, number, number]) => {
+        const at = new Vector3(...place);
+        return !seesFrom({ geometry: line.geometry, others, planes, jaw: jawOf(line.own) }, way, at, eyeFrom(at));
+      };
       const now = {
         side: bestSide(line.place, extent, eyeFrom(middle).negate(), seen[line.key] ? side : null),
-        behind: [line.place.from, line.place.to].every((place) => {
-          const at = new Vector3(...place);
-          return !seesFrom({ geometry: line.geometry, others, planes, jaw: jawOf(line.own) }, way, at, eyeFrom(at));
-        }),
+        hidden: [covered(line.place.from), covered(line.place.to)] as const,
       };
       next[line.key] = now;
-      if (!seen[line.key] || now.side !== side || now.behind !== behind) changed = true;
+      if (!seen[line.key] || now.side !== side || now.hidden.some((one, i) => one !== hidden[i])) changed = true;
       const own: Segment = [screen(a), screen(b)];
       const ends = [screen(new Vector3(...line.place.from)), screen(new Vector3(...line.place.to))] as const;
       segments.push(own, [ends[0], own[0]], [ends[1], own[1]]);
@@ -249,7 +253,7 @@ export function MeasureAsk({ bodies, planes, color, halo, active: lit }: { bodie
   if (!attached) return null;
   return (
     <group name="measure-ask">
-      {drawn.map(({ line, way, out, a, b, middle, behind }) => {
+      {drawn.map(({ line, way, out, a, b, middle, hidden, behind }) => {
         const on = active === line.key;
         const shade = on ? lit : color;
         const opacity = behind ? 0.35 : 1;
@@ -265,8 +269,10 @@ export function MeasureAsk({ bodies, planes, color, halo, active: lit }: { bodie
         return (
           <group key={line.key}>
             <Line points={[a, b]} color={halo} lineWidth={width + 2 * HALO} opacity={opacity} renderOrder={order} {...style} />
-            <Line points={ends.flat()} segments color={halo} lineWidth={STYLE.extensionWidth + 2 * HALO} opacity={opacity * 0.8} renderOrder={order} {...style} />
-            <Line points={ends.flat()} segments color={shade} lineWidth={on ? 1.5 : STYLE.extensionWidth} opacity={opacity * (on ? 1 : 0.8)} renderOrder={order + 1} {...style} />
+            {/* Behind the thing they go on faintly, so a place on its far side does not look as if it were on this one. */}
+            <Line points={ends.flat()} segments color={shade} lineWidth={STYLE.extensionWidth} opacity={0.3} renderOrder={order + 1} {...style} />
+            <Line points={ends.flat()} segments color={halo} lineWidth={STYLE.extensionWidth + 2 * HALO} renderOrder={order} {...style} depthTest />
+            <Line points={ends.flat()} segments color={shade} lineWidth={on ? 1.5 : STYLE.extensionWidth} renderOrder={order + 1} {...style} depthTest />
             <Line points={[a, b]} color={shade} lineWidth={width} opacity={opacity} renderOrder={order + 1} {...style} />
             <group visible={!behind}>
               <Arrow tip={tipA} direction={way.clone().negate().toArray()} side={outward} color={shade} onTop />
@@ -275,8 +281,8 @@ export function MeasureAsk({ bodies, planes, color, halo, active: lit }: { bodie
             {[line.place.from, line.place.to].map((at, i) => (
               <Html key={`${String(i)}-${String(on)}`} position={at} center zIndexRange={[0, 0]} style={{ pointerEvents: 'none' }}>
                 <span
-                  className={`block rounded-full ${on ? 'size-2.5' : 'size-1.5'}`}
-                  style={{ background: `#${shade.getHexString()}`, boxShadow: `0 0 0 ${String(HALO)}px #${halo.getHexString()}`, opacity }}
+                  className="block rounded-full"
+                  style={{ width: on ? 10 : 7, height: on ? 10 : 7, background: `#${shade.getHexString()}`, boxShadow: `0 0 0 ${String(HALO)}px #${halo.getHexString()}`, opacity: hidden[i] ? 0.35 : 1 }}
                   data-testid="measure-ask-end"
                   aria-hidden
                 />
@@ -329,8 +335,8 @@ function AskLabel({ line, on, behind, onward, label, input }: { line: MeasureLin
   return (
     <div
       ref={label}
-      style={{ visibility: 'hidden' }}
-      className={`pointer-events-auto absolute left-0 top-0 flex w-max flex-col border bg-surface-raised ${on ? 'max-w-60 gap-1 rounded-lg border-accent p-2 shadow-2' : 'rounded-full border-dimension/50 p-0.5 pr-1 shadow-1 hover:border-dimension'}`}
+      style={{ visibility: 'hidden', padding: on ? 8 : '1px 4px 1px 1px' }}
+      className={`pointer-events-auto absolute left-0 top-0 flex w-max flex-col border bg-surface-raised ${on ? 'max-w-60 gap-1 rounded-lg border-accent shadow-2' : 'rounded-full border-dimension/50 shadow-1 hover:border-dimension'}`}
       data-testid="measure-ask-label"
       data-measure={key}
       data-active={on || undefined}
@@ -373,7 +379,8 @@ function AskLabel({ line, on, behind, onward, label, input }: { line: MeasureLin
           unit={asked.unit}
           size="sm"
           // At rest only its number and value, as the figure on a drawing; the frame of a field comes with the focus.
-          className={on ? 'w-28' : 'w-16 [&_[role=group]]:h-6 [&_[role=group]]:border-transparent [&_[role=group]]:bg-transparent'}
+          style={{ width: on ? 128 : 68 }}
+          className={on ? 'flex-1' : '[&_[role=group]]:[background:transparent] [&_[role=group]]:[border-color:transparent]'}
           inputRef={input}
           inputTestId="measure-ask-input"
         />

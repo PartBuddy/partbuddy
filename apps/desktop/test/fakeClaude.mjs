@@ -628,12 +628,15 @@ if (args[0] === '--version') {
       out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 12 });
       continue;
     }
-    // "ask this: {json}": asks exactly this round and tells what PartBuddy answered (sizes with their place on the model).
-    const round = /ask this: (\{.*\})/s.exec(content)?.[1];
-    if (round) {
-      const asked = await client.callTool({ name: 'partbuddy_ask', arguments: JSON.parse(round) });
+    // PARTBUDDY_MEASURE_ASK (the round as JSON): every message but an answer asks it, "nur Worte" without the places
+    // (pictures of the sheet before and after, e2e/measure-on-model.spec.ts).
+    if (process.env.PARTBUDDY_MEASURE_ASK) {
+      const sheet = JSON.parse(process.env.PARTBUDDY_MEASURE_ASK, (key, value) => (key === 'place' && content.includes('nur Worte') ? undefined : value));
+      const answered = content.includes('answered your questions');
+      const asked = answered ? null : await client.callTool({ name: 'partbuddy_ask', arguments: sheet });
       await client.close();
-      out({ type: 'assistant', message: { content: [{ type: 'text', text: (asked.content ?? []).map((block) => block.text ?? '').join(' ') }] } });
+      const failed = asked?.isError || asked?.content?.[0]?.text?.includes('Without a dimension line') ? asked.content[0].text : null;
+      out({ type: 'assistant', message: { content: [{ type: 'text', text: failed ?? (answered ? 'Danke.' : 'Miss bitte nach, dann passt der Ständer.') }] } });
       out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 12 });
       continue;
     }
