@@ -34,10 +34,16 @@ const vec3 = z.tuple([z.number(), z.number(), z.number()]);
  * The body a scan goes along with once it is turned or moved (scan/follow.ts): the faces of the one fitted to it as they lay
  * then (`FaceMark`), and where the scan lay at that moment, if not where its file puts it.
  */
+const pose = z.array(z.number()).length(16);
+/** A step of the timeline that turned or moved bodies; `motion` column by column, null where its sizes hang on parameters. */
+export const bodyMovesSchema = z.array(z.object({ bodies: z.array(z.string().max(200)).max(500), motion: pose }).strict().nullable()).max(50);
+export type BodyMove = NonNullable<z.infer<typeof bodyMovesSchema>[number]>;
 const scanPlaceSchema = z
   .object({
     faces: z.array(z.object({ name: z.string().max(1000), area: z.number(), centroid: vec3, normal: vec3.optional() }).strict()).min(1).max(100),
-    at: z.array(z.number()).length(16).optional(),
+    at: pose.optional(),
+    /** The body with the faces, by name: it may change so much that none of them is left. */
+    body: z.string().max(200).optional(),
     /** The body it was put into to be seen there (scanSeat.ts), by name; the user can take it out again. */
     seated: z.string().max(200).optional(),
   })
@@ -194,8 +200,8 @@ export const scanAnswers = {
   settled: z.null(),
   /** In the order asked; `miss`: why there is none, for the assistant. */
   places: z.array(z.union([measurePlaceSchema, z.object({ miss: z.string().max(1000) }).strict()])).max(32),
-  /** `putBack`: where what broke off was put back, so the scan there was never scanned. `seated`: the body it is shown sitting in now. */
-  sizes: z.array(z.object({ id: scanIdSchema, min: vec3, max: vec3, triangles: z.number(), putBack: z.array(z.object({ min: vec3, max: vec3 })), seated: z.string().optional() })).max(MAX_SCANS),
+  /** `putBack`: where what broke off was put back, so the scan there was never scanned. `seated`: the body it is shown sitting in now. `lost`: its body changed so much that where the scan belongs is not known. */
+  sizes: z.array(z.object({ id: scanIdSchema, min: vec3, max: vec3, triangles: z.number(), putBack: z.array(z.object({ min: vec3, max: vec3 })), seated: z.string().optional(), lost: z.literal(true).optional() })).max(MAX_SCANS),
   /** `open`: the side of the whole part nothing was scanned of. `designed`: the mesh of a CAD program, not a scan (scanCad.ts). */
   faces: z.object({
     faces: z.array(z.object({ surface: surfaceSchema, point: vec3, spread: z.number(), hollow: z.boolean(), round: z.number(), area: z.number().optional(), putBack: z.number() })).max(50),

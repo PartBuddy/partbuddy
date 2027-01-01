@@ -1,4 +1,4 @@
-import type { PieceResult, PocketResult, ScanAsk, ScanControl, ScanEntry, ScanFollows, ScanFreeformRequest, ScanFreeformResult, ScanInsertRequest, ScanInsertResult, ScanSketchRequest, ScanSketchResult } from './scan';
+import type { BodyMove, PieceResult, PocketResult, ScanAsk, ScanControl, ScanEntry, ScanFollows, ScanFreeformRequest, ScanFreeformResult, ScanInsertRequest, ScanInsertResult, ScanSketchRequest, ScanSketchResult } from './scan';
 import type { AcceptedFinding } from './acceptedFindings';
 import type { AssemblyPlan } from './assembly';
 import type {
@@ -377,6 +377,8 @@ export interface PartBuddyApi {
     control(id: string, control: ScanControl | null): Promise<void>;
     /** Notes the body a scan goes along with from now on. */
     follow(id: string, follows: ScanFollows | null): Promise<void>;
+    /** The steps of the timeline that turned or moved bodies, in their order. */
+    moves(): Promise<(BodyMove | null)[]>;
     /** Cuts the fit hull of a scan (an STL in millimetres) out of a body, one undoable step. */
     pocket(body: string, stl: Uint8Array): Promise<PocketResult>;
     /** Keeps a cut through a scan as a sketch of the design, or as a body too, one undoable step. */

@@ -44,6 +44,11 @@ async function arrived(page: Page): Promise<number[]> {
     last = now;
   }
 }
+/** The camera stands where it stood: sent to the place it is at, its last hundredths of a millimetre may settle anew. */
+function unmoved(now: number[], before: number[]): void {
+  expect(now).toHaveLength(before.length);
+  expect(Math.max(...now.map((value, i) => Math.abs(value - (before[i] ?? Infinity))))).toBeLessThan(0.01);
+}
 /** Both tips of a size's dimension line on the page. */
 const tipsOf = (page: Page, key: string) =>
   page.evaluate((name) => {
@@ -176,7 +181,7 @@ test('sizes the assistant asks for stand as dimension lines on the model, filled
     await card.getByTestId('measure-number').first().click();
     await widthHere.click();
     for (let i = 0; i < 5; i += 1) {
-      expect(await drawnFrom(page)).toEqual(stood);
+      unmoved(await drawnFrom(page), stood);
       await page.waitForTimeout(60);
     }
     // Turned away by hand, a click into the field that still has the focus brings it back.
@@ -215,7 +220,7 @@ test('sizes the assistant asks for stand as dimension lines on the model, filled
     await page.waitForTimeout(100);
     const jumped = await drawnFrom(page);
     await page.waitForTimeout(400);
-    expect(await drawnFrom(page)).toEqual(jumped);
+    unmoved(await drawnFrom(page), jumped);
     expect(jumped).not.toEqual(still);
     await inFullSight(page, '0.2');
     await page.emulateMedia({ reducedMotion: 'no-preference' });

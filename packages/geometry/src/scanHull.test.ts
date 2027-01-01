@@ -1,10 +1,10 @@
-import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, Matrix4, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { describe, expect, it } from 'vitest';
 
 import { parseScan, type ScanMesh } from './scan';
 import { facetsOf, findTable, withoutTriangles } from './scanEdit';
-import { CUBES, HULL_TRIANGLES, layered, pocketRoom, scanHull, writeStl } from './scanHull';
+import { CUBES, HULL_TRIANGLES, layered, fittingPlace, pocketRoom, scanHull, writeStl } from './scanHull';
 import { crossingCorners } from './meshCrossings';
 import { random } from './scanSurface';
 import { boxOnTable, noisyLever, wavySheet } from './testShapes';
@@ -130,6 +130,23 @@ describe('scanHull', () => {
     expect(beside?.least).toBeGreaterThan(0.3);
     expect(beside?.tight).toHaveLength(0);
     expect(pocketRoom(box, { ...walls, positions: walls.positions.map((value) => value * 9) }, 0.4)).toBeNull();
+  });
+
+  it('finds the motion that lays the scan into its turned pocket, and none where it runs into the body', async () => {
+    const { mesh } = await scanHull(box, { clearance: 0.4, opening: null, bridge: 6 });
+    // A block round the hull, its pocket turned inside out, all turned by 25° and moved.
+    const size = 200;
+    const corners = Float32Array.from([0, 1, 2, 3, 4, 5, 6, 7].flatMap((i) => [i & 1 ? size : -size, i & 2 ? size : -size, i & 4 ? size : -size]));
+    const sides = [0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 1, 4, 1, 5, 4, 2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5];
+    const turn = new Matrix4().makeRotationX(0.436).setPosition(3, 4, 5);
+    const holder = { positions: Float32Array.from([...corners, ...mesh.positions]), index: Uint32Array.from([...sides, ...mesh.index.slice().reverse().map((v) => v + 8)]) };
+    const turned = { ...holder, positions: new Float32Array(new BufferAttribute(holder.positions, 3).applyMatrix4(turn).array) };
+    expect(fittingPlace(box, turned, [new Matrix4(), turn, new Matrix4().makeRotationX(0.436)])?.motion).toBe(1);
+    expect(fittingPlace(box, turned, [new Matrix4()])).toBeNull();
+    // Lying on a plate it is held by nothing.
+    const { min } = new Box3().setFromBufferAttribute(new BufferAttribute(box.positions, 3));
+    const plate = { positions: corners.map((value, i) => (i % 3 === 2 && value > 0 ? min.z - 0.2 : value)), index: Uint32Array.from(sides) };
+    expect(fittingPlace(box, plate, [new Matrix4()])).toBeNull();
   });
 
   it('writes an STL that reads back the same', async () => {

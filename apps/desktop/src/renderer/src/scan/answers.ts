@@ -5,7 +5,7 @@ import type { FormAsk, ScanAsk } from '../../../shared/scan';
 import { useStudio } from '../state/store';
 import { findPlaces } from '../assistant/measureLines';
 import { attach, BUILT, mirrored, offerRestore } from './actions';
-import { seatedIn, seatInto, settled, unseat } from './follow';
+import { isLost, seatedIn, seatInto, settled, unseat } from './follow';
 import { scanPicture } from './picture';
 import { askScanWorker } from './worker';
 
@@ -31,7 +31,7 @@ export async function answerScan(ask: ScanAsk): Promise<unknown> {
     return scans.flatMap((entry) => {
       const { id, geometry, triangles, putBack } = entry;
       const seated = seatedIn(entry);
-      return geometry?.boundingBox ? [{ id, min: geometry.boundingBox.min.toArray(), max: geometry.boundingBox.max.toArray(), triangles, putBack, ...(seated === undefined ? {} : { seated }) }] : [];
+      return geometry?.boundingBox ? [{ id, min: geometry.boundingBox.min.toArray(), max: geometry.boundingBox.max.toArray(), triangles, putBack, ...(seated === undefined ? {} : { seated }), ...(isLost(entry) ? { lost: true } : {}) }] : [];
     });
   if (ask.ask === 'standing') {
     const found = await Promise.all(ask.bodies.map(async (name) => ({ name, model: (await mirrored(name, ask.revision))?.model })));

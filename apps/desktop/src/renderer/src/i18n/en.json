@@ -1086,6 +1086,7 @@
   "scan": {
     "title": "3D scans",
     "count": "{count, plural, one {# 3D scan} other {# 3D scans}}",
+    "lost": "The scan \"{name}\" no longer shows where it sits in the changed part. It may lie in the wrong place now. The assistant can put it in.",
     "kind": "3D scan",
     "load": "Load scan or model as template …",
     "loaded": "Loaded the scan \"{name}\": {size} mm, {triangles} triangles. It is a template to measure and is not printed.",

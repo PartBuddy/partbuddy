@@ -155,6 +155,7 @@ const PARITY: Record<InvokeChannel, Parity> = {
   [invokeChannels.scanKeep]: { reason: SCANS },
   [invokeChannels.scanSave]: { reason: FILES },
   [invokeChannels.scanControl]: { reason: 'the control measure is what the user took on the real part' },
+  [invokeChannels.scanMoves]: { reason: 'the view reads where a scan belongs; the assistant has timeline.inspect' },
   [invokeChannels.scanFollow]: { reason: 'carries what the view found while it answered partbuddy_scan' },
   [invokeChannels.assemblyGet]: { tool: 'partbuddy_assembly' },
   [invokeChannels.designPrintFaces]: { reason: READ },

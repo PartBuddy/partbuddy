@@ -351,6 +351,15 @@ if (args[0] === '--version') {
       out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 12 });
       continue;
     }
+    // "Run the steps [json]": these commands in one batch, as when one answer turns and reshapes a body.
+    if (content.includes('Run the steps ')) {
+      const commands = JSON.parse(content.slice(content.indexOf('Run the steps ') + 'Run the steps '.length).trim());
+      const told = await client.callTool({ name: 'batch', arguments: { commands } });
+      await client.close();
+      out({ type: 'assistant', message: { content: [{ type: 'text', text: `Steps: ${told.isError ? `failed ${(told.content ?? []).map((block) => block.text ?? '').join(' ')}` : 'done'}` }] } });
+      out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 12 });
+      continue;
+    }
     // "Measure the bodies": SolidCraft's measure of every body, as it answers.
     if (content.includes('Measure the bodies')) {
       const measured = await client.callTool({ name: 'measure', arguments: {} });
