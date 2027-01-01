@@ -706,7 +706,7 @@ test('a holder built askew round a scan stands on the table by itself once the a
     await cameraSettled(page);
     await page.screenshot({ path: test.info().outputPath(`${name}.png`) });
   };
-  type Bridge = { partbuddy: { project: { import(path: string): Promise<unknown> }; design: { insert(path: string): Promise<unknown>; undo(): Promise<void>; redo(): Promise<void>; setPrintFace(body: string, point: number[]): Promise<void>; printFaces(): Promise<Record<string, string>> } } };
+  type Bridge = { partbuddy: { project: { import(path: string): Promise<unknown> }; design: { insert(path: string): Promise<unknown>; undo(): Promise<void>; redo(): Promise<void>; setPrintFace(body: string, point: number[], face: string): Promise<void>; printFaces(): Promise<Record<string, string>> } } };
   try {
     await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
     await page.evaluate((path) => (globalThis as unknown as Bridge).partbuddy.project.import(path), design);
@@ -716,7 +716,7 @@ test('a holder built askew round a scan stands on the table by itself once the a
     await expect(scan).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
     await page.getByTestId('scan-guide-close').click();
     // It prints on its side: that is another thing than how it stands.
-    await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.setPrintFace('Holder', [25, 0, 0]));
+    await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.setPrintFace('Holder', [25, 0, 0], 'F1:+x'));
     const printFaces = () => page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.printFaces());
     const face = await printFaces();
     expect(Object.keys(face)).toEqual(['Holder']);
@@ -741,7 +741,7 @@ test('a holder built askew round a scan stands on the table by itself once the a
       return { min: numbers('min'), max: numbers('max') };
     };
     const askew = await lies();
-    expect(await scanned({ action: 'pocket', body: 'Holder', opening: 'top' })).toContain('Say with `stands`');
+    expect(await scanned({ action: 'pocket', body: 'Holder', opening: 'top' })).toContain('Say with stands');
     const way = [0, Math.sin((25 * Math.PI) / 180), -Math.cos((25 * Math.PI) / 180)];
     const answer = await scanned({ action: 'pocket', body: 'Holder', opening: 'top', stands: 'table', down: way });
     expect(answer).toMatch(/Measured: at least 0\.\d+ mm of room/);
