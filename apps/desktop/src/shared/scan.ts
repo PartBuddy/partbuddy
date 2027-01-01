@@ -55,7 +55,7 @@ export const scanEntrySchema = z
     /** Of a 3MF with several parts: the chosen one by its place in the file, or all of them. */
     part: scanPartSchema.optional(),
     follows: scanFollowsSchema.optional(),
-    /** What it was called before others were merged into it. */
+    /** What it was called before others were merged into it; empty once the user named the whole. */
     was: z.string().max(200).optional(),
   })
   .strict();

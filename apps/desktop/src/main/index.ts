@@ -1831,8 +1831,8 @@ if (!app.requestSingleInstanceLock()) {
       await settle;
       return findScan(folder, id);
     });
-    bridge.handle(invokeChannels.scanRename, ({ id, name, merged = false }) => {
-      renameScan(scanHome(id), id, name, merged);
+    bridge.handle(invokeChannels.scanRename, ({ id, name, as }) => {
+      renameScan(scanHome(id), id, name, as);
       scansChanged();
       return undefined;
     });

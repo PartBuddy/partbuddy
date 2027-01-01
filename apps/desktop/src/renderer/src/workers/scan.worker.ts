@@ -53,7 +53,7 @@ export type ScanCall =
   | { call: 'halves'; scan: string }
   | { call: 'check'; scan: string }
   /** Takes what the scan and `others`, or its own halves, were joined to. */
-  | { call: 'merged'; scan: string; others?: string[]; mesh: ScanMesh }
+  | { call: 'merged'; scan: string; others?: string[]; /** It becomes the whole with this, and was one side before. */ whole?: boolean; mesh: ScanMesh }
   /** The scan from above, `room` mm wider, for a drawer insert; `insertRoom` measures the room it got there, cut at `at`. */
   | { call: 'outline'; scan: string; room: number }
   | { call: 'insertRoom'; scan: string; positions: Float32Array; index: Uint32Array; at: number; offset: [number, number]; room: number }
@@ -70,8 +70,8 @@ export interface ScanMarked {
   /** The clicked piece was marked and is no longer. */
   kept?: true;
 }
-/** A changed scan; `undo`: whether an earlier state is left; `unscaled`: the edit taken back was a `scale`; `unmerged`: it was joined with those scans; `step`: the one of the guided panel it did; `putBack`: where it was completed. */
-export type ScanEdited = PreparedScan & { undo: boolean; triangles: number; unscaled?: true; unmerged?: string[]; step?: ScanStep; putBack: PutBackBox[] };
+/** A changed scan; `undo`: whether an earlier state is left; `unscaled`: the edit taken back was a `scale`; `unmerged`: it was joined with those scans; `parted`: and is one side again; `step`: the one of the guided panel it did; `putBack`: where it was completed. */
+export type ScanEdited = PreparedScan & { undo: boolean; triangles: number; unscaled?: true; unmerged?: string[]; parted?: boolean; step?: ScanStep; putBack: PutBackBox[] };
 /** A face of the scan and the places of its triangles' corners, to light it up. */
 export type MeasuredFace = Omit<ScanFace, 'triangles'> & { corners: Float32Array; /** The share of it that was put back, not scanned. */ putBack: number };
 export interface ScanAnswers {
@@ -135,7 +135,7 @@ const scope = self as unknown as DedicatedWorkerGlobalScope;
 /** How many edits that keep a copy of the triangles or corners can be taken back; one that moved few corners keeps only those and does not count. */
 const UNDO = 5;
 /** What taking an edit back has to tell besides the scan. */
-type EditNote = Pick<ScanEdited, 'unscaled' | 'unmerged' | 'step'>;
+type EditNote = Pick<ScanEdited, 'unscaled' | 'unmerged' | 'parted' | 'step'>;
 /** The scan thinned out: how many triangles are left, and how far (mm) it then lies off, for 95 % of its corners and at the worst. */
 export interface ScanSmaller {
   triangles: number;
@@ -447,7 +447,7 @@ async function answer(request: ScanCall): Promise<Answer> {
       return { result: checkScan(loaded.mesh, loaded.facets) };
     }
     case 'merged':
-      return edit(loadedOf(request.scan), request.mesh, request.others === undefined ? { step: 'clean' } : { unmerged: request.others, step: 'merge' });
+      return edit(loadedOf(request.scan), request.mesh, request.others === undefined ? { step: 'clean' } : { unmerged: request.others, parted: request.whole ?? false, step: 'merge' });
     case 'smaller': {
       const { mesh, usual, most } = await smallerOf(loadedOf(request.scan), request.within);
       return { result: { triangles: mesh.index.length / 3, usual, most } };

@@ -134,8 +134,10 @@ export function joinScans(id: string, t: TFunction): Promise<void> {
     const others = all ? all.filter((one) => one.laid).map((one) => one.id) : [other];
     setMerge({ joining: true });
     const { mesh, splinters } = laid ? await askMergeWorker({ call: 'join', motion: laid.motion }) : await askMergeWorker({ call: 'joinAll', motions: (all ?? []).map((one) => one.laid && one.laid.motion) });
+    // One that is the whole already keeps its name, whoever gave it.
+    const first = scans.find((scan) => scan.id === id)?.was === undefined;
     // Past this point it cannot be ended: the scan takes the new surface.
-    const merged = await askScanWorker({ call: 'merged', scan: id, others, mesh }, buffersOf(mesh));
+    const merged = await askScanWorker({ call: 'merged', scan: id, others, whole: first, mesh }, buffersOf(mesh));
     await show(id, merged, 'merge', others);
     for (const one of others) useStudio.getState().setScanShown(one, false);
     // By the name of one side nobody would look for the whole.
@@ -143,7 +145,7 @@ export function joinScans(id: string, t: TFunction): Promise<void> {
     const taken = scans.filter((scan) => scan.id !== id).map(({ name }) => name);
     let name = whole;
     for (let n = 2; taken.includes(name); n += 1) name = `${whole} ${String(n)}`;
-    if (scans.find((scan) => scan.id === id)?.was === undefined) await platform().scans.rename(id, name, true);
+    if (first) await platform().scans.rename(id, name, 'whole');
     useStudio.getState().setNotice({ tone: 'success', text: all ? t('scan.merge.doneAll', { count: others.length + 1 }) : t('scan.merge.done', { name: scans.find((scan) => scan.id === other)?.name ?? '', count: splinters }) });
   });
 }
