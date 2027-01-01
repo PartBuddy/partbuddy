@@ -125,6 +125,7 @@ describe('tool policy', () => {
     if (!screenshot.allow) expect(screenshot.reason).toContain('Leave out path');
     expect(decide('screenshot', { path: 'new.png', view: 'iso' }).allow).toBe(false);
     expect(decide('screenshot', { view: 'iso', width: 800 })).toEqual({ allow: true });
+    expect(decide('screenshot', { isolate: ['Lid'], opacity: [{ percent: 25, bodies: ['Case'] }] })).toEqual({ allow: true });
     // A skill's document goes by its name.
     expect(decide('skill_reference', { skill: 'solidcraft-modeling', file: 'SKILL.md' })).toEqual({ allow: true });
     expect(decide('skill_reference', { skill: 'solidcraft-modeling' })).toEqual({ allow: true });
