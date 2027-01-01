@@ -565,6 +565,8 @@ test('website pictures', async () => {
       await expect(page.getByTestId('mesh-summary')).toContainText('1 body', { timeout: 60_000 });
       await page.keyboard.press('0');
       await panBesideDock();
+      // "Send" is there while it still works, but then it queues.
+      await expect(page.getByTestId('composer-stop')).toHaveCount(0, { timeout: 3 * 60_000 });
       const box = page.getByRole('textbox', { name: 'Message to the assistant' });
       await box.fill('Make the snap opening 1 mm wider');
       await page.getByTestId('composer-send').click();
@@ -667,8 +669,12 @@ test('website pictures', async () => {
       await page.getByTestId('scan-control-skip').click();
       await cameraSettled(page);
     };
-    // The scan's panel stands left in the view; the part goes beside it.
-    const besidePanel = (out = 470) => pan([0.6, 0.8], [0.76, 0.73], out);
+    // The scan's panel stands left in the view; fitted, the part comes to lie beside it.
+    const besidePanel = async () => {
+      await page.getByTestId('viewport').hover({ position: { x: 600, y: 700 } });
+      await page.keyboard.press('f');
+      await cameraSettled(page);
+    };
     await step('scan-pocket', async () => {
       await design('Lever holder', [
         { command: 'solid.box', params: { length: 86, width: 46, height: 14, corner: [-24, -23, -4], operation: 'new', body_name: 'Holder' } },
@@ -680,7 +686,7 @@ test('website pictures', async () => {
       await expect(page.getByTestId('scan-hull')).toBeVisible({ timeout: 60_000 });
       await page.getByTestId('scan-pocket-cut').click();
       await expect(page.getByTestId('scan-room')).toHaveAttribute('data-state', 'free', { timeout: 120_000 });
-      await besidePanel(800);
+      await besidePanel();
       await clearChanges();
       await panelShot('scan-pocket', 'scan-room', 790);
     });
@@ -697,7 +703,7 @@ test('website pictures', async () => {
       await page.getByTestId('scan-deviation').click();
       await expect(page.getByTestId('scan-deviation-result')).toBeVisible({ timeout: 60_000 });
       await expect(page.getByTestId('scan-worst-mark').first()).toBeVisible();
-      await besidePanel(420);
+      await besidePanel();
       await clearChanges();
       await panelShot('scan-deviation', 'scan-deviation-result', 686);
     });
