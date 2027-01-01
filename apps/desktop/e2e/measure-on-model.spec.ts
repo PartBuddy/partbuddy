@@ -44,11 +44,15 @@ async function arrived(page: Page): Promise<number[]> {
     last = now;
   }
 }
-/** The camera stands where it stood: sent to the place it is at, its last hundredths of a millimetre may settle anew. */
-function unmoved(now: number[], before: number[]): void {
+/** The furthest any of the camera's numbers went. */
+function wayBetween(now: number[], before: number[]): number {
   expect(now).toHaveLength(before.length);
-  expect(Math.max(...now.map((value, i) => Math.abs(value - (before[i] ?? Infinity))))).toBeLessThan(0.01);
+  return Math.max(...now.map((value, i) => Math.abs(value - (before[i] ?? Infinity))));
 }
+/** The camera stands where it stood: sent to the place it is at, its last hundredths of a millimetre may settle anew. */
+const unmoved = (now: number[], before: number[]): void => expect(wayBetween(now, before)).toBeLessThan(0.01);
+/** The camera went somewhere else, far more than it settles by where it stands. */
+const moved = (now: number[], before: number[]): void => expect(wayBetween(now, before)).toBeGreaterThan(0.1);
 /** Both tips of a size's dimension line on the page. */
 const tipsOf = (page: Page, key: string) =>
   page.evaluate((name) => {
@@ -168,7 +172,7 @@ test('sizes the assistant asks for stand as dimension lines on the model, filled
     await page.keyboard.type('12,5', { delay: 40 });
     await expect(heightHere).toBeFocused();
     await expect(heightHere).toHaveValue('12,5');
-    expect(await drawnFrom(page)).not.toEqual(leaving);
+    moved(await drawnFrom(page), leaving);
     await arrived(page);
     await inFullSight(page, '0.2');
     await heightHere.fill('');
@@ -221,7 +225,7 @@ test('sizes the assistant asks for stand as dimension lines on the model, filled
     const jumped = await drawnFrom(page);
     await page.waitForTimeout(400);
     unmoved(await drawnFrom(page), jumped);
-    expect(jumped).not.toEqual(still);
+    moved(jumped, still);
     await inFullSight(page, '0.2');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
 
