@@ -1,5 +1,5 @@
 import { IconAlertCircle, IconAlertTriangle, IconCheck, IconChevronRight, IconLock } from '@tabler/icons-react';
-import { useRef, useState, type ContextType, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ContextType, type KeyboardEvent, type MouseEvent, type ReactNode, type Ref, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -58,7 +58,7 @@ const iconClass = 'inline-flex size-icon shrink-0 items-center justify-center *:
 export const menuHeadingClass = 'px-2 pt-2 pb-1 text-sm font-menu-heading text-text';
 
 /** The menu popover; `placement` and the rest as React Aria's popover. */
-export function MenuPopover({ className, offset = POPOVER_OFFSET, ...props }: Omit<PopoverProps, 'className'> & { className?: string }) {
+export function MenuPopover({ className, offset = POPOVER_OFFSET, ...props }: Omit<PopoverProps, 'className'> & { className?: string; ref?: Ref<HTMLElement> }) {
   return <Popover offset={offset} {...props} className={`${menuPopoverClass} ${className ?? ''}`} />;
 }
 
@@ -388,13 +388,27 @@ export function ContextMenu({
   testId?: string;
 }) {
   const point = useRef<HTMLSpanElement>(null);
-  const { anchor } = menu;
+  const popover = useRef<HTMLElement>(null);
+  const { anchor, close } = menu;
+  // An open tooltip (a symbol's, or one left under the menu) takes Escape on the document before the menu hears it, so
+  // the menu needed a second Esc. The window hears it first; in a submenu (outside this popover) the key stays its own.
+  useEffect(() => {
+    if (anchor === null) return;
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape' && popover.current?.contains(event.target as Node) && document.querySelector('[role="tooltip"]')) close();
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [anchor, close]);
   return (
     <>
       {anchor && anchor !== 'element'
         ? createPortal(<span ref={point} aria-hidden className="pointer-events-none fixed size-0" style={{ left: anchor.x, top: anchor.y }} />, document.body)
         : null}
       <MenuPopover
+        ref={popover}
         triggerRef={anchor === 'element' ? triggerRef : point}
         isOpen={anchor !== null}
         onOpenChange={(open) => {
