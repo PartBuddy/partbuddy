@@ -1006,6 +1006,15 @@
       "way": "Direction",
       "axis": "Axis"
     },
+    "openings": {
+      "web": "Wall between cells",
+      "rim": "Distance to the edge",
+      "depth": "Depth",
+      "through": "All the way through",
+      "deep": "Recess only",
+      "skin": "Only {left} mm are left behind it; under {least} mm that prints poorly. Cut less deep or all the way through.",
+      "reroll": "Shuffle"
+    },
     "count": "Count (incl. original)",
     "invalid": "Type a number",
     "actionReady": "Preview in the view – {enter} builds it, {esc} cancels",
@@ -1048,6 +1057,8 @@
       "copyOutside": "Not every copy lies on the part – use fewer copies, a smaller spacing or another direction.",
       "needs073": "This needs SolidCraft 0.73 or newer.",
       "noSplit": "The second body does not split the first – move it so it reaches into it or goes through it.",
+      "noCell": "No whole cell fits this face – use smaller cells or less distance to the edge.",
+      "manyCells": "That would be over 1000 cells, more than SolidCraft cuts at once – use larger cells.",
       "other": "SolidCraft cannot build it like this – try another value.",
       "details": "Details"
     },

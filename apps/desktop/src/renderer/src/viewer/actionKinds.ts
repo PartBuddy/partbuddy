@@ -240,6 +240,10 @@ export function startSize(kind: ActionKind, printer: FitPrinter, facingBed: bool
   }
 }
 
+/** A pattern of openings at first (own choice: a rim and webs of three lines and more print firm): the rim round the face and the wall between cells. */
+export const OPENINGS_RIM = 3;
+export const openingsWeb = (size: number, printer: FitPrinter) => round3(Math.max(1.2, size / 5, minimumWall(printer.nozzle)));
+
 /** A word on the size typed, said under the field before anything is built; `refuse` keeps it from being built. */
 export type ActionNote =
   /**
@@ -259,6 +263,29 @@ export type ActionNote =
   | { note: 'wallLines'; line: number; better: number }
   /** The shell's flat floor or lid, as thick as its walls, under the print check's floor of `layers` layers. */
   | { note: 'floorThin'; least: number; layers: number; better: number };
+
+/** What is wrong with a wall of this size: under the narrowest line it does not print, under two lines poorly. */
+export function wallNote(size: number, printer: FitPrinter): ActionNote | null {
+  const better = snapSize('wall', size, printer);
+  const least = thinnestLine(printer.nozzle);
+  const two = minimumWall(printer.nozzle);
+  // Under a limit by more than the print check's own tolerance (CHECK_SLACK), as the check would report it.
+  if (size < least - CHECK_SLACK) return { note: 'wallNoPrint', least, better, refuse: true };
+  return size < two - CHECK_SLACK ? { note: 'wallThin', least: two, better } : null;
+}
+
+/**
+ * How deep a pattern of openings is cut into a wall `wall` thick: null is all the way through, a hundredth more so no skin
+ * is left. `skin`: what a pocket leaves behind it, when that is too thin to print well. Null for a depth that is none.
+ */
+export function openingsDepth(typed: number | null, wall: number, printer: FitPrinter): { depth: number; skin?: { left: number; least: number } } | null {
+  if (typed !== null && !(typed >= printer.layer - CHECK_SLACK && typed <= wall + THROUGH)) return null;
+  if (typed === null || typed > wall - THROUGH) return wall > 0 ? { depth: round3(wall + THROUGH) } : null;
+  const left = round3(wall - typed);
+  const least = minimumWall(printer.nozzle);
+  return { depth: typed, ...(left < least - CHECK_SLACK ? { skin: { left, least } } : {}) };
+}
+const THROUGH = 0.01;
 
 export interface ActionPlan {
   /** The size sent to SolidCraft: the hole's drilled diameter, otherwise the size typed. */
@@ -295,15 +322,11 @@ export function actionPlan(kind: ActionKind, size: number, bodies: BodyModel[], 
     }
     case 'shell': {
       const better = snapSize('wall', size, printer);
-      const least = thinnestLine(printer.nozzle);
-      // Under a limit by more than the print check's own tolerance (CHECK_SLACK), as the check would report it.
-      if (size < least - CHECK_SLACK) return { size, notes: [{ note: 'wallNoPrint', least, better, refuse: true }] };
-      const notes: ActionNote[] = [];
+      const wall = wallNote(size, printer);
+      if (wall && 'refuse' in wall) return { size, notes: [wall] };
+      const notes: ActionNote[] = wall ? [wall] : [];
       // On the grid of lines and at least two of them: snapSize leaves it as it is (designFit.ts, the check's minimumWall).
-      if (Math.abs(better - size) > 1e-6) {
-        const two = minimumWall(printer.nozzle);
-        notes.push(size < two - CHECK_SLACK ? { note: 'wallThin', least: two, better } : { note: 'wallLines', line: lineWidth(printer), better });
-      }
+      if (!wall && Math.abs(better - size) > 1e-6) notes.push({ note: 'wallLines', line: lineWidth(printer), better });
       // A shell keeps its flat floor and lid at the same thickness; the check holds those to minimumFloor (layers).
       const floor = minimumFloor(printer.layer);
       if (size < floor - CHECK_SLACK && keepsFlat(bodies, picks, down)) // Layers rounded to a tenth, as the check says them (printCheck.ts thinWall).

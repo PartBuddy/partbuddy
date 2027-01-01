@@ -36,14 +36,6 @@ const mm = (value: number) => `${Number(value.toFixed(6))} mm`;
  * body (`face_body`) into it alone (`targets`), which on a free face takes and adds what press-pull did (7200 / 8800 mm³).
  */
 const COMBINE = { combineJoin: 'join', combineCut: 'cut', combineIntersect: 'intersect' } as const;
-/**
- * A pattern of openings (run headless with SolidCraft 0.58.0 on 2026-12-12, a shelled box's 2 mm wall stayed closed): whole
- * cells only, a rim of 3 mm round the face and the walls between cells a fifth of a cell, at least 1.2 mm (own choice:
- * a rim and webs of three lines and more print firm).
- */
-const GRID_RIM = 3;
-const gridWeb = (size: number) => Math.max(1.2, size / 5);
-
 export function commandOf(action: DesignAction): Step {
   const body = action.body;
   switch (action.action) {
@@ -108,17 +100,20 @@ export function commandOf(action: DesignAction): Step {
       return { command: 'solid.pattern.circular', params: { bodies: [body], axis: { face: action.points[0] }, count: action.count, join: true } };
     case 'honeycomb':
     case 'voronoi':
+      // Whole cells only (run headless with SolidCraft 0.58.0 on 2026-12-12: a shelled box's 2 mm wall stayed closed).
       // On the sketch alternativesOf makes on the face first: the last one, which cell_grid takes without `sketch`.
       return {
         command: 'solid.cell_grid',
         params: {
           shape: action.action === 'honeycomb' ? 'hexagon' : 'voronoi',
           size: mm(action.size),
-          web: mm(gridWeb(action.size)),
+          web: mm(action.web),
           depth: mm(action.depth),
           direction: 'negative',
           clip: 'whole',
-          margin: mm(GRID_RIM),
+          margin: mm(action.rim),
+          anchor: action.anchor,
+          ...(action.action === 'voronoi' ? { seed: action.seed } : {}),
           targets: [body],
         },
       };

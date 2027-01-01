@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { ActionService, alternativesOf, assemblySheetSteps, clearanceOf, commandOf, copiesOf, copyName, occurrenceOf, missedPart, offsetHolesOf, paperTemplateSteps, screwBlockedOf, screwReachSteps, sheetNotes } from '../src/main/solidcraft/actions';
 import type { ControlRequester } from '../src/main/solidcraft/mirror';
-import { actionPlan, actionPrint, actionsFor, bedOf, downEdges, repeatStart, startSize, wallBehind, wayVector, type ActionPrint } from '../src/renderer/src/viewer/actionKinds';
+import { actionPlan, actionPrint, actionsFor, bedOf, downEdges, openingsDepth, openingsWeb, repeatStart, startSize, wallBehind, wallNote, wayVector, type ActionPrint } from '../src/renderer/src/viewer/actionKinds';
 import { acrossView, dimensionFor, draggedValue, gripShift, handleOf } from '../src/renderer/src/viewer/dimensionOf';
 import type { BodyModel, Pick } from '../src/renderer/src/state/store';
 import { refusalKind } from '../src/renderer/src/viewer/refusal';
@@ -83,11 +83,12 @@ describe('actions at the selection (M1b-2)', () => {
     expect(alternativesOf({ action: 'extrude', body: 'B', points: [[20, 10, 10]], size: -3 })[0]?.[0]?.params).toEqual({ faces: [[20, 10, 10]], distance: '-3 mm', body: 'B' });
     expect(alternativesOf({ action: 'mirror', body: 'B', points: [[0, 0, 0]] })).toHaveLength(1);
     // A pattern of openings: a sketch on the face, which takes its outline, then the cells as deep as the wall.
-    const grid = alternativesOf({ action: 'voronoi', body: 'Kiste', points: [[0, -20, 15]], size: 8, depth: 2.01 });
+    const grid = alternativesOf({ action: 'voronoi', body: 'Kiste', points: [[0, -20, 15]], size: 8, depth: 2.01, web: 1.6, rim: 3, anchor: [0, -20, 10], seed: 4 });
     expect(grid.map((steps) => steps.map((step) => step.command))).toEqual([['sketch.create', 'sketch.finish', 'solid.cell_grid']]);
     expect(grid[0]?.[0]?.params).toEqual({ plane: { face: [0, -20, 15] } });
-    expect(grid[0]?.[2]?.params).toEqual({ shape: 'voronoi', size: '8 mm', web: '1.6 mm', depth: '2.01 mm', direction: 'negative', clip: 'whole', margin: '3 mm', targets: ['Kiste'] });
-    expect(commandOf({ action: 'honeycomb', body: 'B', points: [[0, 0, 0]], size: 5, depth: 3 }).params).toMatchObject({ shape: 'hexagon', web: '1.2 mm' });
+    expect(grid[0]?.[2]?.params).toEqual({ shape: 'voronoi', size: '8 mm', web: '1.6 mm', depth: '2.01 mm', direction: 'negative', clip: 'whole', margin: '3 mm', anchor: [0, -20, 10], seed: 4, targets: ['Kiste'] });
+    // SolidCraft refuses a seed on any other shape.
+    expect(commandOf({ action: 'honeycomb', body: 'B', points: [[0, 0, 0]], size: 5, depth: 3, web: 1.2, rim: 4, anchor: [1, 2, 3] }).params).toEqual({ shape: 'hexagon', size: '5 mm', web: '1.2 mm', depth: '3 mm', direction: 'negative', clip: 'whole', margin: '4 mm', anchor: [1, 2, 3], targets: ['B'] });
     expect(commandOf({ action: 'extrude', body: 'B', points: [[20, 10, 10]], size: 2 }).params).toMatchObject({ distance: '2 mm', operation: 'join', targets: ['B'] });
     expect(commandOf({ action: 'hole', body: 'B', points: [[20, 10, 10]], size: 4, depth: 6 })).toEqual({ command: 'solid.hole', params: { position: [20, 10, 10], diameter: '4 mm', depth: '6 mm', targets: ['B'] } });
     expect(commandOf({ action: 'shell', body: 'B', points: [[20, 10, 10]], size: 1.6 })).toEqual({ command: 'solid.shell', params: { faces: [[20, 10, 10]], thickness: '1.6 mm', body: 'B' } });
@@ -343,6 +344,23 @@ describe('the actions of the selection follow the print rules (audit D25, S-15, 
     expect(actionPlan('hole', 20, bodies, [face(5)], bed, pla()).notes.map((note) => note.note)).toEqual(['holeAllowance', 'lyingHole']);
     // A material that does not shrink: drilled as typed, nothing to say.
     expect(actionPlan('hole', 3, bodies, [face(1)], bed, { ...pla(), holeShrink: 0 })).toEqual({ size: 3, notes: [] });
+  });
+
+  it('starts a pattern of openings with webs that print, and cuts it through or to a depth inside the wall', () => {
+    const { printer } = pla();
+    expect([4, 8, 7.3].map((size) => openingsWeb(size, printer))).toEqual([1.2, 1.6, 1.46]);
+    // A 0.8 mm nozzle: two lines are 1.8 mm.
+    expect(openingsWeb(4, pla(0.8, 0.4).printer)).toBe(1.8);
+    expect(wallNote(0.3, printer)).toEqual({ note: 'wallNoPrint', least: 0.42, better: 0.9, refuse: true });
+    expect(wallNote(0.5, printer)).toEqual({ note: 'wallThin', least: 0.9, better: 0.9 });
+    expect(wallNote(1.6, printer)).toBeNull();
+    // Through the wall a hundredth more; as deep as the wall is through too.
+    expect(openingsDepth(null, 3, printer)).toEqual({ depth: 3.01 });
+    expect(openingsDepth(3, 3, printer)).toEqual({ depth: 3.01 });
+    expect(openingsDepth(1.5, 3, printer)).toEqual({ depth: 1.5 });
+    expect(openingsDepth(2.5, 3, printer)).toEqual({ depth: 2.5, skin: { left: 0.5, least: 0.9 } });
+    expect([0, 0.1, 3.2, Number.NaN].map((typed) => openingsDepth(typed, 3, printer))).toEqual([null, null, null, null]);
+    expect(openingsDepth(null, 0, printer)).toBeNull();
   });
 
   it('holds a shell wall against the narrowest line, two lines and the line grid of the nozzle in use', () => {

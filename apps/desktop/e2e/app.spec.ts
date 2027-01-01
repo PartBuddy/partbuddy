@@ -2161,7 +2161,28 @@ test('a right click opens the menu of what it hits, a right drag still pans, the
   await page.getByTestId('action-cancel').click();
   // A pattern of openings starts at a cell size that bridges in a standing wall (built for real in the contract test).
   await page.getByTestId('action-honeycomb').click();
-  await expect(page.getByTestId('action-field').getByRole('textbox')).toHaveValue('8');
+  await expect(page.getByTestId('action-size')).toHaveValue('8');
+  // The wall between cells follows the cell size until it is typed; a wall that does not print is refused at its field.
+  await expect(page.getByTestId('action-web')).toHaveValue('1.6');
+  await page.getByTestId('action-size').fill('10');
+  await expect(page.getByTestId('action-web')).toHaveValue('2');
+  await expect(page.getByTestId('action-rim')).toHaveValue('3');
+  await page.getByTestId('action-web').fill('0.2');
+  await expect(page.getByTestId('action-web-error')).toContainText('Too thin to print');
+  await expect(page.getByTestId('action-apply')).toBeDisabled();
+  await page.getByTestId('action-web').fill('1.4');
+  await expect(page.getByTestId('action-web-error')).toHaveCount(0);
+  await page.getByTestId('action-deep').click();
+  await page.getByTestId('action-depth').fill('900');
+  await expect(page.getByTestId('action-depth-error')).toContainText('must be between');
+  await page.screenshot({ path: test.info().outputPath('openings-errors.png') });
+  await page.getByTestId('action-through').click();
+  await expect(page.getByTestId('action-depth')).toHaveCount(0);
+  await expect(page.getByTestId('action-reroll')).toHaveCount(0);
+  await page.getByTestId('action-voronoi').click();
+  await expect(page.getByTestId('action-web')).toHaveValue('1.6');
+  await page.getByTestId('action-reroll').click();
+  await page.screenshot({ path: test.info().outputPath('openings-voronoi.png') });
   await page.getByTestId('action-cancel').click();
   await page.keyboard.press('Escape');
 

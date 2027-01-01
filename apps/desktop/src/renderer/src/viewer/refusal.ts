@@ -3,7 +3,7 @@ import type { TFunction } from 'i18next';
 import { PRINT_LIMIT, type BlockLimit } from '../../../shared/blocks';
 
 /** Kinds of SolidCraft refusals that have a sentence of their own; `limit` is PartBuddy's own: a size that does not print. */
-export type RefusalKind = 'limit' | 'check' | 'offFace' | 'shell' | 'fillet' | 'chamfer' | 'boolean' | 'needs070' | 'noFeature' | 'copyOutside' | 'needs073' | 'noSplit' | 'other';
+export type RefusalKind = 'limit' | 'check' | 'offFace' | 'shell' | 'fillet' | 'chamfer' | 'boolean' | 'needs070' | 'noFeature' | 'copyOutside' | 'needs073' | 'noSplit' | 'noCell' | 'manyCells' | 'other';
 
 /** Which known kind a raw SolidCraft error is (audit B-01); the raw text stays available as details. */
 export function refusalKind(raw: string): RefusalKind {
@@ -21,6 +21,9 @@ export function refusalKind(raw: string): RefusalKind {
   // A body split along another one (action `combineSplit`); SolidCraft before 0.73 splits by surfaces only.
   if (/is not a surface body, so it cannot split/.test(text)) return 'needs073';
   if (/does not cut .* through/.test(text)) return 'noSplit';
+  // A pattern of openings (actions `honeycomb` and `voronoi`, messages of SolidCraft 0.79.0).
+  if (/no cell fits/.test(text)) return 'noCell';
+  if (/more than the \d+ a cell grid cuts/.test(text)) return 'manyCells';
   if (/shell|hollow|thickness|offset/.test(text)) return 'shell';
   if (/fillet|blend|round/.test(text)) return 'fillet';
   if (/chamfer/.test(text)) return 'chamfer';

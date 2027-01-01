@@ -394,6 +394,15 @@ if (args[0] === '--version') {
       out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 12 });
       continue;
     }
+    // "a round plate", also "with a hole" beside its middle: faces whose outline is no box's, for the pattern of openings.
+    if (content.includes('a round plate')) {
+      await client.callTool({ name: 'execute', arguments: { command: 'solid.cylinder', params: { diameter: 60, height: 3, operation: 'new', body_name: 'Plate' } } });
+      if (content.includes('with a hole')) await client.callTool({ name: 'execute', arguments: { command: 'solid.cylinder', params: { diameter: 16, height: 3, base: [0, -10, 0], operation: 'cut' } } });
+      await client.close();
+      out({ type: 'assistant', message: { content: [{ type: 'text', text: 'Built.' }] } });
+      out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 12 });
+      continue;
+    }
     // "parts that clash" (F2): a case, a lid that sinks 1 mm into it and a clip 0.1 mm beside it.
     if (content.includes('parts that clash')) {
       for (const step of CLASHING_PARTS) await client.callTool({ name: 'execute', arguments: step });

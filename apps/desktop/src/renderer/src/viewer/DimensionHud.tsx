@@ -17,7 +17,7 @@ import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.j
 import type { DimensionProbeResult } from '../../../shared/contract';
 import { selectedStatus, useAssistant } from '../assistant/store';
 import { commandKeysText, fieldKeysText } from '../commands/registry';
-import { platform } from '../platform';
+import { onMac, platform } from '../platform';
 import { useStudio, type BodyModel, type Pick } from '../state/store';
 import { parseLength, stepLength } from './lengthInput';
 import { blendWeights, GHOST_OPACITY, PREVIEW_BLEND } from './blend';
@@ -90,7 +90,9 @@ export function useDockPassThrough(): CSSProperties | undefined {
   useEffect(() => {
     const typing = () => document.activeElement instanceof HTMLElement && document.activeElement.matches('input, textarea, [contenteditable="true"]');
     const on = (event: KeyboardEvent) => {
-      setThrough((event.ctrlKey || event.shiftKey || event.metaKey) && !typing());
+      // Off a Mac the Windows key adds nothing to a selection: Win+Shift+S takes a picture of the dock as it is.
+      const adding = onMac ? event.ctrlKey || event.shiftKey || event.metaKey : (event.ctrlKey || event.shiftKey) && !event.metaKey;
+      setThrough(adding && !typing());
     };
     const off = () => {
       setThrough(false);
