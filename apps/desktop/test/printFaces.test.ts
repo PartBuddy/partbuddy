@@ -67,6 +67,25 @@ describe('print faces as SolidCraft saves them (audit D20)', () => {
     expect(resolvePrintFaces({ Turm: { name: 'F3:shell:outer:box:+z', point: [165, -20, 400] } }, [tower]).faces).toEqual({ Turm: 'F1:+z' });
   });
 
+  it('finds an end of an extrusion and the walls of a shell under the names model.faces has for them (SolidCraft 0.79.0)', () => {
+    const cap = (high: boolean) => ({ high, holes: [], kind: 'extrude_cap', outer: ['l1', 'l2', 'l3', 'l4'], sketch: 1 });
+    const saved = (name: string, certificate: object, point: Vec3) => savedPrintFaces({ print_faces: { Part: { body: 'Part', certificate, name, origin_feature: 2, point } } });
+    // A 30 × 20 rectangle from the sketch's origin on YZ, 10 mm up: the saved point is that origin, a corner three faces meet in.
+    const block = [face('F2:top', [10, 15, 10], [1, 0, 0]), face('F2:start', [0, 15, 10], [-1, 0, 0]), face('F2:side:l1', [5, 15, 0], [0, 0, -1]), face('F2:side:l4', [5, 0, 10], [0, -1, 0])];
+    expect(resolvePrintFaces(saved('F2:cap:low:ed61', cap(false), [0, 0, 0]), [table('Part', block)])).toEqual({ faces: { Part: 'F2:start' }, lost: [] });
+    expect(resolvePrintFaces(saved('F2:cap:high:ed61', cap(true), [10, 0, 0]), [table('Part', block)])).toEqual({ faces: { Part: 'F2:top' }, lost: [] });
+    // Cut in two: the piece nearer the point.
+    const split = [face('F2:start#[F2:side:l2,F4:side:l2]', [0, 20, 10], [-1, 0, 0]), face('F2:start#[F2:side:l4,F4:side:l4]', [0, 5, 10], [-1, 0, 0]), ...block.slice(2)];
+    expect(resolvePrintFaces(saved('F2:cap:low:ed61', cap(false), [0, 0, 0]), [table('Part', split)]).faces).toEqual({ Part: 'F2:start#[F2:side:l4,F4:side:l4]' });
+    // Shelled: the walls carry the name of the feature they came from, the inner ones within the shell's.
+    const wall = (inner: boolean, source: object) => ({ inner, kind: 'shell_planar', source, source_producer: 2 });
+    const hollow = [...block, face('F3:inner(F2:side:l1)', [5, 15, 2], [0, 0, 1]), face('F3:inner(F2:start)', [2, 15, 10], [1, 0, 0])];
+    expect(resolvePrintFaces(saved('F3:shell:outer:side:l1', wall(false, { curve: 'l1', kind: 'extrude_side', sketch: 1 }), [0, 0, 0]), [table('Part', hollow)]).faces).toEqual({ Part: 'F2:side:l1' });
+    expect(resolvePrintFaces(saved('F3:shell:inner:cap:low:ed61', wall(true, cap(false)), [2, 2, 2]), [table('Part', hollow)]).faces).toEqual({ Part: 'F3:inner(F2:start)' });
+    // Gone for good, as when a cut took the whole end off, it is still said.
+    expect(resolvePrintFaces(saved('F2:cap:low:ed61', cap(false), [0, 0, 0]), [table('Part', block.slice(2))]).lost).toEqual(['Part']);
+  });
+
   it('takes a face only within 0.01 mm of the saved point', () => {
     const saved = { Plate: { name: 'old', point: [0, 0, 5] as Vec3 } };
     expect(resolvePrintFaces(saved, [table('Plate', [face('F1:+z', [3, 3, 5.01], [0, 0, 1])])]).faces).toEqual({ Plate: 'F1:+z' });
@@ -134,6 +153,9 @@ describe('the print faces of the open design, kept in one place (audit D20, H-13
     // Lost once more after it had its face again: said again.
     expect(faces.takeSaved({ faces: { Box: 'F1:+z#[F1:-x,F2:-x]' }, lost: [] })).toEqual([]);
     expect(faces.takeSaved({ faces: { Box: 'F1:+z#[F1:-x,F2:-x]' }, lost: ['Knob'] })).toEqual(['Knob']);
+    // So is one that was set again and is lost again.
+    faces.keep('Knob', 'F3:-z');
+    expect(faces.takeSaved({ faces: {}, lost: ['Knob'] })).toEqual(['Knob']);
   });
 });
 
