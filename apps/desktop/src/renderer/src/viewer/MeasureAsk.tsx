@@ -256,7 +256,8 @@ export function MeasureAsk({ bodies, planes, color, halo, active: lit }: { bodie
       {drawn.map(({ line, way, out, a, b, middle, hidden, behind }) => {
         const on = active === line.key;
         const shade = on ? lit : color;
-        const opacity = behind ? 0.35 : 1;
+        // While one is filled in, the others step back.
+        const opacity = behind || (active !== null && !on) ? 0.35 : 1;
         const width = on ? 2 : 1.5;
         const order = on ? 5 : 3;
         const over = out.clone().multiplyScalar(a.distanceTo(new Vector3(...line.place.from)) * 0.08);
@@ -264,19 +265,19 @@ export function MeasureAsk({ bodies, planes, color, halo, active: lit }: { bodie
           [new Vector3(...line.place.from), a.clone().add(over)],
           [new Vector3(...line.place.to), b.clone().add(over)],
         ] as const;
-        const style = { depthTest: false, transparent: true, raycast: noRaycast } as const;
+        const style = { depthTest: false, depthWrite: false, transparent: true, raycast: noRaycast } as const;
         const [tipA, tipB, outward] = [a.toArray(), b.toArray(), out.toArray()];
         return (
           <group key={line.key}>
             <Line points={[a, b]} color={halo} lineWidth={width + 2 * HALO} opacity={opacity} renderOrder={order} {...style} />
             {/* Behind the thing they go on faintly, so a place on its far side does not look as if it were on this one. */}
             <Line points={ends.flat()} segments color={shade} lineWidth={STYLE.extensionWidth} opacity={0.3} renderOrder={order + 1} {...style} />
-            <Line points={ends.flat()} segments color={halo} lineWidth={STYLE.extensionWidth + 2 * HALO} renderOrder={order} {...style} depthTest />
-            <Line points={ends.flat()} segments color={shade} lineWidth={on ? 1.5 : STYLE.extensionWidth} renderOrder={order + 1} {...style} depthTest />
+            <Line points={ends.flat()} segments color={halo} lineWidth={STYLE.extensionWidth + 2 * HALO} opacity={opacity} renderOrder={order} {...style} depthTest />
+            <Line points={ends.flat()} segments color={shade} lineWidth={on ? 1.5 : STYLE.extensionWidth} opacity={opacity} renderOrder={order + 1} {...style} depthTest />
             <Line points={[a, b]} color={shade} lineWidth={width} opacity={opacity} renderOrder={order + 1} {...style} />
             <group visible={!behind}>
-              <Arrow tip={tipA} direction={way.clone().negate().toArray()} side={outward} color={shade} onTop />
-              <Arrow tip={tipB} direction={way.toArray()} side={outward} color={shade} onTop />
+              <Arrow tip={tipA} direction={way.clone().negate().toArray()} side={outward} color={shade} onTop order={order + 2} />
+              <Arrow tip={tipB} direction={way.toArray()} side={outward} color={shade} onTop order={order + 2} />
             </group>
             {[line.place.from, line.place.to].map((at, i) => (
               <Html key={`${String(i)}-${String(on)}`} position={at} center zIndexRange={[0, 0]} style={{ pointerEvents: 'none' }}>
@@ -380,7 +381,7 @@ function AskLabel({ line, on, behind, onward, label, input }: { line: MeasureLin
           size="sm"
           // At rest only its number and value, as the figure on a drawing; the frame of a field comes with the focus.
           style={{ width: on ? 128 : 68 }}
-          className={on ? 'flex-1' : '[&_[role=group]]:[background:transparent] [&_[role=group]]:[border-color:transparent]'}
+          bare={!on}
           inputRef={input}
           inputTestId="measure-ask-input"
         />
