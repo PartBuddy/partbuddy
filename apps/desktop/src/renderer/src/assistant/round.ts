@@ -11,9 +11,9 @@ export function wrongSize(text: string): boolean {
   return text.trim() !== '' && !(parseLength(text) > 0);
 }
 
-/** A measuring sheet as text, sizes left empty named as `blank`; empty while none is filled in or one is no number. */
+/** A measuring sheet as text, sizes left empty named as `blank`; empty while one is no number. Nothing measured is an answer too. */
 function sheetAnswer(entry: MeasureQuestion, sizes: string[], blank: string): string {
-  if (sizes.some(wrongSize) || sizes.every((size) => size.trim() === '')) return '';
+  if (sizes.some(wrongSize)) return '';
   return entry.measures
     .map((measure, n) => {
       const size = (sizes[n] ?? '').trim().replace(/\s*mm$/i, '');
