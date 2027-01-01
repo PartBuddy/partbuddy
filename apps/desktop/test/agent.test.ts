@@ -710,6 +710,37 @@ describe('agent service with a fake Claude Code', { timeout: 20_000 }, () => {
     expect(events.filter((e) => e.type === 'text').at(-1)).toEqual({ type: 'text', text: 'The design has one body.' });
   }, 30_000);
 
+  it('waits for a check still running at the end of the turn, and a clean one costs no further round (review.ts)', async () => {
+    let clean = false;
+    const review = new Review(() => undefined, () => false, true, undefined, () => !clean, () => (clean ? [] : null));
+    const { service, events } = setup({}, review);
+    await service.refresh();
+    review.newTurn();
+    await service.send('Make a box');
+    await vi.waitFor(() => expect(events.some((e) => e.type === 'text')).toBe(true), { timeout: 10_000 });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(events.some((e) => e.type === 'done')).toBe(false);
+    clean = true;
+    await vi.waitFor(() => expect(events.some((e) => e.type === 'done')).toBe(true));
+    expect(events.filter((e) => e.type === 'tool' && e.name === 'partbuddy_review')).toEqual([]);
+    await service.dispose();
+  });
+
+  it.each(['stop', 'newConversation'] as const)('ends the turn once when %s comes while the check is waited for (review.ts)', async (way) => {
+    const review = new Review(() => undefined, () => false, true, undefined, () => true, () => null);
+    const { service, events } = setup({}, review);
+    await service.refresh();
+    review.newTurn();
+    await service.send('Make a box');
+    await vi.waitFor(() => expect(events.some((e) => e.type === 'text')).toBe(true), { timeout: 10_000 });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await service[way]();
+    await vi.waitFor(() => expect(service.status().state).toBe('ready'));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(events.filter((e) => e.type === 'done')).toHaveLength(1);
+    expect(events.some((e) => e.type === 'tool' && e.name === 'partbuddy_review')).toBe(false);
+  });
+
   it('lets the turn end when Claude Code skips the review again, and logs it (review.ts)', async () => {
     const lines: string[] = [];
     const review = new Review((line) => lines.push(line), () => false, true);

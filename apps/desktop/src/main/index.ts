@@ -759,11 +759,17 @@ if (!app.requestSingleInstanceLock()) {
     // The review before "done": pictures only where the route shows them (Claude Code; the own loops drop them) and only
     // headless, since `screenshot {view}` would turn the camera of a connected SolidCraft window.
     // The send-back only when the check of the current design has findings or has not caught up yet (issue #446).
-    const checkHasFindings = () => printCheck === null || printCheck.revision !== supervisor.currentRevision()?.revision || printCheck.status !== 'ready' || printCheck.findings.length > 0;
+    // The assistant's last change; until it is mirrored, the check at hand is still the one of the part before it.
+    let lastChange: { documentId: string; revision: number } | null = null;
+    const mirrorBehind = () => {
+      const now = supervisor.currentRevision();
+      return lastChange !== null && now?.documentId === lastChange.documentId && now.revision < lastChange.revision;
+    };
+    const checkHasFindings = () => mirrorBehind() || printCheck === null || printCheck.revision !== supervisor.currentRevision()?.revision || printCheck.status !== 'ready' || printCheck.findings.length > 0;
     // The open findings of the settled check of the design as it is now, for the turn to work off (review.ts).
     const openFindings = () => {
       const current = printCheck;
-      if (!current || current.revision !== supervisor.currentRevision()?.revision || current.measuring) return null;
+      if (!current || mirrorBehind() || current.revision !== supervisor.currentRevision()?.revision || current.measuring) return null;
       return current.findings.map((finding) => ({ id: findingId(finding), text: findingLine(finding, current.nozzle) }));
     };
     // The own loops drop the pictures of a tool's answer (loop.ts).
@@ -777,6 +783,7 @@ if (!app.requestSingleInstanceLock()) {
       changed: (result, after, name) => {
         // The review before "done" counts what the work log tells as a change, never a read through execute.
         review.changed(name);
+        lastChange = after;
         return withCheckOfChange(result, after, () => ({ mirrored: supervisor.currentRevision(), report: printCheck }), (report) => withHidden(checkTold.note(report)));
       },
       log,

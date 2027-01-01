@@ -327,7 +327,9 @@ export class OpenCodeAgent implements AgentBackend {
         if (tokens) this.options.log(tokensLine('OpenCode', tokens));
         stopReason = typeof result?.stopReason === 'string' ? result.stopReason : 'end_turn';
         next = null;
-        const back = stopReason === 'end_turn' && !this.stopped() && this.session === session ? (this.options.review?.due() ?? null) : null;
+        const ended = () => this.stopped() || this.session !== session;
+        if (stopReason === 'end_turn') await this.options.review?.settled(ended);
+        const back = stopReason === 'end_turn' && !ended() ? (this.options.review?.due() ?? null) : null;
         if (back) {
           this.phase = 'review';
           this.setStatus(this.current);

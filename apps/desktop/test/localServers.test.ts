@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { UpstreamTools } from '../src/main/agents/gateProxy';
 import { LOOP_NOTICE, MAX_STEPS, ROUNDS_DETAIL, ROUNDS_NOTE } from '../src/main/agents/loop';
-import { REVIEW_PROMPT, REVIEW_TOOL, Review } from '../src/main/agents/review';
+import { REVIEW_PROMPT, REVIEW_TOOL, Review, type TurnReview } from '../src/main/agents/review';
 import { LocalAgent, serverReason } from '../src/main/local/localAgent';
 import { findOpenAiServers, llamaProps, modelsFromList, modelsFromLmStudio } from '../src/main/local/openaiServers';
 import type { AgentEvent } from '../src/shared/contract';
@@ -55,7 +55,7 @@ const upstream: UpstreamTools = {
   callTool: () => Promise.resolve({ content: [{ type: 'text', text: 'ok' }] }),
 };
 
-function agent(fetchFn: typeof fetch) {
+function agent(fetchFn: typeof fetch, review?: TurnReview) {
   const events: AgentEvent[] = [];
   const local = new LocalAgent({
     tools: () => Promise.resolve(upstream),
@@ -64,6 +64,7 @@ function agent(fetchFn: typeof fetch) {
     log: () => undefined,
     choices: { get: () => null, set: () => undefined },
     fetch: fetchFn,
+    ...(review ? { review } : {}),
   });
   return { local, events };
 }
@@ -218,6 +219,19 @@ describe('LM Studio, llama.cpp and vLLM (F8)', () => {
     // No separator in the text: the send-back line of the review (store.ts) closes the first bubble.
     expect(events.filter((e) => e.type === 'textDelta').map((e) => (e as { text: string }).text).join('')).toBe('Built it.Reviewed, nothing to fix.');
     expect(lines).toEqual(['the assistant ended a changing turn without partbuddy_review; it is sent back once']);
+  });
+
+  it('ends a turn only once the running check was waited for (review.ts)', async () => {
+    let release: () => void = () => undefined;
+    const review: TurnReview = { settled: () => new Promise((resolve) => (release = resolve)), due: () => null };
+    const { local, events } = agent(lmStudio(true).fetchFn, review);
+    await local.refresh();
+    await local.send('Make it');
+    await vi.waitFor(() => expect(events.some((e) => e.type === 'textDelta')).toBe(true), { timeout: 10_000 });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(events.some((e) => e.type === 'done')).toBe(false);
+    release();
+    await vi.waitFor(() => expect(events.filter((e) => e.type === 'done')).toEqual([expect.objectContaining({ ok: true })]));
   });
 
   it('gives the review pass only the rounds the turn has left', async () => {

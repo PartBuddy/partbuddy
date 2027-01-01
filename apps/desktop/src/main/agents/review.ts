@@ -41,6 +41,12 @@ export interface OpenFinding {
  */
 export const MAX_FINDING_ROUNDS = 2;
 
+/**
+ * How long the end of a changing turn waits for a check still running: sending the model back to fetch it costs a whole
+ * round. The answer's words stand in the chat by then, so the wait only holds back the end of the turn.
+ */
+export const SETTLE_WAIT_MS = 5000;
+
 /** The open findings, to be fixed or marked as not applicable in this turn; null while the check of the last change runs. */
 export function findingsPrompt(open: readonly OpenFinding[] | null): string {
   const how =
@@ -85,6 +91,8 @@ const reviewTool: UpstreamTool = {
 
 /** What a route asks at the end of a turn the model finished. */
 export interface TurnReview {
+  /** Waits a moment for the check of the turn's last change; asked before `due`. Ends at once when the turn is `stopped`. */
+  settled(stopped: () => boolean): Promise<void>;
   /** The message to send the model back with, once per turn, or null: the turn may end. */
   due(): string | null;
 }
@@ -100,6 +108,8 @@ export class Review implements TurnReview {
   private sentBack = false;
   /** This turn changed the design: only then are its open findings worked off. */
   private touched = false;
+  /** The check did not come in time once in this turn: it is not waited for again. */
+  private waitedOut = false;
   /** Rounds this turn went back for open findings, and the ids it went back with last. */
   private findingRounds = 0;
   private lastOpen: string | null = null;
@@ -129,6 +139,7 @@ export class Review implements TurnReview {
     this.forget();
     this.sentBack = false;
     this.touched = false;
+    this.waitedOut = false;
     this.findingRounds = 0;
     this.lastOpen = null;
   }
@@ -160,6 +171,18 @@ export class Review implements TurnReview {
     if (LIGHT.has(name)) return;
     if (name === 'set_parameter') this.parameters += 1;
     else this.changes += 1;
+  }
+
+  async settled(stopped: () => boolean): Promise<void> {
+    if (!this.enabled || !this.touched || this.waitedOut || this.findingRounds >= MAX_FINDING_ROUNDS) return;
+    const until = Date.now() + SETTLE_WAIT_MS;
+    while (this.open() === null && !stopped()) {
+      if (Date.now() >= until) {
+        this.waitedOut = true;
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
   }
 
   due(): string | null {

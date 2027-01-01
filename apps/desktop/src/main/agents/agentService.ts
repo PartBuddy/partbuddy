@@ -3,7 +3,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { AgentEvent, AgentStatus, ModelChoice, ModelOption, Phase, Selection } from '../../shared/contract';
-import { ClaudeSession, findClaudeCode, keepsConversation, listModels, readAuth, readVersion, startSignIn, type ClaudeAuth, type ClaudeCommand } from './claudeCode';
+import { ClaudeSession, findClaudeCode, keepsConversation, listModels, readAuth, readVersion, startSignIn, type ClaudeAuth, type ClaudeCommand, type ClaudeEvent } from './claudeCode';
 import { userEvent, type AgentBackend, type PictureKind } from './assistant';
 import { GateProxy, type UpstreamTools } from './gateProxy';
 import { allowedChoice, choiceStatus, CLAUDE_PHASES, CLAUDE_STANDARD, phaseChoices, phaseStatus, withoutChoice, type ChoiceStore, type PhaseStore } from './modelChoice';
@@ -79,6 +79,8 @@ export class AgentService implements AgentBackend {
   private compacted = false;
   /** The user pressed Stop or started a new conversation in this turn: no send-back for the review. */
   private stopping = false;
+  /** Claude Code answered and only the check is waited for: nothing to interrupt. */
+  private settling = false;
   /** How long the turn took before it was sent back for the review. */
   private reviewMs = 0;
   /** The id of the running or last conversation, kept with the chat (Manuel, 2026-12-06). */
@@ -233,7 +235,7 @@ export class AgentService implements AgentBackend {
   async stop(): Promise<void> {
     // A turn ending after Stop is not sent back for the review.
     this.stopping = true;
-    this.session?.interrupt();
+    if (!this.settling) this.session?.interrupt();
     await Promise.resolve();
   }
 
@@ -325,38 +327,9 @@ export class AgentService implements AgentBackend {
         case 'source':
           this.listeners.event(event);
           break;
-        case 'done': {
-          // Each pass of the turn (the review's send-back too) is logged with what it cost (issue #446).
-          if (event.tokens) this.options.log(tokensLine('Claude Code', event.tokens));
-          // A changing turn that ended without the review goes back to the model once (review.ts); the user sees no end yet.
-          // The gate proxy's repeat count is not reset: the send-back is the same user turn, and the review call differs
-          // from any call before it, so it never counts as a repeat.
-          const back = event.ok && !this.stopping && session.running ? (this.options.review?.due() ?? null) : null;
-          if (back) {
-            this.reviewMs += event.durationMs ?? 0;
-            // The review runs as its own step, with its model (issue #446).
-            this.phase = 'review';
-            this.use(this.steps()?.review ?? null);
-            this.setStatus(this.current);
-            session.send(back);
-            break;
-          }
-          // An interrupted turn ends as `error_during_execution`; after Stop the chat says stopped, not failed.
-          const { reason, ...done } = this.stopping && event.detail === 'error_during_execution' ? { ...event, detail: 'stopped', reason: undefined } : event;
-          delete done.tokens;
-          // The whole turn, the review pass included.
-          if (done.durationMs !== null) done.durationMs += this.reviewMs;
-          this.reviewMs = 0;
-          if (reason) this.options.log(`Claude Code ended the turn with: ${reason}`);
-          // The reason goes along: the chat's card names it and copies it for a bug report (usability U-13).
-          this.listeners.event(reason ? { ...done, reason } : done);
-          // The chat says to sign in again; the chip and the panel show it as well.
-          this.setStatus({ ...this.current, state: done.detail === 'signedOut' ? 'signedOut' : 'ready' });
-          // The answer's words are not the last say: `auth status` decides, so a sign-in that still holds
-          // does not lock the chat until the next start.
-          if (done.detail === 'signedOut') void this.refresh();
+        case 'done':
+          void this.ended(event, session);
           break;
-        }
         case 'exited':
           if (this.current.state === 'busy') {
             this.listeners.event({ type: 'done', ok: false, durationMs: null, detail: 'stopped' });
@@ -391,6 +364,47 @@ export class AgentService implements AgentBackend {
     });
     session.start();
     this.session = session;
+  }
+
+  /** Claude Code ended a pass of the turn: back to it once more (review.ts), or the turn is done. */
+  private async ended(event: Extract<ClaudeEvent, { type: 'done' }>, session: ClaudeSession): Promise<void> {
+    // Each pass of the turn (the review's send-back too) is logged with what it cost (issue #446).
+    if (event.tokens) this.options.log(tokensLine('Claude Code', event.tokens));
+    // A changing turn that ended without the review goes back to the model once (review.ts); the user sees no end yet.
+    // The gate proxy's repeat count is not reset: the send-back is the same user turn, and the review call differs
+    // from any call before it, so it never counts as a repeat.
+    if (event.ok) {
+      const gone = () => this.session !== session || !session.running;
+      this.settling = true;
+      await this.options.review?.settled(() => this.stopping || gone());
+      this.settling = false;
+      // The session ended meanwhile, and its exit ends the turn.
+      if (gone()) return;
+    }
+    const back = event.ok && !this.stopping && session.running ? (this.options.review?.due() ?? null) : null;
+    if (back) {
+      this.reviewMs += event.durationMs ?? 0;
+      // The review runs as its own step, with its model (issue #446).
+      this.phase = 'review';
+      this.use(this.steps()?.review ?? null);
+      this.setStatus(this.current);
+      session.send(back);
+      return;
+    }
+    // An interrupted turn ends as `error_during_execution`; after Stop the chat says stopped, not failed.
+    const { reason, ...done } = this.stopping && event.detail === 'error_during_execution' ? { ...event, detail: 'stopped', reason: undefined } : event;
+    delete done.tokens;
+    // The whole turn, the review pass included.
+    if (done.durationMs !== null) done.durationMs += this.reviewMs;
+    this.reviewMs = 0;
+    if (reason) this.options.log(`Claude Code ended the turn with: ${reason}`);
+    // The reason goes along: the chat's card names it and copies it for a bug report (usability U-13).
+    this.listeners.event(reason ? { ...done, reason } : done);
+    // The chat says to sign in again; the chip and the panel show it as well.
+    this.setStatus({ ...this.current, state: done.detail === 'signedOut' ? 'signedOut' : 'ready' });
+    // The answer's words are not the last say: `auth status` decides, so a sign-in that still holds
+    // does not lock the chat until the next start.
+    if (done.detail === 'signedOut') void this.refresh();
   }
 
   /**

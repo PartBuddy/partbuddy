@@ -1,10 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AgentEvent } from '../src/shared/contract';
 import { agentEventSchema } from '../src/shared/contract';
 import type { ToolResult, UpstreamTools } from '../src/main/agents/gateProxy';
 import { reduce } from '../src/renderer/src/assistant/store';
-import { MAX_FINDING_ROUNDS, REVIEW_CHECKLIST, REVIEW_PROMPT, REVIEW_TOOL, Review, SAME_STATE, findingsPrompt, type OpenFinding } from '../src/main/agents/review';
+import { MAX_FINDING_ROUNDS, REVIEW_CHECKLIST, REVIEW_PROMPT, REVIEW_TOOL, Review, SAME_STATE, SETTLE_WAIT_MS, findingsPrompt, type OpenFinding } from '../src/main/agents/review';
 import { WorkLog, type DesignHistory } from '../src/main/agents/workLog';
 
 /**
@@ -51,6 +51,46 @@ function setup(options: { pictures?: boolean; enabled?: boolean; failing?: strin
 }
 
 const box = { command: 'solid.box', params: { length: 20, width: 20, height: 10 } };
+
+describe('the wait for a check still running at the end of a turn', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  /** How long `settled` takes, `open` answering by the time passed. */
+  async function waited(open: (ms: number) => OpenFinding[] | null, { change = true, stopAt = Infinity } = {}) {
+    vi.useFakeTimers();
+    const from = Date.now();
+    const passed = () => Date.now() - from;
+    const { review, call } = setup({ open: () => open(passed()) });
+    if (change) await call('execute', box);
+    let took: number | null = null;
+    void review.settled(() => passed() >= stopAt).then(() => (took = passed()));
+    await vi.advanceTimersByTimeAsync(4 * SETTLE_WAIT_MS);
+    return took;
+  }
+
+  it('ends as soon as the check is there, and never lasts longer than its bound', async () => {
+    expect(await waited(() => [])).toBe(0);
+    expect(await waited((ms) => (ms < 1200 ? null : []))).toBe(1200);
+    expect(await waited(() => null)).toBe(SETTLE_WAIT_MS);
+  });
+
+  it('waits for a check that does not come only once in a turn', async () => {
+    vi.useFakeTimers();
+    const { review, call } = setup({ open: () => null });
+    await call('execute', box);
+    void review.settled(() => false);
+    await vi.advanceTimersByTimeAsync(SETTLE_WAIT_MS);
+    const from = Date.now();
+    await review.settled(() => false);
+    expect(Date.now()).toBe(from);
+  });
+
+  it('does not wait in a turn that changed nothing or was stopped', async () => {
+    expect(await waited(() => null, { change: false })).toBe(0);
+    expect(await waited(() => null, { stopAt: 300 })).toBe(300);
+  });
+});
 
 describe('the review before "done"', () => {
   it('offers partbuddy_review besides the other tools', async () => {
