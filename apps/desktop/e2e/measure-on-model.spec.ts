@@ -30,11 +30,11 @@ const turnView = async (page: Page, across: number, down: number) => {
 interface Point { clone(): Point; project(camera: unknown): Point; x: number; y: number }
 interface Thing { position: Point; matrixWorld: { elements: number[] }; geometry?: { getAttribute(name: string): { count: number } | undefined }; traverse(each: (thing: Thing) => void): void; getObjectByName(name: string): Thing | undefined }
 interface ViewWindow { document: { querySelector(selector: string): { __r3f?: () => { camera: Thing & { zoom: number }; scene: Thing }; getBoundingClientRect(): { x: number; y: number; width: number; height: number } } | null } }
-/** Where the camera is drawn from now, not where it is going (`cameraOf`). */
+/** Where the camera is drawn from now, not where it is going (`cameraOf`). A hair below zero rounds to -0, which `toEqual` tells from 0: plus 0 makes it 0. */
 const drawnFrom = (page: Page) =>
   page.evaluate(() => {
     const camera = (globalThis as unknown as ViewWindow).document.querySelector('[data-testid="viewport"] canvas')?.__r3f?.().camera;
-    return camera ? [...camera.matrixWorld.elements, camera.zoom].map((value) => Math.round(value * 1000) / 1000) : [];
+    return camera ? [...camera.matrixWorld.elements, camera.zoom].map((value) => Math.round(value * 1000) / 1000 + 0) : [];
   });
 async function arrived(page: Page): Promise<number[]> {
   for (let last = await drawnFrom(page); ; ) {
