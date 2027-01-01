@@ -17,9 +17,9 @@
       "title": "Scannen. Und das passende Teil bauen.",
       "text": "Lade einen 3D-Scan neben dein Modell und arbeite am echten Ding: miss es aus, schneide eine Tasche, in die es passt, bau es als sauberes CAD nach oder ergänze ein abgebrochenes Stück.",
       "points": [
-        "PLY, STL und OBJ, gesäubert, auf eine Fläche gestellt und mit dem Messschieber im Maßstab geprüft",
+        "PLY, STL, OBJ und 3MF, gesäubert, Löcher gefüllt, gerade hingestellt und mit dem Messschieber im Maßstab geprüft",
         "Klick eine Fläche des Scans für ihr Maß an",
-        "Aus Schnitten durch den Scan werden Skizzen und Körper mit sauberen Linien und Bögen",
+        "Aus Schnitten werden Skizzen und Körper mit sauberen Linien und Bögen, aus einem Griff oder Knauf ein glatter Körper",
         "Eine Farbkarte zeigt, wie weit dein nachgebautes Teil abweicht und wo",
         "Auch der Assistent liest Scans"
       ],
@@ -27,7 +27,7 @@
       "alt": "Ein am Computer erzeugter Testscan, eingefärbt nach dem Abstand zum nachgebauten Körper, mit Skala und nummerierten größten Abweichungen",
       "beta": {
         "label": "Neu, Beta",
-        "text": "Scans sind neu und noch Beta. Das Ergänzen abgebrochener Stücke ist bisher nur an Scans erprobt, die am Computer zerbrochen wurden. Sag uns, was mit deinem Scanner klappt und was nicht."
+        "text": "Scans sind neu und noch Beta. Das Ergänzen abgebrochener Stücke ist bisher nur an Scans erprobt, die am Computer zerbrochen wurden, und kein Scan-Ergebnis ist bisher probegedruckt. Sag uns, was mit deinem Scanner klappt und was nicht."
       },
       "more": [
         {
@@ -353,7 +353,7 @@
   "roadmap": {
     "today": [
       "Mit einem Assistenten in echtem CAD konstruieren",
-      "3D-Scans als Vorlage: messen, Tasche schneiden, nachbauen, Abgebrochenes ergänzen",
+      "3D-Scans als Vorlage: zusammenfügen, Löcher füllen, messen, Tasche oder Schubladeneinlage schneiden, nachbauen, Abgebrochenes ergänzen",
       "SVG-Grafiken bündig in zweiter Farbe, in einem kleinen Editor angepasst",
       "Ein Merkmal per Klick wiederholen, einen Körper teilen, eine Passprobe nur einer Stelle drucken",
       "Selbst formen: spiegeln, Muster, vereinen, verschieben und drehen, Fläche an Fläche",

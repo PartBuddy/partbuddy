@@ -157,7 +157,7 @@ describe('partbuddy_scan', () => {
     const { text } = await call({ action: 'deviation', body: 'Holder' });
     expect(asked).toEqual([{ ask: 'deviation', scan: 'scan-a1', body: 'Holder', revision: 9 }]);
     expect(text).toContain('95 % within 0.12 mm, 90 % within 0.1 mm');
-    expect(text).toContain('20 % of the scan lie more than 3 mm away');
+    expect(text).toContain('20 % of the scan lies more than 3 mm away');
     expect(text).toContain('- +1.25 mm at [1, 2, 3], over 30 mm² facing [0, 0, 1]\n- -0.4 mm at [4, 5, 6], a spot facing [1, 0, 0]');
     expect((await setup([PLUG], { deviation: null }).call({ action: 'deviation', body: 'Holder' })).text).toContain('nowhere near');
   });
