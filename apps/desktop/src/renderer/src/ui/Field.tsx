@@ -211,12 +211,18 @@ export function snapToStep(value: number, step: number | undefined, base = 0): n
 
 /**
  * A number typed or pasted with the other language's decimal sign, in the field's own: "20.5" in a German field was read as 205, the
- * dot taken for a thousands sign. Null where it stands as it is; three digits after the sign may be thousands.
+ * dot taken for a thousands sign. Null where it stands as it is; three digits after the sign may be thousands ("1.000"), but
+ * not behind a 0, nothing or more than three digits ("0.125").
  */
 export function ownDecimal(text: string, locale: string): string | null {
   const own = new Intl.NumberFormat(locale).formatToParts(0.5).find(({ type }) => type === 'decimal')?.value ?? '.';
   const other = own === '.' ? ',' : '.';
-  return text === other || (/^\s*[-+]?\d*[.,]\d+\s*$/.test(text) && text.includes(other) && !/[.,]\d{3}\s*$/.test(text)) ? text.trim().replace(other, own) : null;
+  return text === other || (/^\s*[-+]?\d*[.,]\d+\s*$/.test(text) && text.includes(other) && !/^\s*[-+]?[1-9]\d{0,2}[.,]\d{3}\s*$/.test(text)) ? text.trim().replace(other, own) : null;
+}
+
+/** The same for a pressed key; with Ctrl, Alt or Meta it is a shortcut (Ctrl+, opens the settings), not text. */
+export function ownDecimalKey({ key, ctrlKey, altKey, metaKey }: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'altKey' | 'metaKey'>, locale: string): string | null {
+  return ctrlKey || altKey || metaKey ? null : ownDecimal(key, locale);
 }
 
 /** Whether a typed value lies outside the field's range (an empty field is not; the caller decides about it). */
@@ -261,8 +267,7 @@ export function NumberField({ label, hint, error, disabledReason, size = 'md', i
           ? t('field.min', { min: format(minValue) })
           : t('field.max', { max: format(maxValue ?? 0) });
   const shown = error ?? rangeError;
-  const takeOwn = (event: SyntheticEvent, text: string) => {
-    const own = ownDecimal(text, locale);
+  const takeOwn = (event: SyntheticEvent, own: string | null) => {
     if (own === null) return;
     event.preventDefault();
     // eslint-disable-next-line @typescript-eslint/no-deprecated -- the one way in that keeps the browser's undo and is heard as typing; nothing replaces it
@@ -294,7 +299,7 @@ export function NumberField({ label, hint, error, disabledReason, size = 'md', i
       >
         <FieldLabel label={label} unit={unit} />
         <Group className={`group/number flex shrink-0 items-center overflow-hidden ${inline ? 'min-w-0 flex-1' : ''} ${boxSizes[size]} ${fieldBox}`}>
-          <Input onKeyDown={(event) => takeOwn(event, event.key)} onPaste={(event) => takeOwn(event, event.clipboardData.getData('text'))} placeholder={placeholder ?? ''} className={`h-full w-full min-w-0 bg-transparent pl-2 text-right outline-none placeholder:text-text-subtle ${figures(current < 0)}`} data-testid={inputTestId} />
+          <Input onKeyDown={(event) => takeOwn(event, ownDecimalKey(event, locale))} onPaste={(event) => takeOwn(event, ownDecimal(event.clipboardData.getData('text'), locale))} placeholder={placeholder ?? ''} className={`h-full w-full min-w-0 bg-transparent pl-2 text-right outline-none placeholder:text-text-subtle ${figures(current < 0)}`} data-testid={inputTestId} />
           <span aria-hidden className={`shrink-0 text-xs text-text-subtle ${unit ? 'pl-1' : ''} ${stepper ? 'pr-1' : 'pr-2'}`}>
             {unit}
           </span>
