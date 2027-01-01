@@ -27,11 +27,19 @@ export interface PutBackBox {
   max: Vec3;
 }
 
-/** The box round each piece put back, largest first. */
-export function putBackBoxes(mesh: ScanMesh): PutBackBox[] {
-  const part = putBackOf(mesh);
-  if (!part) return [];
-  const { positions, index } = part;
+/** So far (linear, in any channel) the colour round a place has to be from what was put back: in a green part's photo a corner may have that very colour by chance. */
+const APART = 0.1;
+
+/**
+ * The box round each place put back, largest first: as many as holes were filled, the smallest too, of which only a corner or
+ * two in the middle has the colour. Crumbs left along a break touch nothing scanned and belong to the piece beside them.
+ */
+export function putBackBoxes({ positions, index, colors }: ScanMesh): PutBackBox[] {
+  if (!colors) return [];
+  const [r, g, b] = RESTORED;
+  const off = (v: number) => Math.max(Math.abs((colors[v * 3] ?? 0) - r), Math.abs((colors[v * 3 + 1] ?? 0) - g), Math.abs((colors[v * 3 + 2] ?? 0) - b));
+  const green = new Uint8Array(positions.length / 3);
+  for (let v = 0; v < green.length; v += 1) if (off(v) < MOVED) green[v] = 1;
   const parent = new Map<number, number>();
   const root = (v: number): number => {
     let at = v;
@@ -41,18 +49,33 @@ export function putBackBoxes(mesh: ScanMesh): PutBackBox[] {
     }
     return at;
   };
-  for (let i = 0; i < index.length; i += 3) for (const k of [1, 2]) parent.set(root(index[i + k] ?? 0), root(index[i] ?? 0));
-  const boxes = new Map<number, PutBackBox>();
-  for (const v of index) {
-    const box = boxes.get(root(v)) ?? { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
-    for (const axis of [0, 1, 2] as const) {
-      const value = positions[v * 3 + axis] ?? 0;
-      box.min[axis] = Math.min(box.min[axis], value);
-      box.max[axis] = Math.max(box.max[axis], value);
-    }
-    boxes.set(root(v), box);
+  const touched: number[] = [];
+  for (let t = 0; t < index.length; t += 3) {
+    if (!green[index[t] ?? 0] && !green[index[t + 1] ?? 0] && !green[index[t + 2] ?? 0]) continue;
+    touched.push(t);
+    const own = [0, 1, 2].map((k) => index[t + k] ?? 0).filter((v) => green[v]);
+    for (const v of own.slice(1)) parent.set(root(v), root(own[0] ?? v));
+  }
+  const places = new Map<number, PutBackBox & { whole: boolean; beside: boolean; like: boolean }>();
+  for (const t of touched) {
+    const corners = [0, 1, 2].map((k) => index[t + k] ?? 0);
+    const scanned = corners.filter((v) => !green[v]);
+    const key = root(corners.find((v) => green[v]) ?? 0);
+    const place = places.get(key) ?? { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity], whole: false, beside: false, like: false };
+    place.whole ||= scanned.length === 0;
+    place.beside ||= scanned.length > 0;
+    place.like ||= scanned.some((v) => off(v) < APART);
+    for (const v of corners)
+      for (const axis of [0, 1, 2] as const) {
+        const value = positions[v * 3 + axis] ?? 0;
+        place.min[axis] = Math.min(place.min[axis], value);
+        place.max[axis] = Math.max(place.max[axis], value);
+      }
+    places.set(key, place);
   }
   const size = ({ min, max }: PutBackBox) => Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]);
-  // Crumbs left along the break belong to the piece beside them.
-  return [...boxes.values()].filter((box) => size(box) > 1).sort((a, b) => size(b) - size(a));
+  return [...places.values()]
+    .filter((place) => (place.beside ? place.whole || !place.like : size(place) > 1))
+    .sort((a, b) => size(b) - size(a))
+    .map(({ min, max }) => ({ min, max }));
 }

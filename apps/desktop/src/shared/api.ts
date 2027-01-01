@@ -363,7 +363,8 @@ export interface PartBuddyApi {
     read(id: string): Promise<Uint8Array>;
     /** Keeps the chosen `part` and the unit of a new scan: millimetres, or what the user says when `size` in them is an unlikely one. */
     settleUnit(id: string, size: [number, number, number], part?: ScanEntry['part']): Promise<ScanEntry>;
-    rename(id: string, name: string): Promise<void>;
+    /** `merged`: the name of the whole that others were merged into; its own one is kept beside it. */
+    rename(id: string, name: string, merged?: boolean): Promise<void>;
     /** Notes whether the view shows the scan, for the next time the project is opened. */
     show(id: string, shown: boolean): Promise<void>;
     /** Takes a scan out of the project; its file goes to the recycle bin. */

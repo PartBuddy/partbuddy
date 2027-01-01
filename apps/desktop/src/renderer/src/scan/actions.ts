@@ -261,13 +261,15 @@ export function fillScan(id: string, t: TFunction, number: (value: number) => st
 
 export function undoScan(id: string, t: TFunction): Promise<void> {
   return work(t, 'undo', async () => {
-    const { did, done } = useStudio.getState().scanGuide;
+    const { scanGuide: { did, done }, scans } = useStudio.getState();
     const undone = await askScanWorker({ call: 'undo', scan: id });
     await show(id, undone);
     // The panel stands again where that was still to do.
     const { step } = undone;
     if (step) setGuide({ at: SCAN_STEPS.indexOf(step), done: done.filter((entry) => entry !== step), did: did?.step === step && did.ids.length > 1 ? { step, ids: did.ids.slice(0, -1) } : null });
     for (const other of undone.unmerged ?? []) useStudio.getState().setScanShown(other, true);
+    const was = scans.find((scan) => scan.id === id)?.was;
+    if (undone.unmerged && was) await platform().scans.rename(id, was);
     if (undone.unscaled) await platform().scans.control(id, null);
   });
 }

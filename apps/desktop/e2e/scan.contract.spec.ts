@@ -801,12 +801,14 @@ test('two scans of a part from both sides are laid on each other and become one,
     await page.getByTestId('scan-merge-join').click();
     await expect(page.getByTestId('notice')).toContainText('Merged. "Unten 1" is hidden', { timeout: 90_000 });
     await expect(scans.nth(1)).toHaveAttribute('data-visible', 'false');
+    await expect(scans.first()).toContainText('Merged scan');
     await shot('merged');
     // One step takes both apart again.
     await scanTools(page);
     await page.getByTestId('scan-undo').click();
     await expect(scans.nth(1)).toHaveAttribute('data-visible', 'true');
     await expect(page.getByTestId('scan-undo')).toHaveCount(0);
+    await expect(scans.first()).toContainText('Oben 1');
 
     for (const scan of [1, 0]) {
       await scans.nth(scan).click();

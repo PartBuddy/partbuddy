@@ -1156,6 +1156,7 @@
       "oneSlides": "\"{name}\" fits, off by {off} mm in the middle, but may slide. Check the thickness with callipers afterwards.",
       "oneLeft": "\"{name}\" finds no single place and is left over. Lay it on its own afterwards, with three points.",
       "joinAll": "Merge {count} scans",
+      "whole": "Merged scan",
       "doneAll": "Merged {count} scans. The others are hidden; \"Step back\" takes them apart again."
     },
     "export": {

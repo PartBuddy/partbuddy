@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import { Matrix4, Vector3 } from 'three';
 
+import { platform } from '../platform';
 import { useStudio, type ScanLaid, type ScanMerge } from '../state/store';
 import { buffersOf } from './buffers';
 import { leaveScanTools, show, work } from './actions';
@@ -137,6 +138,12 @@ export function joinScans(id: string, t: TFunction): Promise<void> {
     const merged = await askScanWorker({ call: 'merged', scan: id, others, mesh }, buffersOf(mesh));
     await show(id, merged, 'merge', others);
     for (const one of others) useStudio.getState().setScanShown(one, false);
+    // By the name of one side nobody would look for the whole.
+    const whole = t('scan.merge.whole');
+    const taken = scans.filter((scan) => scan.id !== id).map(({ name }) => name);
+    let name = whole;
+    for (let n = 2; taken.includes(name); n += 1) name = `${whole} ${String(n)}`;
+    if (scans.find((scan) => scan.id === id)?.was === undefined) await platform().scans.rename(id, name, true);
     useStudio.getState().setNotice({ tone: 'success', text: all ? t('scan.merge.doneAll', { count: others.length + 1 }) : t('scan.merge.done', { name: scans.find((scan) => scan.id === other)?.name ?? '', count: splinters }) });
   });
 }

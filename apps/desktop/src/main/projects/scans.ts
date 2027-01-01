@@ -21,14 +21,15 @@ const editedFile = (folder: string, id: string) => join(folder, SCANS_FOLDER, `$
 /** The scans whose file is there; a project without any, or with a broken list, has none. */
 export function readScans(folder: string): ScanEntry[] {
   try {
-    const raw = JSON.parse(readFileSync(join(folder, SCANS_FOLDER, LIST), 'utf8')) as { scans?: unknown; hidden?: unknown; follows?: Record<string, unknown> } | null;
+    const raw = JSON.parse(readFileSync(join(folder, SCANS_FOLDER, LIST), 'utf8')) as { scans?: unknown; hidden?: unknown; follows?: Record<string, unknown>; was?: Record<string, unknown> } | null;
     const hidden: unknown[] = Array.isArray(raw?.hidden) ? raw.hidden : [];
     return (Array.isArray(raw?.scans) ? (raw.scans as unknown[]) : [])
       .flatMap((entry) => {
         const parsed = scanEntrySchema.safeParse(entry);
         if (!parsed.success || !existsSync(scanFile(folder, parsed.data))) return [];
         const follows = scanFollowsSchema.safeParse(raw?.follows?.[parsed.data.id]);
-        return [{ ...parsed.data, ...(hidden.includes(parsed.data.id) ? { hidden: true as const } : {}), ...(follows.success ? { follows: follows.data } : {}) }];
+        const was = raw?.was?.[parsed.data.id];
+        return [{ ...parsed.data, ...(typeof was === 'string' ? { was } : {}), ...(hidden.includes(parsed.data.id) ? { hidden: true as const } : {}), ...(follows.success ? { follows: follows.data } : {}) }];
       })
       .slice(0, MAX_SCANS);
   } catch {
@@ -36,11 +37,14 @@ export function readScans(folder: string): ScanEntry[] {
   }
 }
 
-/** The hidden ones and what the scans go along with stand beside the list: an entry with a key it does not know is no scan to an older PartBuddy, which would drop it. */
+/** The hidden ones, what the scans go along with and their earlier names stand beside the list: an entry with a key it does not know is no scan to an older PartBuddy, which would drop it. */
 function writeScans(folder: string, scans: ScanEntry[]): void {
   const file = join(folder, SCANS_FOLDER, LIST);
-  const follows = scans.flatMap((scan) => (scan.follows ? [[scan.id, scan.follows] as const] : []));
-  writeFileSync(`${file}.tmp`, `${JSON.stringify({ schema: 1, scans: scans.map((scan) => ({ ...scan, hidden: undefined, follows: undefined })), hidden: scans.flatMap(({ id, hidden }) => (hidden ? [id] : [])), ...(follows.length > 0 ? { follows: Object.fromEntries(follows) } : {}) }, null, 2)}\n`);
+  const beside = (key: 'follows' | 'was') => {
+    const list = scans.flatMap((scan) => (scan[key] === undefined ? [] : [[scan.id, scan[key]] as const]));
+    return list.length > 0 ? { [key]: Object.fromEntries(list) } : {};
+  };
+  writeFileSync(`${file}.tmp`, `${JSON.stringify({ schema: 1, scans: scans.map((scan) => ({ ...scan, hidden: undefined, follows: undefined, was: undefined })), hidden: scans.flatMap(({ id, hidden }) => (hidden ? [id] : [])), ...beside('follows'), ...beside('was') }, null, 2)}\n`);
   renameSync(`${file}.tmp`, file);
 }
 
@@ -67,15 +71,21 @@ export function findScan(folder: string, id: string): ScanEntry {
 }
 
 /** An entry as it is written: what is not set is left out; a 3MF states its unit, so its scale is never open. */
-function without({ control, edited, hidden, follows, ...scan }: Omit<ScanEntry, 'control' | 'edited' | 'hidden' | 'follows'> & { follows?: ScanFollows | undefined; hidden?: boolean | undefined; control?: ScanControl | null | undefined; edited?: boolean | undefined }): ScanEntry {
+function without({ control, edited, hidden, follows, was, ...scan }: Omit<ScanEntry, 'control' | 'edited' | 'hidden' | 'follows' | 'was'> & { was?: string | undefined; follows?: ScanFollows | undefined; hidden?: boolean | undefined; control?: ScanControl | null | undefined; edited?: boolean | undefined }): ScanEntry {
   const scale = control ?? (scan.format === '3mf' ? 'stated' : null);
-  return { ...scan, ...(edited ? { edited: true as const } : {}), ...(hidden ? { hidden: true as const } : {}), ...(scale ? { control: scale } : {}), ...(follows ? { follows } : {}) };
+  return { ...scan, ...(edited ? { edited: true as const } : {}), ...(hidden ? { hidden: true as const } : {}), ...(scale ? { control: scale } : {}), ...(follows ? { follows } : {}), ...(was ? { was } : {}) };
 }
 
 export function changeScan(folder: string, id: string, change: { name?: string; unit?: MeshUnit; part?: number | 'all'; control?: ScanControl | null; hidden?: boolean; follows?: ScanFollows }): ScanEntry[] {
   findScan(folder, id);
   writeScans(folder, readScans(folder).map((entry) => (entry.id === id ? without({ ...entry, ...change }) : entry)));
   return readScans(folder);
+}
+
+/** Names a scan; `merged`: as the whole that others were merged into, so its own name comes back when they are taken apart. */
+export function renameScan(folder: string, id: string, name: string, merged: boolean): void {
+  const { name: was } = findScan(folder, id);
+  writeScans(folder, readScans(folder).map((entry) => (entry.id === id ? without({ ...entry, name, was: merged ? was : undefined }) : entry)));
 }
 
 /**
@@ -112,8 +122,8 @@ export async function keepEdited(folder: string, id: string, ply: Uint8Array | n
       if (scan.id !== id) return scan;
       // Brought to a measure and back again: the scale is as unknown as before.
       const scaled = typeof scan.control === 'object' && scan.control.scaled === true;
-      // Nor does the body fitted to it as it was turned tell where the scanner's own places lie.
-      return without({ ...scan, ...(ply === null ? { follows: undefined } : {}), edited: ply !== null, control: ply === null && scaled ? null : scan.control });
+      // Nor does the body fitted to it as it was turned tell where the scanner's own places lie, and it is one side again.
+      return without({ ...scan, ...(ply === null ? { follows: undefined, was: undefined, name: scan.was ?? scan.name } : {}), edited: ply !== null, control: ply === null && scaled ? null : scan.control });
     }),
   );
   if (!ply) await rm(file, { force: true });

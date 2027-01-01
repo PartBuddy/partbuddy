@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ScanMesh } from './scan';
+import { parseScan, type ScanMesh } from './scan';
+import { writePly } from './scanEdit';
 import { filledHoles, holesOf } from './scanHoles';
-import { isPutBack } from './scanPutBack';
+import { isPutBack, putBackBoxes, RESTORED } from './scanPutBack';
 import { ScanSurfaceTree } from './scanSurface';
 import { norm, sub, type Vec3 } from './scanVec';
 import { block, solidMesh } from './testShapes';
@@ -37,6 +38,20 @@ describe('holes of a scan', () => {
     expect(marked.length).toBeGreaterThan(200);
     // The patch faces out as the ball does.
     expect(marked.filter((t) => tree.normal(t)[2] > 0.5).length).toBeGreaterThan(marked.length * 0.995);
+  });
+
+  it('count as many places put back as holes were filled, the smallest too, also read from the project again', () => {
+    // A large one, and two of a few triangles that lie together.
+    const open = without(without(without(ball, [0, 0, 15], 6), [15, 0, 0], 0.9), [0, -15, 0], 0.9);
+    const { holes } = holesOf(open);
+    expect(holes).toHaveLength(3);
+    const filled = filledHoles(open, holes);
+    expect(putBackBoxes(filled)).toHaveLength(3);
+    expect(putBackBoxes(parseScan(writePly(filled), 'ply'))).toHaveLength(3);
+    // A photographed green part has that colour here and there by chance.
+    const near = RESTORED.flatMap((value) => value + 0.01);
+    const colors = Float32Array.from(ball.positions, (_, i) => (Math.floor(i / 3) % 50 === 0 ? RESTORED : near)[i % 3] ?? 0);
+    expect(putBackBoxes({ ...ball, colors })).toEqual([]);
   });
 
   it('go on without a kink where the surface round them is no simple bend', () => {
