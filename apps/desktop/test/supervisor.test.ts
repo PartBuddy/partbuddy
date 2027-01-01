@@ -95,13 +95,14 @@ describe('SolidCraft supervisor', () => {
     return spawnSync('cmd', ['/d', '/c', `for %I in ("${folder}") do @echo %~sI`], { encoding: 'utf8', windowsVerbatimArguments: true }).stdout.trim();
   }
 
-  it.skipIf(process.platform !== 'win32')('hands SolidCraft the cache folder in its long form, not as an 8.3 short name', async () => {
+  it.skipIf(process.platform !== 'win32')('hands SolidCraft the cache folder in its long form, not as an 8.3 short name', async ({ skip }) => {
     const long = realpathSync.native(mkdtempSync(join(tmpdir(), 'partbuddy-long-folder-name-')));
     cleanups.push(() => {
       rmSync(long, { recursive: true, force: true });
     });
     const short = shortName(long);
-    expect(short).toContain('~'); // the test is only meaningful with a real short name
+    // Only meaningful with a real short name; with TEMP on a drive that keeps them (usually C:) it runs.
+    skip(!short.includes('~'), 'the drive of TEMP keeps no short names');
     const { supervisor, revisions, controlDir } = setup({ cacheDir: short });
     const fake = await startFake(controlDir);
     supervisor.start();

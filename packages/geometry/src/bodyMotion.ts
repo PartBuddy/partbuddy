@@ -15,11 +15,15 @@ export interface FaceMark {
 /** More faces make the answer no surer. */
 const MOST = 100;
 
-/** Marks the faces of a body, those within `round` before the others and large before small. */
+/**
+ * Marks the faces of a body, those within `round` before the others and large before small. Half the room is for the others:
+ * a pocket cut from a scan has hundreds of faces, and once it is taken back only the others tell where the body lies.
+ */
 export function faceMarks(faces: readonly FaceInfo[], round: { min: ArrayLike<number>; max: ArrayLike<number> }): FaceMark[] {
-  const inside = ({ centroid }: FaceInfo) => Number(centroid.every((value, axis) => value > (round.min[axis] ?? 0) - 1 && value < (round.max[axis] ?? 0) + 1));
-  return [...faces]
-    .sort((a, b) => inside(b) - inside(a) || b.area - a.area)
+  const inside = ({ centroid }: FaceInfo) => centroid.every((value, axis) => value > (round.min[axis] ?? 0) - 1 && value < (round.max[axis] ?? 0) + 1);
+  const large = [...faces].sort((a, b) => b.area - a.area);
+  const others = large.filter((face) => !inside(face));
+  return [...large.filter(inside).slice(0, Math.max(MOST / 2, MOST - others.length)), ...others]
     .slice(0, MOST)
     .map(({ name, area, centroid, planeNormal }) => ({ name, area, centroid, ...(planeNormal ? { normal: planeNormal } : {}) }));
 }

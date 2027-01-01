@@ -35,3 +35,12 @@ it('leaves a body where it is when only one end of it was moved, and says nothin
   expect(faceMotion(faceMarks(HOLDER, ROUND), longer)).toMatchObject({ agree: 6, motion: { elements: new Matrix4().elements } });
   expect(faceMotion(faceMarks(HOLDER, ROUND), [face('F9:+x', 1200, [30, 0, 15])])).toBeNull();
 });
+
+it('still tells where a turned body lies when the pocket it was marked with is taken back', () => {
+  const body = HOLDER.slice(0, 5);
+  const pocket = Array.from({ length: 300 }, (_, i) => face(`F3:${String(i)}`, 1 + i / 100, [Math.cos(i) * 8, Math.sin(i) * 8, 6 + i / 20]));
+  const by = new Matrix4().makeRotationX(Math.PI / 2).setPosition(0, 15, 0);
+  const marks = faceMarks([...body, ...pocket], ROUND);
+  expect(marks.length).toBeLessThanOrEqual(100);
+  expect(apart(faceMotion(marks, moved(body, by))?.motion ?? new Matrix4(), by)).toBeLessThan(1e-6);
+});

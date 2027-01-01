@@ -650,12 +650,19 @@ test('a pocket is cut for a scan and its room measured, one step to undo; that i
     const [x0 = 0, y0 = 0, z0 = 0, x1 = 0, y1 = 0, z1 = 0] = home;
     // A quarter turn about X, then 100 mm along it.
     const turned = [x0 + 100, -z1, y0, x1 + 100, -z0, y1].map((value) => value + 0);
-    await page.evaluate(() => (globalThis as unknown as { partbuddy: { design: { applyAction(action: object): Promise<void> } } }).partbuddy.design.applyAction({ action: 'move', body: 'Holder', points: [[0, 0, 0]], translate: [100, 0, 0], axis: [1, 0, 0], angle: 90 }));
+    const turn = () =>
+      page.evaluate(() => (globalThis as unknown as { partbuddy: { design: { applyAction(action: object): Promise<void> } } }).partbuddy.design.applyAction({ action: 'move', body: 'Holder', points: [[0, 0, 0]], translate: [100, 0, 0], axis: [1, 0, 0], angle: 90 }));
+    await turn();
     expect(await box()).toEqual(turned);
     await shot('turned');
     await undo();
     expect(await box()).toEqual(home);
     await page.evaluate(() => (globalThis as unknown as { partbuddy: { design: { redo(): Promise<void> } } }).partbuddy.design.redo());
+    expect(await box()).toEqual(turned);
+    // With everything taken back, the pocket too, the block's own faces still tell where the scan belongs.
+    while (await undo().then(() => true, () => false));
+    expect(await box()).toEqual(home);
+    await turn();
     expect(await box()).toEqual(turned);
     await page.evaluate(() => (globalThis as unknown as { partbuddy: { project: { duplicate(): Promise<void> } } }).partbuddy.project.duplicate());
     await expect(page.getByTestId('design-name')).toHaveText(/copy$/, { timeout: 30_000 });
