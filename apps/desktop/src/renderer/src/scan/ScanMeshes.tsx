@@ -186,7 +186,7 @@ export function ScanMeshes({ colors, planes, group, opacity }: { colors: ViewerC
       </mesh>
     ))}
     <group ref={group} name="scans">
-      {shown.map(({ id, geometry: own, placed, aside }) => {
+      {shown.map(({ id, geometry: own, placed, aside, putBack }) => {
         const mapped = map !== null && id === compared?.scan;
         const geometry = mapped ? map : own;
         // The one that is laid on the other is told apart by its colour.
@@ -199,7 +199,8 @@ export function ScanMeshes({ colors, planes, group, opacity }: { colors: ViewerC
               vertexColors={coloured}
               color={coloured ? WHITE : placed ? colors.selection : colors.scan}
               emissive={id === picked && !mapped ? colors.selection : BLACK}
-              emissiveIntensity={id === picked && !mapped ? 0.25 : 0}
+              // Less over the dark green of what was put back, which it would turn blue.
+              emissiveIntensity={id === picked && !mapped ? (putBack.length > 0 ? 0.08 : 0.25) : 0}
               roughness={0.9}
               metalness={0}
               side={DoubleSide}

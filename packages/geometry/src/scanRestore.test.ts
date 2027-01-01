@@ -68,6 +68,11 @@ describe('restorations', { timeout: 120_000 }, () => {
     expect(putBackBoxes(rest)).toEqual([]);
   });
 
+  it('still tells what was put back in the lighter green of older projects', () => {
+    const before: ScanMesh = { positions: Float32Array.from([0, 0, 0, 1, 0, 0, 0, 1, 0]), index: Uint32Array.from([0, 1, 2]), colors: Float32Array.from([0, 1, 2].flatMap(() => [0.05, 0.45, 0.15])) };
+    expect(isPutBack(parseScan(writePly(before), 'ply'), 0)).toBe(true);
+  });
+
   it('leaves no splinters on the piece of a noisy scan, and loses nothing of it', async () => {
     const ear = box([14, 0, 10], [2.5, 9, 9]);
     const off: Shape = (p) => (p[2] - 11 + 0.2 * (p[0] - 14)) / 1.02 + 0.3 * Math.sin(p[1] * 0.9);
