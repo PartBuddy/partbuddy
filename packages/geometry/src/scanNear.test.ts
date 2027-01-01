@@ -15,6 +15,8 @@ describe('the distance to the nearest triangle', () => {
       const size = t % 10 === 0 ? 0 : 2 * next();
       for (let k = 0; k < 9; k += 1) positions[t * 9 + k] = (middle[k % 3] ?? 0) + size * next();
       if (t % 10 === 1) positions.copyWithin(t * 9 + 6, t * 9, t * 9 + 3);
+      if (t % 10 === 2) positions.copyWithin(t * 9 + 3, t * 9, t * 9 + 3);
+      if (t % 10 === 3) positions.copyWithin(t * 9 + 6, t * 9 + 3, t * 9 + 6);
     }
     const geometry = new BufferGeometry().setAttribute('position', new BufferAttribute(positions, 3)).setIndex(Array.from({ length: 2700 }, (_, i) => i));
     const tree = new MeshBVH(geometry);

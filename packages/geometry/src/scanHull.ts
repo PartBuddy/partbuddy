@@ -33,7 +33,7 @@ export interface ScanHull {
   filled: Uint32Array;
 }
 
-/** The most grid points: each takes some 14 bytes, and the time grows with them. */
+/** The most grid points: each takes some 18 bytes, and the time grows with them. */
 const POINTS = 24_000_000;
 /** SolidCraft cuts with a body of up to some 11,000 facets in seconds; with 46,000 it was not done after 100 s. */
 export const HULL_TRIANGLES = 9_000;
@@ -66,16 +66,12 @@ export async function scanHull(scan: ScanMesh, options: HullOptions): Promise<Sc
   // Fewer triangles cost accuracy: the bound grows until SolidCraft can cut with the result, and the hull with it, so what
   // the simplifier may take off is given first and the clearance is kept.
   let mesh: ScanMesh | null = null;
-  // The surface of the first bound tells which others leave far too many as well: drawing each of them takes seconds.
-  let sample: Pick<ScanMesh, 'positions' | 'index'> | null = null;
   for (const slack of SLACKS) {
-    if (sample && slack !== SLACKS.at(-1) && fewerOf(sample.positions, sample.index, slack - FIRST).length / 3 > 1.5 * HULL_TRIANGLES) continue;
     const fine = surfaceOf(grid, slack / 2);
     // Drawn out before it is simplified: long triangles stretched afterwards would run through one another.
     if (opening) fine.positions = pulled(fine.positions, grid);
     // Mending the folds takes most of the time and only adds triangles: a bound that is too tight without it is left at once.
     const rough = fewerOf(fine.positions, fine.index, FIRST);
-    sample ??= { positions: fine.positions, index: rough };
     const tried = slack > FIRST ? fewerOf(fine.positions, rough, slack - FIRST) : rough;
     if (slack !== SLACKS.at(-1) && tried.length / 3 > HULL_TRIANGLES) continue;
     const some = simplified(fine.positions, fine.index, rough, FIRST, 4 * grid.step) ?? fine.index;

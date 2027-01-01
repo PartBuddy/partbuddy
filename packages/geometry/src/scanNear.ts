@@ -63,7 +63,7 @@ export function distanceIn(tree: MeshBVH): (x: number, y: number, z: number, mos
     let w: number;
     if (d1 <= 0 && d2 <= 0) s = w = 0;
     else if (d3 >= 0 && d4 <= d3) [s, w] = [1, 0];
-    else if (vc <= 0 && d1 >= 0 && d3 <= 0) [s, w] = [d1 / (d1 - d3), 0];
+    else if (vc <= 0 && d1 > 0 && d3 <= 0) [s, w] = [d1 / (d1 - d3), 0];
     else if (d6 >= 0 && d5 <= d6) [s, w] = [0, 1];
     else if (vb <= 0 && d2 >= 0 && d6 <= 0) [s, w] = [0, d2 / (d2 - d6)];
     else if (va <= 0 && d4 >= d3 && d5 >= d6) {
