@@ -21,10 +21,10 @@ export interface ScanMesh {
   colors: Float32Array | null;
 }
 
-/** Why a file gives no scan: only points, without the way their surface faces (`points`), or no triangle that can be read (`empty`). */
+/** Why a file gives no scan: only points, without the way their surface faces (`points`), no triangle that can be read (`empty`), or cut off or something else than its name says (`broken`). */
 export class ScanError extends Error {
-  constructor(readonly reason: 'points' | 'empty') {
-    super(reason === 'points' ? 'the file holds points without a surface or normals' : 'the file holds no surface');
+  constructor(readonly reason: 'points' | 'empty' | 'broken') {
+    super({ points: 'the file holds points without a surface or normals', empty: 'the file holds no surface', broken: 'the file is damaged or not complete' }[reason]);
   }
 }
 
@@ -32,9 +32,14 @@ export class ScanError extends Error {
 export function parseScan(bytes: Uint8Array, format: Exclude<ScanFormat, '3mf'>): ScanMesh {
   // The loaders read a whole buffer; a view into a larger one is copied out.
   const buffer = (bytes.byteLength === bytes.buffer.byteLength ? bytes.buffer : bytes.slice().buffer) as ArrayBuffer;
-  const parts = format === 'obj' ? objParts(new TextDecoder().decode(bytes)) : [format === 'ply' ? new PLYLoader().parse(buffer) : new STLLoader().parse(buffer)];
+  if (format === 'stl' && cutOffStl(bytes)) throw new ScanError('broken');
+  const parts = format === 'obj' ? objParts(new TextDecoder().decode(bytes)) : [whole(() => (format === 'ply' ? new PLYLoader().parse(buffer) : new STLLoader().parse(buffer)))];
   const only = parts[0];
-  if (format === 'ply' && only && !only.index && cornersOf(only) > 0) return pointsMesh(only);
+  if (format === 'ply' && only && !only.index && cornersOf(only) > 0) {
+    // Its faces come after the points: a file that names some and holds none ends too early.
+    if (/^element face 0*[1-9]/m.test(new TextDecoder().decode(bytes.subarray(0, 10_000)))) throw new ScanError('broken');
+    return pointsMesh(only);
+  }
   const mesh = weld(parts);
   if (mesh.index.length === 0) throw new ScanError('empty');
   return mesh;
@@ -45,12 +50,27 @@ export function parseScan(bytes: Uint8Array, format: Exclude<ScanFormat, '3mf'>)
  * what there is to choose from.
  */
 export function parseScan3mf(bytes: Uint8Array, part?: number | 'all'): { mesh: ScanMesh; parts: ScanPart[] } {
-  const all = parse3mf(bytes);
+  const all = whole(() => parse3mf(bytes));
   const parts = realParts(all);
   const one = all[typeof part === 'number' ? part : (parts[0]?.part ?? 0)];
   const mesh = weld((part === 'all' ? all : one ? [one] : []).map((entry) => entry.mesh));
   if (mesh.index.length === 0) throw new ScanError('empty');
   return { mesh, parts };
+}
+
+/** Whether an STL that is no text is shorter than its number of triangles asks for: the loader would first make room for up to four billion of them. */
+function cutOffStl(bytes: Uint8Array): boolean {
+  if (new TextDecoder().decode(bytes.subarray(0, 10)).includes('solid')) return false;
+  return bytes.length < 84 || bytes.length < 84 + new DataView(bytes.buffer, bytes.byteOffset).getUint32(80, true) * 50;
+}
+
+/** The loaders read past the end of a file that was cut off; the unpacker of a 3MF numbers what is wrong with one. */
+function whole<T>(read: () => T): T {
+  try {
+    return read();
+  } catch (error) {
+    throw error instanceof RangeError || (error instanceof Error && 'code' in error) ? new ScanError('broken') : error;
+  }
 }
 
 /** A surface through the points of a file without triangles. */

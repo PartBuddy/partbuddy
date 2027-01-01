@@ -1111,6 +1111,7 @@
     "failed": "Der Scan „{name}“ ließ sich nicht lesen:",
     "points": "„{name}“ enthält nur Punkte ohne Richtung (Normalen), daraus lässt sich keine Fläche bilden. Exportiere den Scan in der Scanner-Software als Netz (Mesh) oder als PLY mit Normalen.",
     "empty": "„{name}“ enthält keine lesbare Fläche.",
+    "broken": "„{name}“ ist beschädigt oder unvollständig. Kopier oder exportiere die Datei noch einmal.",
     "remove": "Scan entfernen",
     "removed": "Scan „{name}“ entfernt; die Datei liegt im Papierkorb.",
     "licence": "Heruntergeladen? Auch ein Nachbau unterliegt der Lizenz des Originals.",

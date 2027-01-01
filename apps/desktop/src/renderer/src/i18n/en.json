@@ -1111,6 +1111,7 @@
     "failed": "The scan \"{name}\" could not be read:",
     "points": "\"{name}\" holds only points without directions (normals), so no surface can be made of them. Export the scan as a mesh in the scanner''s software, or as a PLY with normals.",
     "empty": "\"{name}\" holds no surface that can be read.",
+    "broken": "\"{name}\" is damaged or incomplete. Copy or export the file again.",
     "remove": "Remove scan",
     "removed": "Removed the scan \"{name}\"; its file is in the recycle bin.",
     "licence": "Downloaded? A rebuild stays under the licence of the original.",
