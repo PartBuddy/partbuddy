@@ -29,5 +29,6 @@
 - **Named after your part:** a new part with a bought screw in it is no longer saved under the name of the screw.
 - **No photo gets lost:** two messages with a photo sent within the same second no longer share one file; before, the second photo replaced the first.
 - **Decimal point or comma:** number fields take both, typed or pasted. Before, the English app read "20,5" as 205 and "0,125" as 125 without a word, and the German one did the same with a point.
+- **SolidCraft 0.79.0:** recommended now. Many fillets, chamfers and shells it used to refuse or build wrong come out right. Versions from 0.40.1 on still work.
 
 None of the scan results has been test-printed yet. Tell us what works with your scanner and what does not.
