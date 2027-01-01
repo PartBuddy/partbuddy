@@ -116,6 +116,22 @@ export function endWork(): void {
   useStudio.setState({ scanBusy: false, scanCutting: null });
 }
 
+/** Holds the window open for the moment an edit on screen takes to be written; closed meanwhile, it goes right after. */
+async function beforeClosing(write: () => Promise<void>): Promise<void> {
+  const asked = { closing: false };
+  const hold = (event: BeforeUnloadEvent) => {
+    asked.closing = true;
+    event.preventDefault();
+  };
+  window.addEventListener('beforeunload', hold);
+  try {
+    await write();
+  } finally {
+    window.removeEventListener('beforeunload', hold);
+    if (asked.closing) window.close();
+  }
+}
+
 /** Shows an edited scan and keeps it with the project; `step`: the one of the guided panel it did, `joined`: the scans it holds now. */
 export async function show(id: string, edited: ScanEdited, step: ScanStep | null = null, joined: string[] = []): Promise<void> {
   const before = useStudio.getState().scans.find((scan) => scan.id === id);
@@ -124,7 +140,7 @@ export async function show(id: string, edited: ScanEdited, step: ScanStep | null
   useStudio.setState((state) => ({ scans: state.scans.map((scan) => (scan.id === id ? { ...scan, geometry: scanGeometry(edited), undo, triangles, putBack, edited: true, check: undefined } : scan)) }));
   before.geometry?.dispose();
   leaveScanTools();
-  await platform().scans.keep(id, await askScanWorker({ call: 'write', scan: id }));
+  await beforeClosing(async () => platform().scans.keep(id, await askScanWorker({ call: 'write', scan: id })));
   // Even where another project was opened meanwhile: with the joined scan kept and these shown, joining would be offered again.
   for (const one of joined) await platform().scans.show(one, false);
   if (!useStudio.getState().scans.some((scan) => scan.id === id)) throw new ScanGone();
