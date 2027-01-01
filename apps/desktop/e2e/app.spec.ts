@@ -2108,6 +2108,8 @@ async function pickFlatFace(page: Page): Promise<{ x: number; y: number }> {
   if (!view) throw new Error('viewport not visible');
   const found: { at?: { x: number; y: number } } = {};
   await expect(async () => {
+    // What each click picked and where the camera stands: once, on a busy server, none of them hit for 45 s (#1035).
+    const picked: string[] = [];
     for (const [x, y] of [[0.5, 0.6], [0.45, 0.65], [0.6, 0.6], [0.55, 0.7], [0.4, 0.6], [0.5, 0.5]] as const) {
       const at = { x: view.x + view.width * x, y: view.y + view.height * y };
       await page.mouse.click(at.x, at.y);
@@ -2116,8 +2118,9 @@ async function pickFlatFace(page: Page): Promise<{ x: number; y: number }> {
         found.at = at;
         return;
       }
+      picked.push((await page.getByTestId('selected-face').allTextContents())[0] ?? 'nothing');
     }
-    throw new Error('no flat face hit yet');
+    throw new Error(`no flat face hit yet: picked ${picked.join(', ')}; camera ${JSON.stringify(await cameraOf(page))}`);
   }).toPass({ timeout: 45_000 });
   if (!found.at) throw new Error('no flat face');
   return found.at;
