@@ -27,6 +27,19 @@ export const CONTROL_LIMIT = 0.005;
 const scanPartSchema = z.union([z.number().int().nonnegative(), z.literal('all')]);
 export const scanSettleSchema = z.object({ id: scanIdSchema, size: z.tuple([z.number(), z.number(), z.number()]), part: scanPartSchema.optional() }).strict();
 
+const vec3 = z.tuple([z.number(), z.number(), z.number()]);
+/**
+ * The body a scan goes along with once it is turned or moved (scan/follow.ts): the faces of the one fitted to it as they lay
+ * then (`FaceMark`), and where the scan lay at that moment, if not where its file puts it.
+ */
+export const scanFollowsSchema = z
+  .object({
+    faces: z.array(z.object({ name: z.string().max(1000), area: z.number(), centroid: vec3, normal: vec3.optional() }).strict()).min(1).max(100),
+    at: z.array(z.number()).length(16).optional(),
+  })
+  .strict();
+export type ScanFollows = z.infer<typeof scanFollowsSchema>;
+
 export const scanEntrySchema = z
   .object({
     id: scanIdSchema,
@@ -41,6 +54,7 @@ export const scanEntrySchema = z
     hidden: z.literal(true).optional(),
     /** Of a 3MF with several parts: the chosen one by its place in the file, or all of them. */
     part: scanPartSchema.optional(),
+    follows: scanFollowsSchema.optional(),
   })
   .strict();
 export type ScanEntry = z.infer<typeof scanEntrySchema>;
@@ -105,7 +119,6 @@ export type ScanInsertRequest = z.infer<typeof scanInsertSchema>;
 export const scanInsertResultSchema = z.discriminatedUnion('ok', [z.object({ ok: z.literal(true), body: z.string(), revision: z.number() }).strict(), z.object({ ok: z.literal(false), detail: z.string().max(500) }).strict()]);
 export type ScanInsertResult = z.infer<typeof scanInsertResultSchema>;
 
-const vec3 = z.tuple([z.number(), z.number(), z.number()]);
 /** A free form of the scan: the place clicked on it, the axis to cut across instead of its own course, and the stretch of it in mm. */
 export interface FormAsk {
   point: [number, number, number];
@@ -134,6 +147,8 @@ export const scanAskSchema = z.discriminatedUnion('ask', [
   /** No scan: how bodies of the design stand, for `partbuddy_tipping`; the view has their meshes too. */
   z.object({ ask: z.literal('standing'), bodies: z.array(z.string().max(200)).min(1).max(50), revision: z.number() }).strict(),
   z.object({ ask: z.literal('sizes') }).strict(),
+  /** Waits until the scans lie where the design of this `revision` puts them. */
+  z.object({ ask: z.literal('settled'), revision: z.number() }).strict(),
   z.object({ ask: z.literal('faces'), scan: scanIdSchema, point: vec3.optional() }).strict(),
   z.object({ ask: z.literal('section'), scan: scanIdSchema, axis: z.enum(['x', 'y', 'z']), at: z.number() }).strict(),
   /** `revision`: the design's the body is measured in, which the view may show a moment later. */
@@ -159,6 +174,7 @@ const surfaceSchema = z.discriminatedUnion('kind', [
 const FORM_ENDS = ['ends', 'parts', 'step', 'hole', 'ring', 'cut'] as const;
 export const scanAnswers = {
   standing: z.object({ base: z.array(point2).min(1), bottom: z.number(), bodies: z.array(z.object({ centre: vec3, volume: z.number().positive(), surface: z.number().positive() })).min(1).max(50) }),
+  settled: z.null(),
   /** `putBack`: where what broke off was put back, so the scan there was never scanned. */
   sizes: z.array(z.object({ id: scanIdSchema, min: vec3, max: vec3, triangles: z.number(), putBack: z.array(z.object({ min: vec3, max: vec3 })) })).max(MAX_SCANS),
   /** `open`: the side of the whole part nothing was scanned of. `designed`: the mesh of a CAD program, not a scan (scanCad.ts). */

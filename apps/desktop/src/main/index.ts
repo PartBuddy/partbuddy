@@ -1866,6 +1866,11 @@ if (!app.requestSingleInstanceLock()) {
       scansChanged();
       return undefined;
     });
+    bridge.handle(invokeChannels.scanFollow, ({ id, follows }) => {
+      changeScan(scanFolder(), id, { follows });
+      scansChanged();
+      return undefined;
+    });
     const keepScanSketch = async (request: ScanSketchRequest) => {
       const name = sectionName(request, german);
       const kept: { made: { sketch: string; body: string | null; profiles: number } } = { made: { sketch: name, body: null, profiles: 0 } };

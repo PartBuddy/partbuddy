@@ -1,10 +1,10 @@
-import { betweenFaces, DEVIATION_FAR, insertPlan, type Oversize, type SizeCheck } from '@partbuddy/geometry';
+import { betweenFaces, DEVIATION_FAR, faceMarks, insertPlan, type Oversize, type SizeCheck } from '@partbuddy/geometry';
 import { Box3, BufferAttribute, BufferGeometry, Sphere } from 'three';
 import type { TFunction } from 'i18next';
 
 import type { FormAsk, ScanControl } from '../../../shared/scan';
 import { platform } from '../platform';
-import { SCAN_STEPS, useStudio, type BodyModel, type ScanCut, type ScanDoing, type ScanGuideState, type ScanInsert, type ScanMark, type ScanRestore, type ScanStep } from '../state/store';
+import { SCAN_STEPS, useStudio, type BodyModel, type ScanCut, type ScanDoing, type ScanGuideState, type ScanInsert, type ScanMark, type ScanRestore, type ScanStep, type StudioState } from '../state/store';
 import { failureNotice } from '../ui/failure';
 import { waiting } from '../ui/waiting';
 import type { ScanAnswers, ScanCall, ScanEdited, ScanSmaller } from '../workers/scan.worker';
@@ -98,7 +98,7 @@ export async function work(t: TFunction, doing: ScanDoing, run: () => Promise<vo
 /** The last piece of work begun; one of a project closed since no longer says when the scans are free. */
 let turn = 0;
 
-async function busy<T>(scanDoing: ScanDoing, run: () => Promise<T>): Promise<T> {
+export async function busy<T>(scanDoing: ScanDoing, run: () => Promise<T>): Promise<T> {
   turn += 1;
   const mine = turn;
   useStudio.setState({ scanBusy: true, scanDoing });
@@ -507,12 +507,14 @@ export function compareScan(id: string, body: string, t: TFunction): Promise<voi
 }
 
 /** `form`: measures only what that free form stands for. */
-async function compare(id: string, { name: body, model: { geometry } }: BodyModel, t: TFunction, form?: FormAsk): Promise<void> {
+async function compare(id: string, found: BodyModel, t: TFunction, form?: FormAsk): Promise<void> {
+  const { name: body, model: { geometry } } = found;
   const { model } = useStudio.getState();
   if (model.status !== 'ready' || !geometry.index) return;
   const deviation = await askScanWorker({ call: 'deviation', scan: id, positions: Float32Array.from(geometry.getAttribute('position').array), index: Uint32Array.from(geometry.index.array), ...(form ? { form } : {}) });
   const { treeSelection } = useStudio.getState();
   if (treeSelection?.kind !== 'scan' || treeSelection.id !== id) return;
+  if (deviation && deviation.usual < BUILT) attach(id, found);
   if (!deviation) {
     useStudio.getState().setNotice({ tone: 'info', text: t('scan.deviation.apart', { body }) });
     return;
@@ -524,25 +526,38 @@ async function compare(id: string, { name: body, model: { geometry } }: BodyMode
 
 /** How long the view may take to show a cut body. */
 const MIRROR_WAIT_MS = 60_000;
-/** The body once the view shows `revision` or a newer one; undefined when it does not come. */
-export function mirrored(name: string, revision: number): Promise<BodyModel | undefined> {
-  const find = () => {
-    const { model } = useStudio.getState();
-    return model.status === 'ready' && model.revision >= revision ? model.bodies.find((body) => body.name === name) : undefined;
-  };
+/** What `find` finds, as soon as it does; undefined when it does not come. */
+export function shownWhen<T>(find: (state: StudioState) => T | undefined): Promise<T | undefined> {
   return new Promise((done) => {
-    const finish = (body: BodyModel | undefined) => {
+    const finish = (found: T | undefined) => {
       clearTimeout(timer);
       off();
-      done(body);
+      done(found);
     };
     const timer = setTimeout(() => finish(undefined), MIRROR_WAIT_MS);
-    const off = useStudio.subscribe(() => {
-      const body = find();
-      if (body) finish(body);
-    });
-    const body = find();
-    if (body) finish(body);
+    const look = () => {
+      const found = find(useStudio.getState());
+      if (found !== undefined) finish(found);
+    };
+    const off = useStudio.subscribe(look);
+    look();
+  });
+}
+/** The body once the view shows `revision` or a newer one; undefined when it does not come. */
+export const mirrored = (name: string, revision: number): Promise<BodyModel | undefined> =>
+  shownWhen(({ model }) => (model.status === 'ready' && model.revision >= revision ? model.bodies.find((body) => body.name === name) : undefined));
+
+/** A body whose surface lies within this (mm) for 95 % of the scan was built from it. */
+export const BUILT = 1;
+/** Notes that `body` is fitted to the scan as both lie now, so the scan goes along when it is turned or moved (follow.ts). */
+export function attach(id: string, { model }: BodyModel): void {
+  const scan = useStudio.getState().scans.find((entry) => entry.id === id);
+  const box = scan?.geometry?.boundingBox;
+  if (!box) return;
+  const faces = faceMarks(model.table.faces, { min: box.min.toArray(), max: box.max.toArray() });
+  if (faces.length === 0) return;
+  void platform().scans.follow(id, { faces, ...(scan.pose ? { at: scan.pose.toArray() } : {}) }).catch((error: unknown) => {
+    console.warn('PartBuddy: the body a scan belongs to was not kept', error);
   });
 }
 
@@ -562,6 +577,7 @@ export function cutPocket(id: string, body: string, t: TFunction): Promise<void>
     const index = now?.model.geometry.index;
     if (!now || !index) return;
     const room = await askScanWorker({ call: 'room', scan: id, positions: Float32Array.from(now.model.geometry.getAttribute('position').array), index: Uint32Array.from(index.array), clearance });
+    if (room) attach(id, now);
     const { treeSelection, model: after } = useStudio.getState();
     if (treeSelection?.kind !== 'scan' || treeSelection.id !== id || after.status !== 'ready') return;
     if (!room) {

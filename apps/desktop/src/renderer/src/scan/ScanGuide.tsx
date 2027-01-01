@@ -22,8 +22,8 @@ const NARROW = 1440;
 
 const shownOf = (scans: ScanModel[], hidden: string[]) => scans.filter((scan) => scan.status === 'ready' && !hidden.includes(scan.id));
 
-/** Stood up, its lowest point lies on the bed; a scanner's own zero is anywhere. Nothing else tells after the project was closed. */
-const onBed = ({ geometry }: ScanModel) => Math.abs(geometry?.boundingBox?.min.z ?? 1) < 0.01;
+/** Stood up, its lowest point lies on the bed; a scanner's own zero is anywhere. Nothing else tells after the project was closed. One that went along with a body was used already. */
+const onBed = ({ geometry, pose }: ScanModel) => pose !== undefined || Math.abs(geometry?.boundingBox?.min.z ?? 1) < 0.01;
 
 /** Shows scans that are not joined yet beside each other on the grid; they stay where their files put them. */
 function useAside(scans: ScanModel[]): void {

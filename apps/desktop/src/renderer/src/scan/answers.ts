@@ -3,7 +3,8 @@ import { Box3 } from 'three';
 
 import type { FormAsk, ScanAsk } from '../../../shared/scan';
 import { useStudio } from '../state/store';
-import { mirrored, offerRestore } from './actions';
+import { attach, BUILT, mirrored, offerRestore } from './actions';
+import { settled } from './follow';
 import { scanPicture } from './picture';
 import { askScanWorker } from './worker';
 
@@ -19,6 +20,10 @@ const formAsk = ({ axis, ...rest }: FormOf): FormAsk => ({ ...rest, axis: axis =
 
 /** Works out what the main process asks of a scan for the assistant (scanTool.ts): the triangles are only here. */
 export async function answerScan(ask: ScanAsk): Promise<unknown> {
+  if (ask.ask === 'settled') {
+    await settled(ask.revision);
+    return null;
+  }
   const { scans } = useStudio.getState();
   if (ask.ask === 'sizes')
     return scans.flatMap(({ id, geometry, triangles, putBack }) => (geometry?.boundingBox ? [{ id, min: geometry.boundingBox.min.toArray(), max: geometry.boundingBox.max.toArray(), triangles, putBack }] : []));
@@ -64,6 +69,7 @@ export async function answerScan(ask: ScanAsk): Promise<unknown> {
       if (!body || !index) throw new Error('The view did not show the body in time; call again.');
       const deviation = await askScanWorker({ call: 'deviation', scan, positions: Float32Array.from(body.model.geometry.getAttribute('position').array), index: Uint32Array.from(index.array), most: PLACES, ...(ask.form ? { form: formAsk(ask.form) } : {}) });
       if (!deviation) return null;
+      if (deviation.usual < BUILT) attach(scan, body);
       const { middle, usual, within, apart, worst } = deviation;
       return { middle, usual, within, apart, worst };
     }
@@ -82,6 +88,7 @@ export async function answerScan(ask: ScanAsk): Promise<unknown> {
       const index = body?.model.geometry.index;
       if (!body || !index) throw new Error('The view did not show the body in time.');
       const room = await askScanWorker({ call: 'room', scan, positions: Float32Array.from(body.model.geometry.getAttribute('position').array), index: Uint32Array.from(index.array), clearance: ask.clearance });
+      if (room) attach(scan, body);
       return room && { least: room.least, low: room.low, tight: room.tight.length / 9 };
     }
   }

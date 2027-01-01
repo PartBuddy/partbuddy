@@ -67,6 +67,12 @@ const SECTION = {
 const pocket = { action: 'pocket', body: 'Holder', opening: 'top' };
 
 describe('partbuddy_scan', () => {
+  it('waits for a scan that goes along with a body before it answers', async () => {
+    const { asked, call } = setup([{ ...PLUG, follows: { faces: [{ name: 'F1:+x', area: 1, centroid: [0, 0, 0] }] } }], { settled: null, section: SECTION });
+    await call({ action: 'section', axis: 'z', at: 5 });
+    expect(asked).toEqual([{ ask: 'settled', revision: 9 }, { ask: 'section', scan: 'scan-a1', axis: 'z', at: 5 }]);
+  });
+
   it('cuts with the fit of the material and the extra for a scan, and says the room it measured', async () => {
     const { asked, cuts, call } = setup([PLUG], { hull: HULL, room: { least: 0.21, low: 0.38, tight: 0 } });
     const { text, failed } = await call(pocket);
