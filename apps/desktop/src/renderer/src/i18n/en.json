@@ -1102,6 +1102,7 @@
       "pocket": "SolidCraft is cutting the pocket …",
       "outline": "Working out the outline …",
       "insert": "SolidCraft is building the insert …",
+      "seat": "Looking for where it sits in the part …",
       "shell": "Giving the scan a wall …",
       "smooth": "Smoothing the scan …",
       "merge": "Merging the scans …",
@@ -1169,6 +1170,7 @@
       "smaller": "{from} → {to} triangles. 95 % of the scan lies within {usual} mm, no place is more than {most} mm off.",
       "save": "As {format}"
     },
+    "unseatHint": "Lays the scan where it was scanned again. The part stays as it is.",
     "resetHint": "Drops the cleaning and turning and shows the scanner''s file again.",
     "do": {
       "straight": "Straight, on its own",
@@ -1178,6 +1180,7 @@
       "cut": "Remove",
       "unmark": "Discard the marking",
       "undo": "Step back",
+      "unseat": "Take out of \"{body}\"",
       "reset": "As scanned",
       "face": "Measure a face",
       "section": "Cut to a sketch"

@@ -4,7 +4,7 @@ import { Box3 } from 'three';
 import type { FormAsk, ScanAsk } from '../../../shared/scan';
 import { useStudio } from '../state/store';
 import { attach, BUILT, mirrored, offerRestore } from './actions';
-import { settled } from './follow';
+import { seatInto, settled, unseat } from './follow';
 import { scanPicture } from './picture';
 import { askScanWorker } from './worker';
 
@@ -69,7 +69,7 @@ export async function answerScan(ask: ScanAsk): Promise<unknown> {
       if (!body || !index) throw new Error('The view did not show the body in time; call again.');
       const deviation = await askScanWorker({ call: 'deviation', scan, positions: Float32Array.from(body.model.geometry.getAttribute('position').array), index: Uint32Array.from(index.array), most: PLACES, ...(ask.form ? { form: formAsk(ask.form) } : {}) });
       if (!deviation) return null;
-      if (deviation.usual < BUILT) attach(scan, body);
+      if (deviation.usual < BUILT) void attach(scan, body);
       const { middle, usual, within, apart, worst } = deviation;
       return { middle, usual, within, apart, worst };
     }
@@ -78,6 +78,13 @@ export async function answerScan(ask: ScanAsk): Promise<unknown> {
       if (!found) return null;
       const { rings, length, from, to, ends, bridged, usual, worst, designed } = found;
       return { rings, length, from, to, ends, bridged, usual, worst: worst[0] ? { at: worst[0].at, off: worst[0].off } : null, designed };
+    }
+    case 'seat': {
+      const seat = ask.into ? await seatInto(scan, ask.into) : await unseat(scan).then(() => ({ moved: 0, turned: 0, least: 0 }));
+      const laid = useStudio.getState().scans.find((entry) => entry.id === scan);
+      const box = laid?.geometry?.boundingBox;
+      if (!seat || !box) return null;
+      return { ...seat, min: box.min.toArray(), max: box.max.toArray() };
     }
     case 'hull': {
       const { near, filled, stl, step } = await askScanWorker({ call: 'hull', scan, clearance: ask.clearance, opening: ask.opening });
@@ -88,7 +95,7 @@ export async function answerScan(ask: ScanAsk): Promise<unknown> {
       const index = body?.model.geometry.index;
       if (!body || !index) throw new Error('The view did not show the body in time.');
       const room = await askScanWorker({ call: 'room', scan, positions: Float32Array.from(body.model.geometry.getAttribute('position').array), index: Uint32Array.from(index.array), clearance: ask.clearance });
-      if (room) attach(scan, body);
+      if (room) void attach(scan, body);
       return room && { least: room.least, low: room.low, tight: room.tight.length / 9 };
     }
   }

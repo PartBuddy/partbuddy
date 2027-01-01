@@ -678,6 +678,82 @@ test('a pocket is cut for a scan and its room measured, one step to undo; that i
   }
 });
 
+test('a scanned thing is shown sitting in a stand without a pocket, goes along with it, and is taken out again', async () => {
+  test.setTimeout(180_000);
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));
+  mkdirSync(join(work, 'outside'));
+  const file = join(work, 'outside', 'Klotz.ply');
+  // A block of 30 × 20 × 12 round the origin, and a tray whose floor is at 5 mm, 30 mm off to the side.
+  writeFileSync(file, writePly(solidMesh(([x, y, z]) => Math.max(Math.abs(x) - 15, Math.abs(y) - 10, Math.abs(z) - 6), [17, 12, 8])));
+  const design = join(work, 'outside', 'Schale.sc');
+  const script = join(work, 'outside', 'tray.json');
+  const box = (corner: number[], [length, width, height]: [number, number, number], operation: string) => ({ command: 'solid.box', params: { length, width, height, corner, operation, ...(operation === 'new' ? { body_name: 'Tray' } : {}) } });
+  writeFileSync(script, JSON.stringify([box([30, -20, 0], [50, 40, 20], 'new'), box([38, -12, 5], [34, 24, 30], 'cut')]));
+  execFileSync(process.env.SOLIDCRAFT_CLI ?? 'C:/Program Files/SolidCraft/solidcraft-cli.exe', ['run', script, '--save', design], { windowsHide: true });
+  const launched = await launchApp({
+    isolated: false,
+    work,
+    env: {
+      SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+      PARTBUDDY_SOLIDCRAFT_PORT: '7934',
+      PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+      PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+      PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+    },
+  });
+  const { page } = launched;
+  const scan = page.getByTestId('structure-scan');
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.evaluate((path) => (globalThis as unknown as { partbuddy: { project: { import(path: string): Promise<unknown> } } }).partbuddy.project.import(path), design);
+    await projectTab(page, 'structure');
+    await expect(page.getByTestId('structure-body')).toHaveCount(1, { timeout: 30_000 });
+    await page.evaluate((path) => (globalThis as unknown as { partbuddy: { design: { insert(path: string): Promise<unknown> } } }).partbuddy.design.insert(path), file);
+    await expect(scan).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
+    await page.getByTestId('scan-guide-close').click();
+    const answers = page.getByText(/^Scan: /);
+    const ask = async (args: object) => {
+      await showAssistant(page);
+      const before = await answers.count();
+      await page.getByRole('textbox', { name: 'Message to the assistant' }).fill(`Ask the scan ${JSON.stringify(args)}`);
+      await page.keyboard.press('Enter');
+      await expect(answers).toHaveCount(before + 1, { timeout: 60_000 });
+      return (await answers.last().textContent()) ?? '';
+    };
+    const lies = async () => (/from \[(.*?)\] to/.exec(await ask({ action: 'list' }))?.[1] ?? '').split(', ').map((value) => Math.round(Number(value)) + 0);
+    const home = await lies();
+    expect(home).toEqual([-15, -10, -6]);
+    // Hidden before, it is seen again where it sits: on its back, from 5 mm beside and above its place.
+    await projectTab(page, 'structure');
+    await scan.getByRole('button', { name: 'Hide Klotz' }).click();
+    expect(await ask({ action: 'seat', body: 'Tray', up: [0, 0, 1], front: [0, -1, 0], point: [57, 2, 16] })).toContain('now sits in "Tray"');
+    const [x = 0, y = 0, z = 0] = await lies();
+    expect(z).toBe(5);
+    expect(x).toBeGreaterThanOrEqual(38);
+    expect(y).toBeGreaterThanOrEqual(-12);
+    await projectTab(page, 'structure');
+    await expect(scan).toHaveAttribute('data-visible', 'true');
+    await cameraSettled(page);
+    await page.screenshot({ path: test.info().outputPath('seated.png') });
+    // The tray moved takes it along, and undo brings both back.
+    await page.evaluate(() => (globalThis as unknown as { partbuddy: { design: { applyAction(action: object): Promise<void> } } }).partbuddy.design.applyAction({ action: 'move', body: 'Tray', points: [[0, 0, 0]], translate: [0, 0, 40] }));
+    expect(await lies()).toEqual([x, y, z + 40]);
+    await page.evaluate(() => (globalThis as unknown as { partbuddy: { design: { undo(): Promise<void> } } }).partbuddy.design.undo());
+    expect(await lies()).toEqual([x, y, z]);
+    // A button takes it out again.
+    await projectTab(page, 'structure');
+    await scan.click();
+    const out = page.getByTestId('scan-unseat');
+    if (!(await out.isVisible())) await scanTools(page);
+    await out.click();
+    await expect(out).toHaveCount(0);
+    expect(await lies()).toEqual(home);
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
 test('what broke off a scan is proposed from its other side, comes in as a piece to glue on, and completes the scan', async () => {
   test.setTimeout(180_000);
   const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));

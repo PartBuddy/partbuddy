@@ -1727,7 +1727,7 @@ export const invokeContract = {
     response: exportResultSchema,
   },
   [invokeChannels.scanControl]: { request: z.object({ id: scanIdSchema, control: scanControlSchema.nullable() }).strict(), response: none },
-  [invokeChannels.scanFollow]: { request: z.object({ id: scanIdSchema, follows: scanFollowsSchema }).strict(), response: none },
+  [invokeChannels.scanFollow]: { request: z.object({ id: scanIdSchema, follows: scanFollowsSchema.nullable() }).strict(), response: none },
   [invokeChannels.scanPocket]: {
     request: z.object({ body: bodyName, stl: z.instanceof(Uint8Array).refine((bytes) => bytes.length > 84 && bytes.length <= MAX_HULL_BYTES, 'not a hull') }).strict(),
     response: pocketResultSchema,

@@ -516,7 +516,7 @@ async function compare(id: string, found: BodyModel, t: TFunction, form?: FormAs
   const deviation = await askScanWorker({ call: 'deviation', scan: id, positions: Float32Array.from(geometry.getAttribute('position').array), index: Uint32Array.from(geometry.index.array), ...(form ? { form } : {}) });
   const { treeSelection } = useStudio.getState();
   if (treeSelection?.kind !== 'scan' || treeSelection.id !== id) return;
-  if (deviation && deviation.usual < BUILT) attach(id, found);
+  if (deviation && deviation.usual < BUILT) void attach(id, found);
   if (!deviation) {
     useStudio.getState().setNotice({ tone: 'info', text: t('scan.deviation.apart', { body }) });
     return;
@@ -551,14 +551,15 @@ export const mirrored = (name: string, revision: number): Promise<BodyModel | un
 
 /** A body whose surface lies within this (mm) for 95 % of the scan was built from it. */
 export const BUILT = 1;
-/** Notes that `body` is fitted to the scan as both lie now, so the scan goes along when it is turned or moved (follow.ts). */
-export function attach(id: string, { model }: BodyModel): void {
+/** Notes that `body` is fitted to the scan as both lie now, or with `seat` that the scan lies there to sit in it, so the scan goes along when it is turned or moved (follow.ts). */
+export async function attach(id: string, { name, model }: BodyModel, seat?: number[]): Promise<void> {
   const scan = useStudio.getState().scans.find((entry) => entry.id === id);
   const box = scan?.geometry?.boundingBox;
   if (!box) return;
   const faces = faceMarks(model.table.faces, { min: box.min.toArray(), max: box.max.toArray() });
   if (faces.length === 0) return;
-  void platform().scans.follow(id, { faces, ...(scan.pose ? { at: scan.pose.toArray() } : {}) }).catch((error: unknown) => {
+  const at = seat ?? scan.pose?.toArray();
+  await platform().scans.follow(id, { faces, ...(at ? { at } : {}), ...(seat ? { seated: name } : {}) }).catch((error: unknown) => {
     console.warn('PartBuddy: the body a scan belongs to was not kept', error);
   });
 }
@@ -579,7 +580,7 @@ export function cutPocket(id: string, body: string, t: TFunction): Promise<void>
     const index = now?.model.geometry.index;
     if (!now || !index) return;
     const room = await askScanWorker({ call: 'room', scan: id, positions: Float32Array.from(now.model.geometry.getAttribute('position').array), index: Uint32Array.from(index.array), clearance });
-    if (room) attach(id, now);
+    if (room) void attach(id, now);
     const { treeSelection, model: after } = useStudio.getState();
     if (treeSelection?.kind !== 'scan' || treeSelection.id !== id || after.status !== 'ready') return;
     if (!room) {

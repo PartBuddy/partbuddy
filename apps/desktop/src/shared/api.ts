@@ -376,7 +376,7 @@ export interface PartBuddyApi {
     /** Notes the control measure of a scan, or that there is none any more. */
     control(id: string, control: ScanControl | null): Promise<void>;
     /** Notes the body a scan goes along with from now on. */
-    follow(id: string, follows: ScanFollows): Promise<void>;
+    follow(id: string, follows: ScanFollows | null): Promise<void>;
     /** Cuts the fit hull of a scan (an STL in millimetres) out of a body, one undoable step. */
     pocket(body: string, stl: Uint8Array): Promise<PocketResult>;
     /** Keeps a cut through a scan as a sketch of the design, or as a body too, one undoable step. */

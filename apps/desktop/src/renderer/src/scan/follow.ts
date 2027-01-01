@@ -1,8 +1,11 @@
 import { faceMotion } from '@partbuddy/geometry';
 import { Matrix4 } from 'three';
 
+import type { ScanAsk } from '../../../shared/scan';
+import { platform } from '../platform';
 import { useStudio, type ScanModel } from '../state/store';
-import { busy, leaveScanTools, shownWhen } from './actions';
+import type { ScanAnswers } from '../workers/scan.worker';
+import { attach, busy, leaveScanTools, mirrored, shownWhen } from './actions';
 import { scanGeometry } from './prepare';
 import { askScanWorker, ScanGone } from './worker';
 
@@ -12,6 +15,8 @@ import { askScanWorker, ScanGone } from './worker';
  */
 
 const HOME = new Matrix4();
+/** Fewer faces than this may agree by chance. */
+const TELLING = 3;
 const same = (a: Matrix4, b: Matrix4) => a.elements.every((value, i) => Math.abs(value - (b.elements[i] ?? 0)) < 1e-5);
 
 /** Where the scan belongs in the design as it is; null while the view cannot tell. */
@@ -24,6 +29,8 @@ function placeOf({ follows }: ScanModel): Matrix4 | null {
     const found = faceMotion(follows.faces, body.table.faces);
     if (found && found.agree > (best?.agree ?? 0)) best = found;
   }
+  // Built anew with other sizes, hardly a face tells where the body lies; as it is still there, the thing stays in it.
+  if (follows.seated !== undefined && (best?.agree ?? 0) < TELLING && model.structure.bodies.some(({ name }) => name === follows.seated)) return follows.at ? new Matrix4().fromArray(follows.at) : HOME;
   // A hidden body has no faces here: the scan stays until it is seen again.
   if (!best) return model.structure.bodies.some(({ visible }) => !visible) ? null : HOME;
   return follows.at ? best.motion.multiply(new Matrix4().fromArray(follows.at)) : best.motion;
@@ -85,4 +92,30 @@ export async function settled(revision: number): Promise<void> {
     if (!astray()) return;
     await shownWhen(({ scanBusy }) => (scanBusy ? undefined : true));
   }
+}
+
+type Into = NonNullable<Extract<ScanAsk, { ask: 'seat' }>['into']>;
+/** Lays the scan where it sits in a body, and shows it there; null, and as it lay, where it comes to rest nowhere near. */
+export async function seatInto(id: string, { body: name, revision, up, front, point }: Into): Promise<Omit<NonNullable<ScanAnswers['seat']>, 'pose'> | null> {
+  const body = await mirrored(name, revision);
+  const index = body?.model.geometry.index;
+  if (!body || !index) throw new Error('The view did not show the body in time; call again.');
+  const seat = await busy('seat', () => askScanWorker({ call: 'seat', scan: id, positions: Float32Array.from(body.model.geometry.getAttribute('position').array), index: Uint32Array.from(index.array), up, front, point }));
+  if (!seat) return null;
+  const { pose, ...rest } = seat;
+  await attach(id, body, pose);
+  await laidAs(id, (follows) => follows?.seated === name && follows.at?.every((value, i) => value === pose[i]) === true);
+  useStudio.getState().setScanShown(id, true);
+  return rest;
+}
+
+/** Takes the scan out of the body it was put into: it lies again where it was scanned. */
+export async function unseat(id: string): Promise<void> {
+  await platform().scans.follow(id, null);
+  await laidAs(id, (follows) => follows === undefined);
+}
+
+async function laidAs(id: string, noted: (follows: ScanModel['follows']) => boolean): Promise<void> {
+  await shownWhen(({ scans }) => (scans.some((scan) => scan.id === id && !noted(scan.follows)) ? undefined : true));
+  await settled(0);
 }
