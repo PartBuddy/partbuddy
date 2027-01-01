@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseScan, ScanError } from './scan';
+import { parseScan, parseScan3mf, ScanError } from './scan';
+import { writePly } from './scanEdit';
 
 const text = (value: string) => new TextEncoder().encode(value);
 
@@ -51,5 +52,17 @@ describe('parseScan', () => {
     const points = text('ply\nformat ascii 1.0\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nend_header\n0 0 0\n');
     expect(() => parseScan(points, 'ply')).toThrow(expect.objectContaining({ reason: 'points' }) as Error);
     expect(() => parseScan(text('v 0 0 0\n'), 'obj')).toThrow(ScanError);
+  });
+
+  it('says when a file is cut off or something else than its name says', () => {
+    const stl = squareStl();
+    const ply = writePly(parseScan(stl, 'stl'));
+    const many = stl.slice();
+    new DataView(many.buffer).setUint32(80, 0xffffffff, true);
+    const facesMissing = text('ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\nelement face 1\nproperty list uchar int vertex_indices\nend_header\n0 0 0\n1 0 0\n0 1 0\n');
+    for (const [bytes, format] of [[text(''), 'ply'], [text(''), 'stl'], [stl.slice(0, 120), 'stl'], [many, 'stl'], [ply, 'stl'], [ply.slice(0, -5), 'ply'], [facesMissing, 'ply']] as const)
+      expect(() => parseScan(bytes, format)).toThrow(expect.objectContaining({ reason: 'broken' }) as Error);
+    expect(() => parseScan3mf(ply)).toThrow(expect.objectContaining({ reason: 'broken' }) as Error);
+    expect(parseScan(text('solid a\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid a\n'), 'stl').index.length).toBe(3);
   });
 });

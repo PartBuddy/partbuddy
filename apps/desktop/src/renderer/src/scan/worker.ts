@@ -4,7 +4,7 @@ import type { ScanAnswers, ScanCall, ScanRequest, ScanResponse } from '../worker
 export class ScanFailure extends Error {
   constructor(
     message: string,
-    readonly reason: 'points' | 'empty' | null,
+    readonly reason: 'points' | 'empty' | 'broken' | null,
   ) {
     super(message);
   }
