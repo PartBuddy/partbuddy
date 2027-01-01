@@ -173,7 +173,7 @@ export function DesignActions({ children }: { children: (parts: DesignActionPart
           setLoss({ target, ...lost });
           return null;
         }
-        const text = `${t('actions.sentToSlicer', { name })}${needs ? ` ${t(saved ? 'actions.slotsSaved' : 'actions.slots')}` : ''}${filaments ? ` ${t('actions.slicerFilaments', { count: filaments })}` : ''}${unchecked(unverified)}${hidden()}`;
+        const text = `${t('actions.sentToSlicer', { name })}${filaments ? ` ${t('actions.slicerFilaments', { count: filaments })}` : ''}${unchecked(unverified)}${hidden()}${needs ? ` ${t(saved ? 'actions.slotsSaved' : 'actions.slots')}` : ''}`;
         // Read beside the slicer while setting it up, so it stays.
         return needs ? { tone: 'info' as const, text, slots: slots(needs, saved) ?? [], sticky: true } : text;
       }
