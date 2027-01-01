@@ -98,7 +98,7 @@ export function toolName(t: TFunction, exists: (key: string) => boolean, tool: P
 
 /**
  * One tool call (UI 2027 A15): its sign, its name in words and how long it took; the call's raw data and PartBuddy's
- * reason for a refusal fold open under it. `framed` when it stands alone in the chat (a refused call).
+ * reason for a refusal, written for the model, fold open under it. `framed` when it stands alone in the chat (a refused call).
  */
 export function ToolCall({ item, framed = false, label }: { item: ToolItem; framed?: boolean; /** Instead of the tool's name: inside a step, whose line already says what the call did. */ label?: string }) {
   const { t, i18n } = useTranslation();
@@ -107,7 +107,7 @@ export function ToolCall({ item, framed = false, label }: { item: ToolItem; fram
   const status = statusOf(item);
   const name = label ?? toolName(t, (key) => i18n.exists(key), item);
   const raw = item.summary.trim();
-  const details = raw !== '' && raw !== '{}';
+  const details = [item.reason ?? '', raw === '{}' ? '' : raw].filter((text) => text !== '').join('\n\n');
   // Inside a step its line has said what the call did, with its sign and time: only the way to the raw data.
   const line =
     label === undefined ? (
@@ -138,11 +138,9 @@ export function ToolCall({ item, framed = false, label }: { item: ToolItem; fram
       ) : (
         <span className="flex min-h-control-sm min-w-0 items-center gap-2 px-1">{line}</span>
       )}
-      {/* PartBuddy's reason for a refusal is words of its own and always shows. */}
-      {item.reason ? <span className="pl-6 text-text-muted">{item.reason}</span> : null}
       {details ? (
         <Collapse id={body} open={open} lazy>
-          <p className="mt-1 ml-6 max-h-toast-detail select-text overflow-y-auto rounded-md bg-surface-sunken px-2 py-1 text-xs break-all whitespace-pre-wrap text-text-muted">{raw}</p>
+          <p className="mt-1 ml-6 max-h-toast-detail select-text overflow-y-auto rounded-md bg-surface-sunken px-2 py-1 text-xs break-all whitespace-pre-wrap text-text-muted">{details}</p>
         </Collapse>
       ) : null}
     </div>
