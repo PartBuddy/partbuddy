@@ -2767,13 +2767,14 @@ test('a logo in colours becomes a coloured body per fill, inlaid flush in the fa
     await page.screenshot({ path: test.info().outputPath('logo-colours-form.png') });
     await page.getByTestId('block-apply').click();
     await expect(page.getByTestId('mesh-summary')).not.toContainText('3 bodies', { timeout: 30_000 });
-    // Every body but the box has its colour in the tree, also a piece a cut split in two.
+    // Every body has its dot in the tree, and all but the box a colour of their own, also a piece a cut split in two.
     await projectTab(page, 'structure');
     const count = await page.getByTestId('structure-body').count();
-    await expect(page.getByTestId('structure-body-colour')).toHaveCount(count - 1);
+    await expect(page.getByTestId('structure-body-colour')).toHaveCount(count);
+    await expect(page.locator('[data-testid="structure-body-colour"][data-colour^="#"]')).toHaveCount(count - 1);
     // Only the fox's bodies: the badge from before keeps its own two colours.
     const swatches = await page.getByTestId('structure-body').filter({ hasText: 'twemoji-fox' }).getByTestId('structure-body-colour').all();
-    expect(new Set(await Promise.all(swatches.map((swatch) => swatch.getAttribute('title')))).size).toBe(3);
+    expect(new Set(await Promise.all(swatches.map((swatch) => swatch.getAttribute('data-colour')))).size).toBe(3);
     type Logos = { partbuddy: { design: { logoAt(point: number[]): Promise<{ logo: string; offset: number[] | null } | null> } } };
     const fox = await page.evaluate(() => (globalThis as unknown as Logos).partbuddy.design.logoAt([10, 0, 5]));
     expect(fox?.logo).toBe('SVG-Logo twemoji-fox');

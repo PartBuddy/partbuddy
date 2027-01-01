@@ -187,11 +187,16 @@ export function StructurePanel() {
   const isPicked = (name: string) => treeBodies(treeSelection).includes(name) || pickedInView.has(name);
   // Only what is printed has a colour to choose; a bought part comes as it is.
   const used = [...new Set(bodies.flatMap((body) => (printable.includes(body.name) && body.colour ? [body.colour] : [])))];
+  const colouredTogether = (name: string) => (colouring?.body === name ? colouring.bodies : [name]);
+  const sharedColour = (names: string[]) => {
+    const colours = new Set(bodies.filter((body) => names.includes(body.name)).map(shownColour));
+    return colours.size === 1 ? [...colours][0] : undefined;
+  };
   const openColour = (name: string) => {
     setColouring({ body: name, bodies: isPicked(name) ? printable.filter(isPicked) : [name] });
   };
   const pickBody = (name: string, adding: boolean) => {
-    const before = adding ? treeBodies(treeSelection) : [];
+    const before = adding ? bodies.map((body) => body.name).filter(isPicked) : [];
     const names = before.includes(name) ? before.filter((entry) => entry !== name) : [...before, name];
     selectInTree(names.length > 1 ? { kind: 'bodies', names } : names[0] === undefined ? null : { kind: 'body', name: names[0] });
   };
@@ -427,8 +432,9 @@ export function StructurePanel() {
                     <BodyColour
                       body={body.name}
                       colour={shownColour(body)}
-                      bodies={colouring?.body === body.name ? colouring.bodies : [body.name]}
+                      bodies={colouredTogether(body.name)}
                       used={used}
+                      chosen={sharedColour(colouredTogether(body.name))}
                       isOpen={colouring?.body === body.name}
                       onOpenChange={(next) => {
                         if (next) openColour(body.name);

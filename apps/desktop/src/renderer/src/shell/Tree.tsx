@@ -489,10 +489,13 @@ export function TreeItem({
       {...(label === undefined ? {} : { 'aria-label': label })}
       aria-selected={selected ?? false}
       {...(expanded === undefined ? {} : { 'aria-expanded': expanded })}
+      // React passes events up through portals: a click in the popover of a row's tool is not one on the row.
       onClick={(event) => {
-        if (event.detail <= 1) onSelect?.(event.ctrlKey || event.metaKey);
+        if (event.detail <= 1 && event.currentTarget.contains(event.target as Node)) onSelect?.(event.ctrlKey || event.metaKey);
       }}
-      onDoubleClick={onOpen}
+      onDoubleClick={(event) => {
+        if (event.currentTarget.contains(event.target as Node)) onOpen?.();
+      }}
       onKeyDown={onKeyDown}
       onContextMenu={(event) => {
         if (!actions?.length) return;

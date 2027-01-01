@@ -1,5 +1,5 @@
 import { IconColorPicker, IconRestore } from '@tabler/icons-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton, ColorArea, ColorField, ColorSlider, ColorSwatch, ColorSwatchPicker, ColorSwatchPickerItem, ColorThumb, Dialog, DialogTrigger, Heading, Input, Popover, SliderTrack, parseColor, type Color } from 'react-aria-components';
 
@@ -64,7 +64,7 @@ function Swatches({ label, fills, chosen, onPick, testId }: { label: string; fil
 }
 
 /** Any colour: a field of its shades, the hue below and its hex value. Shown on the part while it is dragged, kept on release. */
-function OwnColour({ from, onTry, onKeep }: { from: string | undefined; onTry: (fill: string) => void; onKeep: (fill: string) => void }) {
+function OwnColour({ from, onTry, onKeep, onSettle }: { from: string | undefined; onTry: (fill: string) => void; onKeep: (fill: string) => void; /** A shade or hue let go of; the arrow keys do so at every press. */ onSettle: (fill: string) => void }) {
   const { t } = useTranslation();
   // In HSB, so the hue stays when the shade is black or grey.
   const [draft, setDraft] = useState(() => parseColor(from ?? START).toFormat('hsb'));
@@ -72,14 +72,14 @@ function OwnColour({ from, onTry, onKeep }: { from: string | undefined; onTry: (
     setDraft(colour);
     onTry(hexOf(colour));
   };
-  const keep = (colour: Color) => onKeep(hexOf(colour));
+  const settle = (colour: Color) => onSettle(hexOf(colour));
   const thumb = 'size-icon rounded-full border-2 border-on-accent shadow-1 outline-none focus-visible:focus-ring';
   return (
     <div className="flex flex-col gap-2" data-testid="colour-own">
-      <ColorArea aria-label={t('structure.colour.shade')} colorSpace="hsb" xChannel="saturation" yChannel="brightness" value={draft} onChange={move} onChangeEnd={keep} className="h-step-preview w-full rounded-md">
+      <ColorArea aria-label={t('structure.colour.shade')} colorSpace="hsb" xChannel="saturation" yChannel="brightness" value={draft} onChange={move} onChangeEnd={settle} className="h-step-preview w-full rounded-md">
         <ColorThumb className={thumb} />
       </ColorArea>
-      <ColorSlider aria-label={t('structure.colour.hue')} colorSpace="hsb" channel="hue" value={draft} onChange={move} onChangeEnd={keep}>
+      <ColorSlider aria-label={t('structure.colour.hue')} colorSpace="hsb" channel="hue" value={draft} onChange={move} onChangeEnd={settle}>
         <SliderTrack className="h-icon w-full rounded-full">
           <ColorThumb className={`${thumb} top-1/2`} />
         </SliderTrack>
@@ -90,7 +90,7 @@ function OwnColour({ from, onTry, onKeep }: { from: string | undefined; onTry: (
         onChange={(colour) => {
           if (!colour) return;
           setDraft(colour.toFormat('hsb'));
-          keep(colour);
+          onKeep(hexOf(colour));
         }}
       >
         <Input className={inputClass('sm')} data-testid="colour-hex" />
@@ -109,33 +109,62 @@ export function useShownColours(): (body: { name: string; colour?: string | unde
  * The colour dot at the end of a body's row: what the body shows in, and with a click where to change it. A change goes to
  * all of `bodies` in one undo step and shows at once, before SolidCraft has it.
  */
-export function BodyColour({ body, colour, bodies, used, isOpen, onOpenChange }: { body: string; colour: string | undefined; /** Coloured together: the picked bodies if this one is among them. */ bodies: string[]; /** The colours of the project's bodies. */ used: string[]; isOpen: boolean; onOpenChange: (open: boolean) => void }) {
+export function BodyColour({ body, colour, bodies, used, chosen, isOpen, onOpenChange }: { body: string; colour: string | undefined; /** Coloured together: the picked bodies if this one is among them. */ bodies: string[]; /** The colours of the project's bodies. */ used: string[]; /** The colour all of `bodies` have: a marked swatch cannot be picked for the others. */ chosen: string | undefined; isOpen: boolean; onOpenChange: (open: boolean) => void }) {
   const { t } = useTranslation();
   const [own, setOwn] = useState(false);
   const label = t('structure.colour.of', { name: body });
   const attempt = (next: string | null) => useStudio.setState({ colourTrial: { bodies, colour: next } });
+  // What was sent last, until the design shows it: the mirror still has the colour before.
+  const sent = useRef<{ model: unknown; bodies: string; colour: string | null } | null>(null);
+  const waiting = useRef<{ timer: ReturnType<typeof setTimeout>; send: () => void } | null>(null);
   const keep = (next: string | null) => {
+    clearTimeout(waiting.current?.timer);
+    waiting.current = null;
     const { model, setNotice } = useStudio.getState();
     const now = model.status === 'ready' ? model.structure.bodies.filter((entry) => bodies.includes(entry.name)) : [];
+    const pending = sent.current?.model === model && sent.current.bodies === bodies.join('|') ? sent.current : null;
     // Nothing to change: no step that Undo would take back without a trace.
-    if (now.every((entry) => (entry.colour ?? null) === next)) {
+    if (pending ? pending.colour === next : now.every((entry) => (entry.colour ?? null) === next)) {
+      if (pending) {
+        attempt(next);
+        return;
+      }
       useStudio.setState({ colourTrial: null });
       return;
     }
     attempt(next);
+    sent.current = { model, bodies: bodies.join('|'), colour: next };
     void platform()
       .design.colour({ bodies, colour: next })
       .catch((error: unknown) => {
+        sent.current = null;
         useStudio.setState({ colourTrial: null });
         setNotice(failureNotice(error, t));
       });
   };
+  // One undo step for a run of arrow keys, not one for every press.
+  const settle = (next: string) => {
+    clearTimeout(waiting.current?.timer);
+    const send = () => keep(next);
+    waiting.current = { timer: setTimeout(send, 400), send };
+  };
+  const flush = () => waiting.current?.send();
+  useEffect(
+    () => () => {
+      // The row goes with the panel: what was let go of is still kept.
+      waiting.current?.send();
+    },
+    [],
+  );
   const names = new Map<string, string>(PALETTE.map((entry) => [entry.fill, t(`structure.colour.name.${entry.id}`)]));
   return (
     <DialogTrigger
       isOpen={isOpen}
       onOpenChange={(open) => {
-        if (!open) setOwn(false);
+        if (!open) {
+          flush();
+          setOwn(false);
+        }
         onOpenChange(open);
       }}
     >
@@ -149,9 +178,9 @@ export function BodyColour({ body, colour, bodies, used, isOpen, onOpenChange }:
           <Heading slot="title" className="truncate text-md font-semibold text-text">
             {bodies.length > 1 ? t('structure.colour.several', { count: bodies.length }) : body}
           </Heading>
-          {used.length > 0 ? <Swatches label={t('structure.colour.inProject')} fills={used.map((fill) => ({ fill, name: names.get(fill) ?? fill }))} chosen={colour} onPick={keep} testId="colour-used" /> : null}
-          <Swatches label={t('structure.colour.title')} fills={PALETTE.map(({ id, fill }) => ({ fill, name: t(`structure.colour.name.${id}`) }))} chosen={colour} onPick={keep} testId="colour-palette" />
-          {own ? <OwnColour from={colour} onTry={attempt} onKeep={keep} /> : null}
+          {used.length > 0 ? <Swatches label={t('structure.colour.inProject')} fills={used.map((fill) => ({ fill, name: names.get(fill) ?? fill }))} chosen={chosen} onPick={keep} testId="colour-used" /> : null}
+          <Swatches label={t('structure.colour.title')} fills={PALETTE.map(({ id, fill }) => ({ fill, name: t(`structure.colour.name.${id}`) }))} chosen={chosen} onPick={keep} testId="colour-palette" />
+          {own ? <OwnColour from={colour} onTry={attempt} onKeep={keep} onSettle={settle} /> : null}
           <div className="flex justify-between border-t border-border pt-2">
             <Button size="sm" variant="quiet" aria-expanded={own} onPress={() => setOwn(!own)} data-testid="colour-own-toggle">
               <IconColorPicker className="size-icon-sm" aria-hidden />
