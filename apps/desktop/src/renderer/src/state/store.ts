@@ -278,6 +278,8 @@ export interface Notice {
   action?: { label: string; run: () => void; testId?: string };
   /** The raw message behind a failure, folded away under "Details" (UI 2027 concept, section 11). */
   detail?: string;
+  /** What the slicer's filament slots have to hold, as a list under the text; `slot` is null where the slicer numbers them itself. */
+  slots?: { slot: number | null; colour: string | null; title: string; bodies: string }[];
   /** Stays until closed although it is no failure (a new version to download). */
   sticky?: boolean;
 }

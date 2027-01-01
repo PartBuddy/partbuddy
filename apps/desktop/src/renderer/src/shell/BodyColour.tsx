@@ -1,4 +1,5 @@
 import { IconColorPicker, IconRestore } from '@tabler/icons-react';
+import type { TFunction } from 'i18next';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton, ColorArea, ColorField, ColorSlider, ColorSwatch, ColorSwatchPicker, ColorSwatchPickerItem, ColorThumb, Dialog, DialogTrigger, Heading, Input, Popover, SliderTrack, parseColor, type Color } from 'react-aria-components';
@@ -37,6 +38,9 @@ const NONE = parseColor('#00000000');
 /** Where an own colour starts for bodies without one. */
 const START = '#d9541e';
 /* eslint-enable no-restricted-syntax */
+
+/** The palette's names by fill; any other colour goes by its hex value. */
+export const colourNames = (t: TFunction) => new Map<string, string>(PALETTE.map((entry) => [entry.fill, t(`structure.colour.name.${entry.id}`)]));
 
 const hexOf = (colour: Color) => colour.toString('hex').toLowerCase();
 
@@ -156,7 +160,7 @@ export function BodyColour({ body, colour, bodies, used, chosen, isOpen, onOpenC
     },
     [],
   );
-  const names = new Map<string, string>(PALETTE.map((entry) => [entry.fill, t(`structure.colour.name.${entry.id}`)]));
+  const names = colourNames(t);
   return (
     <DialogTrigger
       isOpen={isOpen}

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { strFromU8, strToU8, unzipSync, zipSync, type Unzipped } from 'fflate';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { backupsOf, sentBodies, carryOver, filamentsShort, sentNoteOf, writeSlicerFile } from '../src/main/print/slicerProject';
+import { backupsOf, sentBodies, carryOver, savedFilaments, sentNoteOf, writeSlicerFile } from '../src/main/print/slicerProject';
 
 const fixture = (name: string) => new Uint8Array(readFileSync(new URL(`./fixtures/${name}`, import.meta.url)));
 /** SolidCraft 0.62's export of two boxes (Box 20 × 20 × 10 at the origin, Deckel 10 × 10 × 4 at x 30), and Bambu Studio 02.09's project of it. */
@@ -163,10 +163,10 @@ describe('the slicer project is kept and only the meshes are replaced', () => {
     const path = join(folder, 'a.3mf');
     writeFileSync(path, file);
     const own = (JSON.parse(text(unzipSync(project), 'Metadata/project_settings.config')) as { filament_colour: string[] }).filament_colour.length;
-    expect(await filamentsShort(path, { Box: 1, Badge: own + 1 })).toBe(own + 1);
-    expect(await filamentsShort(path, { Box: 1, Badge: own })).toBeNull();
+    expect(await savedFilaments(path, { Box: 1, Badge: own + 1 })).toEqual({ saved: true, short: own + 1 });
+    expect(await savedFilaments(path, { Box: 1, Badge: own })).toEqual({ saved: true, short: null });
     writeFileSync(path, exported);
-    expect(await filamentsShort(path, { Box: 1, Badge: 9 })).toBeNull();
+    expect(await savedFilaments(path, { Box: 1, Badge: 9 })).toEqual({ saved: false, short: null });
   });
 
   it('without the note removes nothing', async () => {

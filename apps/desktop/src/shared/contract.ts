@@ -1701,7 +1701,7 @@ export const invokeContract = {
   [invokeChannels.designPreviewLogoMove]: { request: logoMoveSchema, response: actionPreviewSchema },
   [invokeChannels.designMoveLogo]: { request: logoMoveSchema, response: none },
   [invokeChannels.designSlicers]: { request: none, response: slicersSchema },
-  [invokeChannels.designSendToSlicer]: { request: sendToSlicerSchema, response: z.object({ name: z.string().max(120), unverified: unverifiedPartsSchema, lost: z.object({ painted: z.array(z.string().max(200)).max(500), dropped: z.array(z.string().max(200)).max(500) }).strict().optional(), filaments: z.number().int().positive().optional() }).strict() },
+  [invokeChannels.designSendToSlicer]: { request: sendToSlicerSchema, response: z.object({ name: z.string().max(120), unverified: unverifiedPartsSchema, lost: z.object({ painted: z.array(z.string().max(200)).max(500), dropped: z.array(z.string().max(200)).max(500) }).strict().optional(), filaments: z.number().int().positive().optional(), needs: z.array(z.object({ colour: z.string().max(40).nullable(), filament: z.string().max(200), bodies: z.array(z.string().max(200)).max(500) }).strict()).max(500).optional(), saved: z.boolean().optional() }).strict() },
   [invokeChannels.designPrintFace]: { request: printFaceSchema, response: none },
   [invokeChannels.designPlaceholder]: { request: z.object({ body: bodyName, placeholder: z.boolean() }).strict(), response: none },
   [invokeChannels.designPrintFaces]: { request: none, response: printFacesSchema },

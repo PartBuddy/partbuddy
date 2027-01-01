@@ -84,6 +84,23 @@ export function NoticeCard({ notice, onClose }: { notice: Notice; onClose: () =>
           <IconX className="size-icon-sm" aria-hidden />
         </IconButton>
       </div>
+      {notice.slots ? (
+        <ul className="mt-1 mr-2 mb-2 flex max-h-toast-slots flex-col overflow-y-auto border-t border-border" data-testid="notice-slots">
+          {notice.slots.map(({ slot, colour, title, bodies }) => (
+            <li key={`${colour ?? ''}|${title}`} className="flex items-center gap-3 border-b border-border py-2 last:border-b-0 last:pb-1">
+              {slot === null ? null : <span className="shrink-0 text-text-muted tabular-nums">{t('actions.slot', { slot })}</span>}
+              <span aria-hidden className="size-control-sm shrink-0 rounded-full border border-border-strong" style={{ background: colour ?? 'var(--cs-viewer-body)' }} />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate font-semibold">{title}</span>
+                <span className="truncate text-xs text-text-muted" title={bodies}>
+                  {bodies}
+                </span>
+              </span>
+              {colour ? <span className="shrink-0 select-text text-xs text-text-muted uppercase tabular-nums">{colour}</span> : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {notice.tone === 'progress' ? (
         // Indeterminate: the main process reports no share of the work (shortcut: a percentage needs progress events from the export).
         <Indented>

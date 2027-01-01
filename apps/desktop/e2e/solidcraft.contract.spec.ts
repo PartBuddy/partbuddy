@@ -2804,7 +2804,7 @@ test('a logo of one colour goes in flush and to the slicer as one object with it
   };
   const launched = await launchApp({ isolated: false, work, env });
   const { app, page } = launched;
-  type Bridge = { partbuddy: { design: { applyBlock(block: unknown): Promise<void>; slicers(): Promise<{ id: string }[]>; sendToSlicer(id: string): Promise<unknown> } } };
+  type Bridge = { partbuddy: { design: { applyBlock(block: unknown): Promise<void>; colour(change: { bodies: string[]; colour: string | null }): Promise<void>; slicers(): Promise<{ id: string }[]>; sendToSlicer(id: string): Promise<unknown> } } };
   try {
     await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
     await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a box');
@@ -2828,13 +2828,44 @@ test('a logo of one colour goes in flush and to the slicer as one object with it
       }) as unknown as typeof processes.spawn;
       process.getBuiltinModule('node:module').syncBuiltinESMExports();
     });
-    await page.evaluate((id) => (globalThis as unknown as Bridge).partbuddy.design.sendToSlicer(id), slicer?.id ?? '');
-    const sent = (await app.evaluate(() => (globalThis as { sentFile?: string }).sentFile)) ?? '';
-    copyFileSync(sent, test.info().outputPath('inlay.3mf'));
-    const files = unzipSync(readFileSync(sent));
-    const settings = strFromU8(files['Metadata/model_settings.config'] ?? new Uint8Array());
+    const send = () => page.evaluate((id) => (globalThis as unknown as Bridge).partbuddy.design.sendToSlicer(id), slicer?.id ?? '');
+    const read = async (name: string) => {
+      const sent = (await app.evaluate(() => (globalThis as { sentFile?: string }).sentFile)) ?? '';
+      copyFileSync(sent, test.info().outputPath(name));
+      const files = unzipSync(readFileSync(sent));
+      return { files, settings: strFromU8(files['Metadata/model_settings.config'] ?? new Uint8Array()), model: strFromU8(files['3D/3dmodel.model'] ?? new Uint8Array()) };
+    };
+    await send();
+    const { files, settings } = await read('inlay.3mf');
     expect(settings).toMatch(/<part id="\d+" subtype="normal_part"><metadata key="name" value="Body1"\/><metadata key="extruder" value="1"\/><\/part><part id="\d+" subtype="normal_part"><metadata key="name" value="Ring 000000 1"\/><metadata key="extruder" value="2"\/>/);
     expect(strFromU8(files['3D/3dmodel.model'] ?? new Uint8Array()).match(/<item\b/g)).toHaveLength(1);
+
+    // Bodies with a colour and no filament noted: a slot each, no colour left in the file that Bambu Studio would ask about,
+    // and the result says what goes into which slot.
+    /* eslint-disable no-restricted-syntax -- a filament colour as the design stores it */
+    const colour = async (bodies: string[]) => {
+      await page.evaluate((names) => (globalThis as unknown as Bridge).partbuddy.design.colour({ bodies: names, colour: '#c9252d' }), bodies);
+      await projectTab(page, 'structure');
+      await expect(page.locator('[data-testid="structure-body-colour"][data-colour="#c9252d"]')).toHaveCount(bodies.length);
+    };
+    await colour(['Body1']);
+    await page.getByTestId('export').click();
+    await page.locator(`[data-testid="export-slicer"][data-slicer="${slicer?.id ?? ''}"]`).click();
+    const slots = page.getByTestId('notice-slots').getByRole('listitem');
+    const anyway = page.getByTestId('export-confirm-go');
+    await expect(slots.or(anyway).first()).toBeVisible({ timeout: 30_000 });
+    if (await anyway.isVisible()) await anyway.click();
+    await expect(slots).toHaveText([/Slot 1Red\s*Body1\s*#c9252d/, /Slot 2Own colour\s*Ring 000000 1\s*#000000/], { timeout: 30_000 });
+    await page.screenshot({ path: test.info().outputPath('slots.png') });
+    const two = await read('two-colours.3mf');
+    expect(two.model).not.toMatch(/ (?:pid|pindex|p[123])="/);
+    expect([...two.settings.matchAll(/<part [^>]*>.*?key="extruder" value="(\d+)"/g)].map((match) => match[1])).toEqual(['1', '2']);
+    await colour(['Body1', 'Ring 000000 1']);
+    expect(await send()).toMatchObject({ needs: [{ colour: '#c9252d', filament: '', bodies: ['Body1', 'Ring 000000 1'] }], saved: false });
+    const one = await read('one-colour.3mf');
+    expect(one.model).not.toMatch(/ (?:pid|pindex|p[123])="/);
+    expect([...one.settings.matchAll(/<part [^>]*>.*?key="extruder" value="(\d+)"/g)].map((match) => match[1])).toEqual(['1', '1']);
+    /* eslint-enable no-restricted-syntax */
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });

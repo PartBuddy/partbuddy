@@ -85,14 +85,29 @@ describe('filament per body in the file for the slicer', () => {
 
   it('numbers the filaments as they first appear, spelling aside, and stays out of it with only one', () => {
     const bodies = ['Box', 'Lid', 'Sign', 'Knob'];
-    expect(filamentSlots(bodies, { Lid: note('PETG  white'), Sign: note('petg White'), Knob: note('PLA') })).toEqual({ Box: 1, Lid: 2, Sign: 2, Knob: 3 });
-    expect(filamentSlots(bodies, {})).toEqual({});
+    expect(filamentSlots(bodies, { Lid: note('PETG  white'), Sign: note('petg White'), Knob: note('PLA') }).slots).toEqual({ Box: 1, Lid: 2, Sign: 2, Knob: 3 });
+    expect(filamentSlots(bodies, {})).toEqual({ slots: {}, needs: [] });
     // A logo's colour pieces go by their fill until a filament is noted; pieces of one fill share it.
     const logo = ['Box', 'Badge 1d71b8 1', 'Badge ffd500 1', 'Badge ffd500 1 (2)'];
-    expect(filamentSlots(logo, {}, ['SVG-Logo Badge'])).toEqual({ Box: 1, 'Badge 1d71b8 1': 2, 'Badge ffd500 1': 3, 'Badge ffd500 1 (2)': 3 });
-    expect(filamentSlots(logo, { Box: note('PLA'), 'Badge 1d71b8 1': note('pla') }, ['SVG-Logo Badge'])).toEqual({ Box: 1, 'Badge 1d71b8 1': 1, 'Badge ffd500 1': 2, 'Badge ffd500 1 (2)': 2 });
-    expect(filamentSlots(logo, {})).toEqual({});
-    expect(filamentSlots(['Lid', 'Sign'], { Lid: note('PLA'), Sign: note('pla ') })).toEqual({});
+    expect(filamentSlots(logo, {}, ['SVG-Logo Badge']).slots).toEqual({ Box: 1, 'Badge 1d71b8 1': 2, 'Badge ffd500 1': 3, 'Badge ffd500 1 (2)': 3 });
+    // A noted filament does not take an inlay's colour away.
+    expect(filamentSlots(logo, { Box: note('PLA'), 'Badge 1d71b8 1': note('pla') }, ['SVG-Logo Badge']).slots).toEqual({ Box: 1, 'Badge 1d71b8 1': 2, 'Badge ffd500 1': 3, 'Badge ffd500 1 (2)': 3 });
+    expect(filamentSlots(logo, {}).slots).toEqual({});
+    expect(filamentSlots(['Lid', 'Sign'], { Lid: note('PLA'), Sign: note('pla ') }).slots).toEqual({});
+  });
+
+  it('gives each colour and filament together a slot, and says what each has to hold', () => {
+    const bodies = ['Box', 'Lid', 'Sign', 'Knob'];
+    /* eslint-disable no-restricted-syntax -- filament colours as the design stores them */
+    const [red, black] = ['#c9252d', '#2b2e33'];
+    /* eslint-enable no-restricted-syntax */
+    expect(filamentSlots(['Box', 'Lid'], {}, [], { Box: red, Lid: black })).toEqual({ slots: { Box: 1, Lid: 2 }, needs: [{ colour: red, filament: '', bodies: ['Box'] }, { colour: black, filament: '', bodies: ['Lid'] }] });
+    expect(filamentSlots(bodies, { Box: note('PETG'), Lid: note('petg '), Sign: note('PLA') }, [], { Box: red, Lid: red.toUpperCase(), Sign: red })).toEqual({
+      slots: { Box: 1, Lid: 1, Sign: 2, Knob: 3 },
+      needs: [{ colour: red, filament: 'PETG', bodies: ['Box', 'Lid'] }, { colour: red, filament: 'PLA', bodies: ['Sign'] }, { colour: null, filament: '', bodies: ['Knob'] }],
+    });
+    // One colour for all is a slot too: without one the file would keep the colour and the slicer ask about it.
+    expect(filamentSlots(['Box', 'Lid'], {}, [], { Box: red, Lid: red }).slots).toEqual({ Box: 1, Lid: 1 });
   });
 
   it('writes the slot of a body as its object or part, and takes the colours out that would override it', async () => {

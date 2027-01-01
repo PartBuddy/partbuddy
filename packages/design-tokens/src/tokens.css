@@ -79,6 +79,7 @@
   /* Notices at the bottom right of the view (A5) and the raw message they fold away. */
   --cs-size-toast: 400px;
   --cs-size-toast-detail: 160px;
+  --cs-size-toast-slots: 320px;
 
   /* Work area layout (UI 2027 concept, section 9; the desktop's shell/layout.ts computes with the same values) */
   --cs-layout-min-width: 1024px;

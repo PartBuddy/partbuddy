@@ -449,7 +449,8 @@ describe('SolidCraft supervisor', () => {
       writeFileSync(join(project, 'parts.json'), JSON.stringify({ parts: { Loose: { quantity: 1, printed: 0, filament: 'PETG', note: '' } } }));
       const sent = async () => {
         vi.mocked(spawn).mockImplementationOnce(() => child('spawn'));
-        await supervisor.sendToSlicer('bambu');
+        // The note's filament is a slot of its own, and the user hears which.
+        expect(await supervisor.sendToSlicer('bambu')).toEqual({ name: 'Bambu Studio', unverified: [], needs: [{ colour: null, filament: '', bodies: ['Box', 'Lid'] }, { colour: null, filament: 'PETG', bodies: ['Loose'] }], saved: false });
         return String((vi.mocked(spawn).mock.calls.at(-1)?.[1] as string[] | undefined)?.[0]);
       };
       const first = await sent();

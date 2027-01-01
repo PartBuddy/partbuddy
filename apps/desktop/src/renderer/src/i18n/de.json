@@ -802,6 +802,10 @@
     "openedInSolidCraft": "Das Teil liegt im Projektordner und öffnet sich in SolidCraft. Änderungen dort erscheinen hier sofort.",
     "sentToSlicer": "In {name} geöffnet.",
     "slicerFilaments": "Dein gespeichertes Slicer-Projekt hat weniger Filamente als das Teil Farben: Leg dort {count, number} an, sonst druckt die Farbe wie das Teil.",
+    "slots": "Stell dort je Platz Farbe und Filament ein:",
+    "slot": "Platz {slot, number}",
+    "slotNoColour": "Ohne eigene Farbe",
+    "slotsSaved": "Dein gespeichertes Slicer-Projekt behält seine Filamentplätze. Das Teil braucht:",
     "uncheckedParts": "Als Druckteile enthalten, weil PartBuddy ohne solidcraft-cli keine Normteile erkennt: {bodies}.",
     "slicerLoss": {
       "title": "Im Slicer geht etwas verloren",

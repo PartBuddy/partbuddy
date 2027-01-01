@@ -2234,9 +2234,9 @@ if (!app.requestSingleInstanceLock()) {
       await readSavedFaces().catch((error: unknown) => {
         log(`print faces not read from the saved design before the slicer: ${(error as Error).message}`);
       });
-      const { name, unverified, lost, filaments } = await supervisor.sendToSlicer(slicer, printFacesNow(), discard);
+      const { name, unverified, lost, filaments, needs, saved } = await supervisor.sendToSlicer(slicer, printFacesNow(), discard);
       log(lost ? `asked before parts or painted surfaces are lost in ${name}` : `opened the design in ${name}`);
-      return { name, ...(unverified.length > 0 ? { unverified } : {}), ...(lost ? { lost } : {}), ...(filaments ? { filaments } : {}) };
+      return { name, ...(unverified.length > 0 ? { unverified } : {}), ...(lost ? { lost } : {}), ...(filaments ? { filaments } : {}), ...(needs ? { needs: needs.slice(0, 500), saved } : {}) };
     });
     bridge.handle(invokeChannels.designPrintFaces, () => printFacesNow());
     bridge.handle(invokeChannels.designPlaceholder, ({ body, placeholder }) => {

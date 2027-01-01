@@ -802,6 +802,10 @@
     "openedInSolidCraft": "The part is in the project folder and opens in SolidCraft. Changes made there show here at once.",
     "sentToSlicer": "Opened in {name}.",
     "slicerFilaments": "Your saved slicer project has fewer filaments than the part has colours: add them there, {count, number} in all, or the colour prints like the part.",
+    "slots": "Set the colour and filament of each slot there:",
+    "slot": "Slot {slot, number}",
+    "slotNoColour": "No colour of its own",
+    "slotsSaved": "Your saved slicer project keeps its filament slots. The part needs:",
     "uncheckedParts": "Included as printed parts, as PartBuddy cannot tell standard parts without solidcraft-cli: {bodies}.",
     "slicerLoss": {
       "title": "The slicer project would lose work",

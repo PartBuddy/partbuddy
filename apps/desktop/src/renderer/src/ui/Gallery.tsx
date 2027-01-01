@@ -82,6 +82,14 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/* eslint-disable no-restricted-syntax -- filament colours as the design stores them */
+const SLOTS = [
+  { slot: 1, colour: '#d9541e', title: 'Orange, PETG', bodies: 'Gehäuse, Halter links, Halter rechts' },
+  { slot: 2, colour: '#2b2e33', title: 'Schwarz, PLA matt', bodies: 'Deckel' },
+  { slot: 3, colour: '#f4f3ef', title: 'Weiß', bodies: 'Logo' },
+  { slot: 4, colour: null, title: 'Ohne eigene Farbe, TPU', bodies: 'Dichtung' },
+];
+/* eslint-enable no-restricted-syntax */
 const noop = () => undefined;
 
 function buttonRow(variant: ButtonVariant, label: string) {
@@ -520,6 +528,7 @@ function DialogsAndFeedback() {
             <div className="flex w-toast flex-col gap-2">
               <NoticeCard notice={{ tone: 'success', text: '„Halter“ liegt im Papierkorb.', action: { label: 'Rückgängig', run: noop } }} onClose={noop} />
               <NoticeCard notice={{ tone: 'progress', text: 'Exportiert halter.3mf …' }} onClose={noop} />
+              <NoticeCard notice={{ tone: 'info', text: 'In Bambu Studio geöffnet. Stell dort je Platz Farbe und Filament ein:', slots: SLOTS }} onClose={noop} />
               <NoticeCard notice={{ tone: 'warning', text: 'Halter ist nicht geschlossen.', action: { label: 'Reparieren', run: noop } }} onClose={noop} />
               <NoticeCard notice={{ tone: 'danger', text: 'Das hat nicht geklappt. Die Datei ist gesperrt.', detail: 'EBUSY: resource busy or locked' }} onClose={noop} />
             </div>
