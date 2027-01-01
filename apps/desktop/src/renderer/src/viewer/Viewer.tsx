@@ -34,6 +34,7 @@ import { Busy } from '../ui/Feedback';
 import { ConnectionNotice } from './ConnectionNotice';
 import { Ghost, SelectionDock, SelectionGhost } from './DimensionHud';
 import { DimensionArrow, LogoArrows } from './DimensionArrow';
+import { leaveFaceTool } from './FaceTools';
 import { frameDrawn } from './recording';
 import { shotFrame, shotView } from './screenshot';
 import { type Reach } from './shotTiles';
@@ -751,7 +752,7 @@ function Picker({ bodies, meshes, scanGroup }: { bodies: BodyModel[]; meshes: Me
       return;
     }
     if (selections.length === 0 && measurements.length > 0) clearMeasurements();
-    else select(null);
+    else if (!leaveFaceTool()) select(null);
   });
 
   useEffect(() => {

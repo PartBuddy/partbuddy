@@ -12,6 +12,7 @@ import { sendToAssistant } from '../assistant/send';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton } from 'react-aria-components';
+import { create } from 'zustand';
 import { BufferAttribute, BufferGeometry, type Color } from 'three';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -82,33 +83,29 @@ export function SelectionGhost({ color }: { color: Color }) {
 export const dockClass =
   'pointer-events-auto absolute right-3 bottom-3 z-40 flex max-h-[calc(100%_-_10rem)] w-dialog-sm max-w-[calc(100%_-_1.5rem)] animate-panel-in flex-col gap-2 overflow-y-auto rounded-lg border border-border bg-surface-raised p-3 shadow-2 @max-[40rem]:left-3 @max-[40rem]:max-h-[45%] @max-[40rem]:w-auto';
 
+/** Kept outside the docks: one that appears with a pick added by Ctrl must let the next click through too. */
+const useThrough = create(() => ({ through: false }));
+if (typeof window !== 'undefined') {
+  const typing = () => document.activeElement instanceof HTMLElement && document.activeElement.matches('input, textarea, [contenteditable="true"]');
+  const on = (event: KeyboardEvent) => {
+    // Off a Mac the Windows key adds nothing to a selection: Win+Shift+S takes a picture of the dock as it is.
+    const adding = onMac ? event.ctrlKey || event.shiftKey || event.metaKey : (event.ctrlKey || event.shiftKey) && !event.metaKey;
+    // Letting a key go never fades it: Shift is often the last one of Win+Shift+S.
+    useThrough.setState(({ through }) => ({ through: (event.type === 'keydown' || through) && adding && !typing() }));
+  };
+  window.addEventListener('keydown', on);
+  window.addEventListener('keyup', on);
+  window.addEventListener('blur', () => {
+    useThrough.setState({ through: false });
+  });
+}
+
 /**
  * While Ctrl, Shift or Cmd is held (a pick added to the selection) and no field is being typed in, the dock fades and lets
  * clicks through to the view: it sits over the part's bottom right, where a second face otherwise could not be added.
  */
 export function useDockPassThrough(): CSSProperties | undefined {
-  const [through, setThrough] = useState(false);
-  useEffect(() => {
-    const typing = () => document.activeElement instanceof HTMLElement && document.activeElement.matches('input, textarea, [contenteditable="true"]');
-    const on = (event: KeyboardEvent) => {
-      // Off a Mac the Windows key adds nothing to a selection: Win+Shift+S takes a picture of the dock as it is.
-      const adding = onMac ? event.ctrlKey || event.shiftKey || event.metaKey : (event.ctrlKey || event.shiftKey) && !event.metaKey;
-      // Letting a key go never fades it: Shift is often the last one of Win+Shift+S.
-      setThrough((was) => (event.type === 'keydown' || was) && adding && !typing());
-    };
-    const off = () => {
-      setThrough(false);
-    };
-    window.addEventListener('keydown', on);
-    window.addEventListener('keyup', on);
-    window.addEventListener('blur', off);
-    return () => {
-      window.removeEventListener('keydown', on);
-      window.removeEventListener('keyup', on);
-      window.removeEventListener('blur', off);
-    };
-  }, []);
-  return through ? { pointerEvents: 'none', opacity: 0.35 } : undefined;
+  return useThrough((s) => s.through) ? { pointerEvents: 'none', opacity: 0.35 } : undefined;
 }
 
 /** What is picked: one face has its tools in the project panel (`column`), everything else the dock in the view. */
@@ -187,6 +184,7 @@ function HudCard({ bodies, selection, picks, column }: { bodies: BodyModel[]; se
   const [probe, setProbe] = useState<{ value: number; result: DimensionProbeResult } | null>(null);
   // The ghost of an open action, which takes the place of the dimension preview.
   const [actionGhost, setActionGhost] = useState<Uint8Array | null>(null);
+  const [dimensioned, setDimensioned] = useState(true);
   const [wish, setWish] = useState('');
   const [folded, setFolded] = useState(readFolded);
   // A change asked for from the bar at the selection or the menu opens in the dock: folded, it unfolds for it.
@@ -262,7 +260,7 @@ function HudCard({ bodies, selection, picks, column }: { bodies: BodyModel[]; se
     };
   }, [dimension, option, value, busy]);
   const optionGhost = option && choiceGhost?.value === value && choiceGhost.parameter === option.parameter ? choiceGhost.preview : null;
-  const ghost = actionGhost ?? (result?.mode === 'direct' ? result.preview : optionGhost);
+  const ghost = actionGhost ?? (!dimensioned ? null : result?.mode === 'direct' ? result.preview : optionGhost);
   const setSelectionGhost = useStudio((s) => s.setSelectionGhost);
   useEffect(() => {
     setSelectionGhost(ghost);
@@ -416,6 +414,7 @@ function HudCard({ bodies, selection, picks, column }: { bodies: BodyModel[]; se
         onGhost={setActionGhost}
         onAsk={ask}
         onKeep={keep}
+        onDimension={setDimensioned}
         dimension={dimensionField ? <div className="flex flex-col gap-1">{dimensionField}{dimensionStatus}</div> : null}
       />
     );

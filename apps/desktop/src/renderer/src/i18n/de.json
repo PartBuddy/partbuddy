@@ -1013,7 +1013,7 @@
       "searchClear": "Suche leeren",
       "where": "{name} · Fläche {across, number} × {up, number} mm",
       "whereRound": "{name} · Rundung Ø {diameter, number} mm",
-      "whereOther": "{name} · gebogene Fläche",
+      "whereOther": "{name} · gebogene Fläche, {area, number} mm²",
       "hint": {
         "tappedHole": "Loch mit Gewinde, oder ein Kernloch zum Schneiden nach dem Druck; auch als Reihe",
         "nutTrap": "Sechskanttasche, in der eine Mutter sitzt, mit Durchgangsloch",

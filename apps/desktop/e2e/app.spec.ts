@@ -565,6 +565,7 @@ test('a tool of a face opens on the first click after another one was open, and 
       await page.waitForTimeout(40);
     }
   }
+  const at = await pickFlatFace(page);
   // Each button is clicked once: a click that opens nothing is the fault.
   await page.getByTestId('action-extrude').click();
   await expect(page.getByTestId('action-field')).toBeVisible();
@@ -578,6 +579,58 @@ test('a tool of a face opens on the first click after another one was open, and 
   await expect(page.getByTestId('block-form')).toHaveCount(0);
   await page.getByTestId('action-extrude').click();
   await expect(page.getByTestId('action-field')).toBeVisible();
+  // Another change from the 3D view's menu takes the open one's place.
+  await page.mouse.click(at.x, at.y, { button: 'right' });
+  await page.getByTestId('view-tool-action.hole').click();
+  await expect(page.getByTestId('face-tools')).toHaveAttribute('data-tool-open', 'hole');
+  await expect(page.getByTestId('hole-position')).toBeVisible();
+  // Esc goes to the list from a form without a field of its own to start in, and with the focus in the view.
+  await openFaceTool(page, 'block-tile-screwHole');
+  await expect(page.getByTestId('block-form')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('block-tile-screwHole')).toBeFocused();
+  await page.getByTestId('action-mirror').click();
+  await page.getByTestId('viewer').focus();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('face-tools-list')).toBeVisible();
+
+  // The search finds by name and explanation; what it does not know goes to the assistant or into a note.
+  const search = page.getByTestId('hud-ask');
+  await search.fill('honey');
+  await expect(page.locator('[data-testid="face-tools-list"] [data-tool]').first()).toHaveAttribute('data-tool', 'honeycomb');
+  await search.press('ArrowDown');
+  await expect(page.getByTestId('action-honeycomb')).toBeFocused();
+  await search.fill('');
+  await expect(search).toBeFocused();
+  await expect(page.getByTestId('action-extrude')).toBeVisible();
+  await search.fill('a lid with my name');
+  await expect(page.getByTestId('hud-do')).toBeVisible();
+  await expect(page.getByTestId('hud-note')).toBeVisible();
+  await search.press('Escape');
+  await expect(search).toHaveValue('');
+  // Esc in the list puts the project back.
+  await search.press('Escape');
+  await expect(page.getByTestId('face-tools')).toHaveCount(0);
+  await expect(page.getByTestId('project-tab-structure')).toBeVisible();
+});
+
+test("a face's tools take the chat's place in a narrow window and give it back", async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('1 body');
+  await windowSize(app, 1024, 768);
+  await expect(page.getByTestId('panel-assistant')).toBeVisible();
+  const at = await pickFlatFace(page);
+  await expect(page.getByTestId('face-tools')).toBeVisible();
+  await expect(page.getByTestId('panel-assistant')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('panel-assistant')).toBeVisible();
+  await expect(page.getByTestId('project-rail')).toBeVisible();
+  // An edge has its tools in the view: the chat comes back for it too.
+  await page.mouse.click(at.x, at.y);
+  await expect(page.getByTestId('panel-assistant')).toBeHidden();
+  await pickEdge(page);
+  await expect(page.getByTestId('panel-assistant')).toBeVisible();
 });
 
 test('the drag arrow of a small hole sits beside it and still changes the diameter when pulled (Nachtrag Zieh-Griff-Reste)', async () => {

@@ -1013,7 +1013,7 @@
       "searchClear": "Clear the search",
       "where": "{name} · face {across, number} × {up, number} mm",
       "whereRound": "{name} · round, Ø {diameter, number} mm",
-      "whereOther": "{name} · curved face",
+      "whereOther": "{name} · curved face, {area, number} mm²",
       "hint": {
         "tappedHole": "Hole with a thread, or a core hole to tap after printing; also as a row",
         "nutTrap": "Hex pocket that holds a nut, with a through hole",

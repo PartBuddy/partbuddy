@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEventHandler, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEventHandler, type ReactNode } from 'react';
 import { IconAlertCircle, IconArrowBarToDown, IconDice5, IconHexagons, IconLayersLinked, IconPolygon } from '@tabler/icons-react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -135,6 +135,9 @@ export const OPEN_ACTION_EVENT = 'partbuddy:open-action';
 export const askedAction = (): ActionKind | null => (asked && Date.now() - asked.at < 2000 ? asked.kind : null);
 // With the time asked: a dock that was not there to take it (a logo picked) must not open it later.
 let asked: { kind: ActionKind; at: number } | null = null;
+export function forgetAsked(): void {
+  asked = null;
+}
 
 export function requestAction(kind: ActionKind): void {
   asked = { kind, at: Date.now() };
@@ -143,16 +146,17 @@ export function requestAction(kind: ActionKind): void {
 
 /**
  * Buttons for the actions that fit the selection; the chosen one opens a size field. Typing builds
- * it on trial for the ghost preview, Enter builds it for real, Escape closes it (M1b-2). With `onClose` it is the form alone,
- * in the tools' column: what opens there was asked for (requestAction).
+ * it on trial for the ghost preview, Enter builds it for real, Escape closes it (M1b-2). With `start` it is that
+ * change's form alone, in the tools' column.
  */
-export function ActionPanel({ bodies, picks, busy, onGhost, onClose }: { bodies: BodyModel[]; picks: Pick[]; busy: boolean; onGhost: (ghost: Uint8Array | null) => void; onClose?: () => void }) {
+export function ActionPanel({ bodies, picks, busy, onGhost, start, onClose }: { bodies: BodyModel[]; picks: Pick[]; busy: boolean; onGhost: (ghost: Uint8Array | null) => void; start?: ActionKind; onClose?: () => void }) {
   const { t, i18n } = useTranslation();
   const setNotice = useStudio((s) => s.setNotice);
   const kinds = useActionKinds(bodies, picks);
   const tool = picks.length === 2 ? (bodies[picks[1]?.body ?? -1]?.name ?? '') : '';
   const [keep, setKeep] = useState(false);
   const [open, setOpen] = useState<ActionKind | null>(null);
+  const started = useRef(false);
   const [text, setText] = useState('');
   const [count, setCount] = useState(3);
   // A repeated pocket, hole or boss: in a row along a way, or in a ring about it through the body's middle (`middle`).
@@ -241,7 +245,7 @@ export function ActionPanel({ bodies, picks, busy, onGhost, onClose }: { bodies:
   const startOf = () => (pick?.kind === 'face' && bodies[pick.body] ? repeatStart(bodies[pick.body] as BodyModel, pick.face, pick.point) : null);
   const spacingAlong = (way: RepeatWay) => Math.ceil((startOf()?.size['XYZ'.indexOf(way.charAt(1))] ?? 0) + PATTERN_GAP);
 
-  const choose = (kind: ActionKind | null, start?: number) => {
+  const choose = (kind: ActionKind | null, from?: number) => {
     const first = kind === 'repeat' ? startOf() : null;
     if (first) setRepeat({ way: first.row, middle: null });
     if (!kind) onClose?.();
@@ -252,16 +256,22 @@ export function ActionPanel({ bodies, picks, busy, onGhost, onClose }: { bodies:
     setCount(kind === 'patternCircular' ? 4 : 3);
     // A row's copies start apart by the body's own thickness along the face and a gap, rounded up to whole millimetres.
     const spacing = kind === 'patternLinear' && direction ? Math.ceil(extentAlong(bodies[picks[0]?.body ?? -1], direction) + PATTERN_GAP) : first ? spacingAlong(first.row) : undefined;
-    setText(kind ? String(start ?? spacing ?? startSize(kind, print.printer, downEdges(bodies, picks, bed, print.overhang).count > 0)).replace('.', decimal) : '');
+    setText(kind ? String(from ?? spacing ?? startSize(kind, print.printer, downEdges(bodies, picks, bed, print.overhang).count > 0)).replace('.', decimal) : '');
   };
 
   // Asked for from the bar or the menu: opens here, also when the dock mounts for it.
   useEffect(() => {
     const take = () => {
-      const kind = askedAction();
-      asked = null;
+      const kind = start ?? askedAction();
+      forgetAsked();
       if (kind && kinds.includes(kind)) choose(kind);
     };
+    // The column's form opens once; it mounts a new one for another change.
+    if (start) {
+      if (!started.current) take();
+      started.current = true;
+      return;
+    }
     take();
     window.addEventListener(OPEN_ACTION_EVENT, take);
     return () => {
@@ -302,8 +312,8 @@ export function ActionPanel({ bodies, picks, busy, onGhost, onClose }: { bodies:
   const lengthField = { inputMode: 'decimal', isDisabled: busy, disabledReason: t('reasons.assistantWorking'), unit: t('units.mmShort'), onKeyDown: fieldKeys } as const;
 
   return (
-    <div className={onClose ? columnForm : 'flex flex-col gap-1'} data-testid="hud-actions">
-      {onClose ? null : (
+    <div className={start ? columnForm : 'flex flex-col gap-1'} data-testid="hud-actions">
+      {start ? null : (
       <ToggleButtonGroup
         aria-label={t('hud.actions')}
         selectionMode="single"
@@ -356,14 +366,14 @@ export function ActionPanel({ bodies, picks, busy, onGhost, onClose }: { bodies:
         <NumberField label={t('hud.count')} value={count} minValue={2} maxValue={50} step={1} onChange={(value) => setCount(Number.isFinite(value) ? Math.round(value) : 2)} isDisabled={busy} disabledReason={t('reasons.assistantWorking')} testId="action-count" />
       ) : null}
       {open && sizeless ? (
-        <div className={onClose ? columnForm : 'flex flex-col gap-1'} data-testid="action-field">
+        <div className={start ? columnForm : 'flex flex-col gap-1'} data-testid="action-field">
           <p className="text-xs text-text-muted">{t(`hud.actionHint.${open}`, { tool, body })}</p>
           {TOOLED.includes(open) ? (
             <Checkbox isSelected={keep} onChange={setKeep} isDisabled={busy} disabledReason={t('reasons.assistantWorking')} className="self-start" testId="action-keep">
               {t('hud.keepTool', { tool })}
             </Checkbox>
           ) : null}
-          <div className={onClose ? columnFoot : 'contents'}>
+          <div className={start ? columnFoot : 'contents'}>
           <ProbeStatus state={!current ? 'probing' : current.ok ? 'ready' : 'refused'} error={current?.error} testId="action-status" />
           <div className="flex gap-2">
             <Button variant="primary" size="sm" isDisabled={busy || !current?.ok} disabledReason={busy ? t('reasons.assistantWorking') : undefined} onPress={apply} className="flex-1" data-testid="action-apply">
@@ -376,7 +386,7 @@ export function ActionPanel({ bodies, picks, busy, onGhost, onClose }: { bodies:
           </div>
         </div>
       ) : open ? (
-        <div className={onClose ? columnForm : 'flex flex-col gap-1'} data-testid="action-field">
+        <div className={start ? columnForm : 'flex flex-col gap-1'} data-testid="action-field">
           <div className={patterned ? 'grid grid-cols-2 items-start gap-2' : 'contents'}>
             <TextField label={t(`hud.size.${open}`)} value={text} onChange={setText} autoFocus inputTestId="action-size" {...lengthField} />
             {open === 'voronoi' ? (
@@ -424,7 +434,7 @@ export function ActionPanel({ bodies, picks, busy, onGhost, onClose }: { bodies:
               </div>
             </>
           ) : null}
-          <div className={onClose ? columnFoot : 'contents'}>
+          <div className={start ? columnFoot : 'contents'}>
           {refusal ? (
             <p className="flex items-start gap-1 text-xs text-danger" role="status" data-testid="action-status" data-ok="false">
               <IconAlertCircle className="mt-px size-icon-sm shrink-0" aria-hidden />

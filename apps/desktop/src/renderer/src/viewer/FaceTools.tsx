@@ -1,11 +1,12 @@
 import { IconArrowLeft, IconCapsuleHorizontal, IconCylinder, IconHexagon, IconNeedleThread, IconNote, IconNut, IconPaperclip, IconPrinter, IconSparkles, IconStack2, IconTypography, IconVectorBezier2, IconX } from '@tabler/icons-react';
-import { useEffect, useLayoutEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton } from 'react-aria-components';
 import { create } from 'zustand';
 
 import { BLOCK_KINDS, type BlockKind } from '../../../shared/blocks';
 import { MAX_NOTE_TEXT } from '../notes/NoteParts';
+import { BOTH_PANELS_FROM, useLayout } from '../shell/layout';
 import { useStudio, type BodyModel, type Pick } from '../state/store';
 import { IconButton } from '../ui/Button';
 import { CadIcon } from '../ui/CadIcon';
@@ -21,12 +22,19 @@ import { holeDiameter } from './holeWall';
 import { useLogoSpot } from './LogoPanel';
 import { PartPanel } from './PartPanel';
 import { printFaceOf, setPrintFace } from './PrintFaceButton';
-import { ACTION_ICONS, ActionPanel, askedAction, OPEN_ACTION_EVENT, requestAction, useActionKinds } from './SelectionActions';
+import { ACTION_ICONS, ActionPanel, askedAction, forgetAsked, OPEN_ACTION_EVENT, useActionKinds } from './SelectionActions';
 import { toolGroups, toolMatches, type ToolId } from './toolGroups';
 
 /** Where the tools of what is picked stand: one face's in the project panel, all else in the dock; `reading` until a logo under the pick is known. */
 type Place = 'column' | 'dock' | 'reading';
-const usePlace = create<{ place: Place }>(() => ({ place: 'dock' }));
+const usePlace = create<{ place: Place; back: (() => void) | null }>(() => ({ place: 'dock', back: null }));
+
+/** Esc with the focus anywhere but in a field: an open tool goes back to the list first; false when none is open. */
+export function leaveFaceTool(): boolean {
+  const { back } = usePlace.getState();
+  back?.();
+  return back !== null;
+}
 
 /** Said by `ProjectPanel` alone, as a logo under the pick is asked of SolidCraft; everyone else reads `useToolPlace`. */
 export function useSetToolPlace(): Place {
@@ -34,7 +42,9 @@ export function useSetToolPlace(): Place {
   const elsewhere = useStudio((s) => s.viewMode === 'plate' || s.playback !== null);
   const logo = useLogoSpot(picks);
   const face = picks.length === 1 && picks[0]?.kind === 'face' && !elsewhere;
-  const place: Place = !face || logo ? 'dock' : logo === undefined ? 'reading' : 'column';
+  // From face to face the column stays while the next pick's logo is asked for, with the form and what was typed in it.
+  const before = usePlace((s) => s.place);
+  const place: Place = !face || logo ? 'dock' : logo === undefined && before !== 'column' ? 'reading' : 'column';
   useLayoutEffect(() => {
     usePlace.setState({ place });
   }, [place]);
@@ -95,19 +105,22 @@ function moveAmongTools(event: KeyboardEvent<HTMLElement>): void {
  * The tools of one picked face, in place of the project panel's content (decided 2027-01-01): every function in a list by
  * purpose, with a search that also takes a wish for the assistant; a click puts its form there instead.
  */
-export function FaceTools({ bodies, picks, busy, assistantReady, onGhost, onAsk, onKeep, dimension }: { bodies: BodyModel[]; picks: Pick[]; busy: boolean; assistantReady: boolean; onGhost: (ghost: Uint8Array | null) => void; onAsk: (words: string) => void; onKeep: (words: string) => Promise<boolean>; dimension: ReactNode }) {
+export function FaceTools({ bodies, picks, busy, assistantReady, onGhost, onAsk, onKeep, onDimension, dimension }: { bodies: BodyModel[]; picks: Pick[]; busy: boolean; assistantReady: boolean; onGhost: (ghost: Uint8Array | null) => void; onAsk: (words: string) => void; onKeep: (words: string) => Promise<boolean>; /** Whether the dimension's field shows, and with it its preview. */ onDimension: (shown: boolean) => void; dimension: ReactNode }) {
   const { t } = useTranslation();
   const select = useStudio((s) => s.select);
+  const setTools = useLayout((s) => s.setTools);
   const actions = useActionKinds(bodies, picks);
   const at = blockFace(bodies, picks);
   const printFace = printFaceOf(bodies, picks);
   // A change asked for from the 3D view's menu opens here, also when the face was only just picked for it.
   const [chosen, setChosen] = useState<ToolId | null>(() => askedAction() as ToolId | null);
   const [words, setWords] = useState('');
-  // Back in the list, the keyboard stands where it left.
-  const [left, setLeft] = useState<ToolId | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const left = useRef<ToolId | null>(null);
   useEffect(() => {
+    forgetAsked();
     const open = (event: Event) => {
+      forgetAsked();
       setChosen((event as CustomEvent<ActionKind>).detail as ToolId);
     };
     window.addEventListener(OPEN_ACTION_EVENT, open);
@@ -115,6 +128,35 @@ export function FaceTools({ bodies, picks, busy, assistantReady, onGhost, onAsk,
       window.removeEventListener(OPEN_ACTION_EVENT, open);
     };
   }, []);
+
+  // The keyboard goes into the form that opens, and back in the list to where it left.
+  useEffect(() => {
+    if (chosen) {
+      left.current = chosen;
+      const form = root.current?.querySelector<HTMLElement>('[data-tool-form]');
+      if (!form?.contains(document.activeElement)) form?.focus();
+    } else if (left.current) {
+      root.current?.querySelector<HTMLElement>(`[data-tool="${left.current}"]`)?.focus();
+      left.current = null;
+    }
+  }, [chosen]);
+  useLayoutEffect(() => {
+    if (!chosen) return;
+    usePlace.setState({
+      back: () => {
+        onGhost(null);
+        setChosen(null);
+      },
+    });
+    return () => {
+      usePlace.setState({ back: null });
+    };
+  }, [chosen, onGhost]);
+  const wish = words.trim();
+  const dimensioned = !chosen && !wish;
+  useEffect(() => {
+    onDimension(dimensioned);
+  }, [dimensioned, onDimension]);
 
   const [pick] = picks;
   const body = bodies[pick?.body ?? -1];
@@ -129,25 +171,21 @@ export function FaceTools({ bodies, picks, busy, assistantReady, onGhost, onAsk,
 
   const round = (value: number) => Math.round(value * 10) / 10;
   const size = face.planeNormal ? facePlace(body, pick.face, face.point, face.planeNormal).size : null;
-  const where = size ? t('hud.tools.where', { name: body.name, across: round(size[0]), up: round(size[1]) }) : face.cylinder ? t('hud.tools.whereRound', { name: body.name, diameter: round(face.cylinder.radius * 2) }) : t('hud.tools.whereOther', { name: body.name });
+  const where = size ? t('hud.tools.where', { name: body.name, across: round(size[0]), up: round(size[1]) }) : face.cylinder ? t('hud.tools.whereRound', { name: body.name, diameter: round(face.cylinder.radius * 2) }) : t('hud.tools.whereOther', { name: body.name, area: round(face.area) });
 
   const open = (id: ToolId) => {
-    setLeft(id);
     if (id === 'printFace') {
       if (printFace) setPrintFace(printFace, t);
       return;
     }
     setWords('');
-    // A change's form opens as the menu's does: it takes what was asked for.
-    if (id === 'part' || isBlock(id)) setChosen(id);
-    else requestAction(id);
+    setChosen(id);
   };
   const back = () => {
     onGhost(null);
     setChosen(null);
   };
 
-  const wish = words.trim();
   const groups = toolGroups(allowed)
     .map(({ group, tools }) => ({ group, tools: wish ? tools.filter((id) => toolMatches(wish, name(id), hint(id))) : tools }))
     .filter(({ tools }) => tools.length > 0);
@@ -156,6 +194,12 @@ export function FaceTools({ bodies, picks, busy, assistantReady, onGhost, onAsk,
     void onKeep(wish).then((kept) => {
       if (kept) setWords('');
     });
+  };
+  const ask = () => {
+    onAsk(wish);
+    setWords('');
+    // Where the tools took the chat's room it comes back, for the answer.
+    if (window.innerWidth < BOTH_PANELS_FROM) setTools(false);
   };
   const waiting = busy ? t('reasons.assistantWorking') : undefined;
 
@@ -167,8 +211,6 @@ export function FaceTools({ bodies, picks, busy, assistantReady, onGhost, onAsk,
         <AriaButton
           onPress={() => open(id)}
           isDisabled={busy}
-          // Back from its form, the keyboard goes on where it was.
-          autoFocus={left === id}
           className={tile ? tileClass : entryClass}
           data-tool={id}
           data-testid={id === 'printFace' ? 'action-print-face' : id === 'part' ? 'action-part' : isBlock(id) ? `block-tile-${id}` : `action-${id}`}
@@ -181,7 +223,7 @@ export function FaceTools({ bodies, picks, busy, assistantReady, onGhost, onAsk,
   };
 
   return (
-    <div role="region" aria-label={t('hud.dock')} className="flex min-h-0 flex-1 flex-col" data-testid="face-tools" data-tool-open={chosen ?? undefined}>
+    <div ref={root} role="region" aria-label={t('hud.dock')} className="flex min-h-0 flex-1 flex-col" data-testid="face-tools" data-tool-open={chosen ?? undefined}>
       <header className="flex min-h-titlebar shrink-0 items-center gap-1 border-b border-border py-2 pr-2 pl-3">
         {chosen ? (
           <IconButton label={t('hud.tools.back')} size="md" onPress={back} data-testid="face-tools-back">
@@ -201,7 +243,9 @@ export function FaceTools({ bodies, picks, busy, assistantReady, onGhost, onAsk,
       {chosen ? (
         <div
           key={chosen}
-          className="flex min-h-0 flex-1 flex-col overflow-y-auto p-3"
+          tabIndex={-1}
+          data-tool-form
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto p-3 outline-none"
           // Esc goes back to the list; one in an open list or a field that takes it itself does not come this far.
           onKeyDown={(event) => {
             if (event.key !== 'Escape' || event.defaultPrevented || (event.target as HTMLElement).closest('[role=combobox], [role=listbox], [role=option]')) return;
@@ -210,7 +254,7 @@ export function FaceTools({ bodies, picks, busy, assistantReady, onGhost, onAsk,
             back();
           }}
         >
-          {chosen === 'part' ? <PartPanel bodies={bodies} picks={picks} busy={busy} onClose={back} /> : isBlock(chosen) ? <BlockPanel bodies={bodies} picks={picks} busy={busy} onGhost={onGhost} start={chosen} onClose={back} /> : <ActionPanel bodies={bodies} picks={picks} busy={busy} onGhost={onGhost} onClose={back} />}
+          {chosen === 'part' ? <PartPanel bodies={bodies} picks={picks} busy={busy} onClose={back} /> : isBlock(chosen) ? <BlockPanel bodies={bodies} picks={picks} busy={busy} onGhost={onGhost} start={chosen} onClose={back} /> : <ActionPanel bodies={bodies} picks={picks} busy={busy} onGhost={onGhost} start={chosen as ActionKind} onClose={back} />}
         </div>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3" onKeyDown={moveAmongTools} data-testid="face-tools-list">
@@ -225,9 +269,10 @@ export function FaceTools({ bodies, picks, busy, assistantReady, onGhost, onAsk,
             onKeyDown={(event) => {
               if (event.key === 'Enter' && wish) {
                 event.preventDefault();
+                if (busy) return;
                 if (event.ctrlKey || event.metaKey) keep();
                 else if (first) open(first);
-                else if (!busy) onAsk(wish);
+                else if (assistantReady) ask();
               } else if (event.key !== 'Escape' || !words) event.continuePropagation();
             }}
           />
@@ -244,7 +289,7 @@ export function FaceTools({ bodies, picks, busy, assistantReady, onGhost, onAsk,
               {groups.length === 0 ? <p className="text-xs text-text-muted" role="status">{t('hud.tools.none')}</p> : null}
               {(
                 [
-                  ['do', t('hud.tools.ask'), IconSparkles, () => onAsk(wish), waiting ?? (assistantReady ? undefined : t('reasons.assistantNotReady'))],
+                  ['do', t('hud.tools.ask'), IconSparkles, ask, waiting ?? (assistantReady ? undefined : t('reasons.assistantNotReady'))],
                   ['note', t('hud.tools.note'), IconNote, keep, waiting],
                 ] as const
               ).map(([id, label, Glyph, run, reason]) => (

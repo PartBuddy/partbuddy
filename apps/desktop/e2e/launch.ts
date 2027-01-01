@@ -159,6 +159,9 @@ export async function projectTab(page: Page, tab: 'structure' | 'timeline' | 'pa
   // start the renderer is held for seconds (WebGL contexts of view, graphics check and start page picture, made at once
   // with SwiftShader); a busy runner took over 2 s just to find the tab and stayed so for 16 s (run 47934600734).
   await expect(async () => {
+    // A picked face has its tools in the panel's place.
+    const close = page.getByTestId('face-tools-close');
+    if (await close.isVisible()) await close.click();
     const expand = page.getByTestId('project-expand');
     if (await expand.isVisible()) await expand.click();
     await page.getByTestId(`project-tab-${tab}`).click({ timeout: 10_000 });
