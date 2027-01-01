@@ -3765,6 +3765,7 @@
     "open": "Opening the project …",
     "redo": "Redoing the step …",
     "repair": "Repairing the body …",
+    "scanWrite": "The scan is still being written, then the window closes …",
     "solidcraft": "Opening SolidCraft …",
     "stop": "Stopping the assistant …",
     "template": "Building the template …",
