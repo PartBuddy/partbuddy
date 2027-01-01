@@ -79,7 +79,7 @@ describe('partbuddy_scan', () => {
     const { asked, call } = setup([PLUG], { seat });
     expect((await call(wish)).text).toContain('"Plug" now sits in "Holder" in the view: from [-30, -20, 5] to [30, 40, 110] mm, 2.5 mm and 4° from what you named.');
     expect(asked).toEqual([{ ask: 'seat', scan: 'scan-a1', into: { body: 'Holder', revision: 9, up: wish.up, front: wish.front, point: wish.point } }]);
-    expect((await call({ action: 'seat' })).text).toContain('lies where it was scanned again');
+    expect((await call({ action: 'seat' })).text).toContain('lies as before');
     expect(asked.at(-1)).toEqual({ ask: 'seat', scan: 'scan-a1', into: null });
     expect((await call({ action: 'seat', body: 'Holder' })).failed).toBe(true);
     expect((await call({ ...wish, body: 'Nothing' })).text).toContain('No such body: "Nothing"');

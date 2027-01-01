@@ -1,4 +1,4 @@
-import { betweenFaces, DEVIATION_FAR, faceMarks, insertPlan, type Oversize, type SizeCheck } from '@partbuddy/geometry';
+import { betweenFaces, DEVIATION_FAR, faceMarks, insertPlan, type FaceMark, type Oversize, type SizeCheck } from '@partbuddy/geometry';
 import { Box3, BufferAttribute, BufferGeometry, Sphere } from 'three';
 import type { TFunction } from 'i18next';
 
@@ -516,7 +516,7 @@ async function compare(id: string, found: BodyModel, t: TFunction, form?: FormAs
   const deviation = await askScanWorker({ call: 'deviation', scan: id, positions: Float32Array.from(geometry.getAttribute('position').array), index: Uint32Array.from(geometry.index.array), ...(form ? { form } : {}) });
   const { treeSelection } = useStudio.getState();
   if (treeSelection?.kind !== 'scan' || treeSelection.id !== id) return;
-  if (deviation && deviation.usual < BUILT) void attach(id, found);
+  if (deviation && deviation.usual < BUILT) attach(id, found);
   if (!deviation) {
     useStudio.getState().setNotice({ tone: 'info', text: t('scan.deviation.apart', { body }) });
     return;
@@ -551,15 +551,18 @@ export const mirrored = (name: string, revision: number): Promise<BodyModel | un
 
 /** A body whose surface lies within this (mm) for 95 % of the scan was built from it. */
 export const BUILT = 1;
-/** Notes that `body` is fitted to the scan as both lie now, or with `seat` that the scan lies there to sit in it, so the scan goes along when it is turned or moved (follow.ts). */
-export async function attach(id: string, { name, model }: BodyModel, seat?: number[]): Promise<void> {
+/** What tells later where `body` lies, those of its faces round the scan first. */
+export function marksOf(id: string, { model }: BodyModel): FaceMark[] | null {
+  const box = useStudio.getState().scans.find((entry) => entry.id === id)?.geometry?.boundingBox;
+  const faces = box ? faceMarks(model.table.faces, { min: box.min.toArray(), max: box.max.toArray() }) : [];
+  return faces.length > 0 ? faces : null;
+}
+/** Notes that `body` is fitted to the scan as both lie now, so the scan goes along when it is turned or moved (follow.ts). */
+export function attach(id: string, body: BodyModel): void {
   const scan = useStudio.getState().scans.find((entry) => entry.id === id);
-  const box = scan?.geometry?.boundingBox;
-  if (!box) return;
-  const faces = faceMarks(model.table.faces, { min: box.min.toArray(), max: box.max.toArray() });
-  if (faces.length === 0) return;
-  const at = seat ?? scan.pose?.toArray();
-  await platform().scans.follow(id, { faces, ...(at ? { at } : {}), ...(seat ? { seated: name } : {}) }).catch((error: unknown) => {
+  const faces = marksOf(id, body);
+  if (!scan || !faces) return;
+  void platform().scans.follow(id, { faces, ...(scan.pose ? { at: scan.pose.toArray() } : {}) }).catch((error: unknown) => {
     console.warn('PartBuddy: the body a scan belongs to was not kept', error);
   });
 }
@@ -580,7 +583,7 @@ export function cutPocket(id: string, body: string, t: TFunction): Promise<void>
     const index = now?.model.geometry.index;
     if (!now || !index) return;
     const room = await askScanWorker({ call: 'room', scan: id, positions: Float32Array.from(now.model.geometry.getAttribute('position').array), index: Uint32Array.from(index.array), clearance });
-    if (room) void attach(id, now);
+    if (room) attach(id, now);
     const { treeSelection, model: after } = useStudio.getState();
     if (treeSelection?.kind !== 'scan' || treeSelection.id !== id || after.status !== 'ready') return;
     if (!room) {

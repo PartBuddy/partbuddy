@@ -42,6 +42,16 @@ describe('a scanned thing in its holder', () => {
     expect(seat.least).toBeLessThan(0.3);
   });
 
+  it('hangs from a thin arm a little above the lower end, where a table would be in the way', () => {
+    // A ring of 2 mm on a wall plate, and a pin of 10 mm with a collar that lies on it, its tip 6 mm under the plate.
+    const ring = solidMesh(([x, y, z]) => Math.min(Math.max(Math.abs(z) - 1, Math.hypot(x, y) - 20, 8 - Math.hypot(x, y)), Math.max(Math.abs(x) - 15, Math.abs(y - 20) - 2, z - 10, -20 - z)), [22, 24, 24], 0.5);
+    const pin = solidMesh(([x, y, z]) => Math.max(Math.hypot(x, y) - (z > 0 ? 12 : 5), Math.abs(z) - 27), [14, 14, 29], 1);
+    const seat = seatScan(pin, ring, { up: [0, 0, 1], front: [0, -1, 0], point: [1, 1, 3] });
+    expect(seat).not.toBeNull();
+    // The collar begins in the pin's middle and lies on the ring's top at 1 mm.
+    if (seat) expect(Math.abs(boxOf(movedScan(pin, seat.motion)).min.z + 26)).toBeLessThan(0.8);
+  });
+
   it('is not seated where the holder is not, nor by two ways that are one', () => {
     expect(seatScan(phone, stand, { ...wish, point: [0, 90, 42] })).toBeNull();
     expect(() => seatScan(phone, stand, { up: [0, 1, 0], front: [0, 1, 0], point: [0, 0, 0] })).toThrow('two different ways');

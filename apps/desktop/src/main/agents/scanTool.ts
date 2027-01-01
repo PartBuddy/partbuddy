@@ -52,7 +52,7 @@ const scanTool = (pictures: boolean): UpstreamTool => ({
     '"deviation": how far the scan lies from the rebuilt `body`: what 95 % lie within, and the places that are off the most. ' +
     '"restore": ONLY when the user asked to have a missing or broken-off part put back: looks from a point on the break for its form in the rest of the part and shows the user up to three proposals; the user picks, you cannot. ' +
     '"pocket": cuts the scanned thing plus clearance out of `body`, a solid you built round it, with undercuts filled so it goes in from `opening`, then measures the room it really has. ' +
-    '"seat": shows the scanned thing sitting in `body`, a stand or holder that only bears it and has no pocket: name roughly how it sits with up, front and point, and it sinks to rest there by its own weight. It changes no body; without `body` the thing goes back to where it was scanned. ' +
+    '"seat": shows the scanned thing sitting in `body`, a stand or holder that only bears it and has no pocket: name roughly how it sits with up, front and point, and it sinks to rest there by its own weight. It changes no body; without `body` the thing is taken out again and lies as before. ' +
     'Build the body so it encloses the scan where it should hold it and stays open towards `opening`; make it before the pocket, as the pocket makes many small faces.',
   inputSchema: {
     type: 'object',
@@ -310,7 +310,7 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
       return all
         .map((scan) => {
           const size = known.find((entry) => entry.id === scan.id);
-          return `- "${scan.name}" (${scan.id}): ${size ? `from ${at(size.min)} to ${at(size.max)} mm, ${String(size.triangles)} triangles` : 'still read, or not readable'}; ${scaleOf(scan)}${scan.follows?.seated === undefined ? '' : `; shown sitting in "${scan.follows.seated}", not as it was scanned`}${size && size.putBack.length > 0 ? `; PUT BACK, not scanned: within ${boxes(size.putBack)}` : ''}`;
+          return `- "${scan.name}" (${scan.id}): ${size ? `from ${at(size.min)} to ${at(size.max)} mm, ${String(size.triangles)} triangles` : 'still read, or not readable'}; ${scaleOf(scan)}${size?.seated === undefined ? '' : `; shown sitting in "${size.seated}", not as it was scanned`}${size && size.putBack.length > 0 ? `; PUT BACK, not scanned: within ${boxes(size.putBack)}` : ''}`;
         })
         .join('\n');
     }
@@ -387,7 +387,7 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
     }
     if (args.action === 'seat' && args.body === undefined) {
       const back = await desk.ask({ ask: 'seat', scan: scan.id, into: null });
-      return `"${scan.name}" lies where it was scanned again${back ? `, from ${at(back.min)} to ${at(back.max)} mm` : ''}.`;
+      return `"${scan.name}" is not shown sitting in a body any more and lies as before${back ? `, from ${at(back.min)} to ${at(back.max)} mm` : ''}.`;
     }
     if (args.body === undefined || !bodies().includes(args.body)) throw new Error(`No such body: "${args.body ?? ''}". Bodies of the design: ${bodies().join(', ') || 'none'}.`);
     if (args.action === 'seat') {

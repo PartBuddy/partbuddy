@@ -29,14 +29,12 @@ export interface Seat {
 
 type Mesh = Pick<ScanMesh, 'positions' | 'index'>;
 
-/** Grid points of the body's distance field; each takes some microseconds. */
-const NODES = 500_000;
+/** The most grid points of the body's distance field: a wall thinner than two steps could slip between them. */
+const NODES = 12_000_000;
 /** The field reaches this far (mm) round the body. */
 const AROUND = 8;
 /** As deep (mm) a scan may reach into what it touches: its noise. */
 const DEEP = 0.1;
-/** Distances beyond this (mm) need no more than their side. */
-const NEAR = 3;
 /** Of the scan's corners, enough to find a place to start from; then as many of those near the body. */
 const CORNERS = 1_500;
 const STARTS = 300;
@@ -92,10 +90,12 @@ class Distances {
 }
 
 /** The distances on a grid, quick to read between its points. */
-function fieldOf(distances: Distances): (x: number, y: number, z: number) => number {
-  const box = distances.bounds().expandByScalar(AROUND);
+/** `round`: what the thing can reach. Further than two steps from the surface a value is only the least the distance can be. */
+function fieldOf(distances: Distances, round: Box3): (x: number, y: number, z: number) => number {
+  const box = distances.bounds().expandByScalar(AROUND).intersect(round);
+  if (box.isEmpty()) return () => AROUND;
   const size = box.getSize(new Vector3());
-  const step = Math.max(0.5, Math.cbrt((size.x * size.y * size.z) / NODES));
+  const step = Math.max(0.8, Math.cbrt((size.x * size.y * size.z) / NODES));
   const [nx, ny, nz] = [Math.ceil(size.x / step) + 1, Math.ceil(size.y / step) + 1, Math.ceil(size.z / step) + 1];
   const { x: x0, y: y0, z: z0 } = box.min;
   const values = new Float32Array(nx * ny * nz);
@@ -107,7 +107,7 @@ function fieldOf(distances: Distances): (x: number, y: number, z: number) => num
         let beside = i > 0 ? (values[n - 1] ?? 0) : 0;
         for (const other of [j > 0 ? (values[n - nx] ?? 0) : 0, k > 0 ? (values[n - nx * ny] ?? 0) : 0]) if (Math.abs(other) > Math.abs(beside)) beside = other;
         const left = Math.abs(beside) - step;
-        values[n] = left > NEAR ? Math.sign(beside) * left : distances.at(point.set(x0 + i * step, y0 + j * step, z0 + k * step), left > 0 ? beside < 0 : undefined);
+        values[n] = left > step ? Math.sign(beside) * left : distances.at(point.set(x0 + i * step, y0 + j * step, z0 + k * step), left > 0 ? beside < 0 : undefined);
       }
   return (x, y, z) => {
     const [u, v, w] = [(x - x0) / step, (y - y0) / step, (z - z0) / step];
@@ -218,11 +218,12 @@ export function seatScan(scan: Mesh, body: Mesh, { up, front, point }: SeatWish)
 
   const distances = new Distances(body);
   const ground = distances.bounds().min.z;
-  let [low, high] = [Infinity, -Infinity];
-  for (let i = 2; i < arms.length; i += 3) [low, high] = [Math.min(low, arms[i] ?? 0), Math.max(high, arms[i] ?? 0)];
-  // What is wished for well below the body hangs from it; all else has the table under it.
-  const floor = wished.z + low < ground - (high - low) / 4 ? -Infinity : ground;
-  const field = fieldOf(distances);
+  let low = Infinity;
+  for (let i = 2; i < arms.length; i += 3) low = Math.min(low, arms[i] ?? 0);
+  // The table under the body, which a thing may touch too.
+  let floor = ground;
+  const far = Math.sqrt(arms.reduce((most, value, i) => (i % 3 === 0 ? Math.max(most, value ** 2 + (arms[i + 1] ?? 0) ** 2 + (arms[i + 2] ?? 0) ** 2) : most), 0)) + reach;
+  const field = fieldOf(distances, new Box3(wished.clone().subScalar(far), wished.clone().addScalar(far)));
 
   const spin = new Quaternion();
   const axis = new Vector3();
@@ -277,54 +278,63 @@ export function seatScan(scan: Mesh, body: Mesh, { up, front, point }: SeatWish)
   const within = (q: number[]) => away(q) < reach && angle(q) < TURN;
   const by = (mm: number) => (next() * 2 - 1) * mm;
   const wish = [0, 0, 0, 0, 0, 0];
-  const starts = Array.from({ length: STARTS }, (_, i) => drop(wish.map((_, k) => (i === 0 || k === 2 ? 0 : by((k < 2 ? reach : TURN) / 1.5))), reach)).filter((q) => q !== null);
-  let best: number[] | null = null;
-  for (const start of starts.sort((a, b) => cost(a, START_PULL) - cost(b, START_PULL)).slice(0, 8)) {
-    let now = start;
-    const ways = new Ways(next, reach / 8);
-    for (let i = 0; i < TRIES && ways.step > 0.01; i += 1) {
-      if (i % (TRIES / 3) === 0) {
-        some = arms;
-        placed = new Float32Array(some.length);
-        place(now);
-        const near: number[] = [];
-        for (let n = 0; n < placed.length; n += 3) if ((placed[n + 2] ?? 0) < floor + AROUND || field(placed[n] ?? 0, placed[n + 1] ?? 0, placed[n + 2] ?? 0) < AROUND) near.push(arms[n] ?? 0, arms[n + 1] ?? 0, arms[n + 2] ?? 0);
-        some = thinned(Float32Array.from(near));
-        placed = new Float32Array(some.length);
-        // Felt by other corners it may lie a little deeper or higher.
-        now = drop(now, reach) ?? now;
+  const settle = (): Seat | null => {
+    some = thinned(arms);
+    placed = new Float32Array(some.length);
+    const starts = Array.from({ length: STARTS }, (_, i) => drop(wish.map((_, k) => (i === 0 || k === 2 ? 0 : by((k < 2 ? reach : TURN) / 1.5))), reach)).filter((q) => q !== null);
+    let best: number[] | null = null;
+    for (const start of starts.sort((a, b) => cost(a, START_PULL) - cost(b, START_PULL)).slice(0, 8)) {
+      let now = start;
+      const ways = new Ways(next, reach / 8);
+      for (let i = 0; i < TRIES && ways.step > 0.01; i += 1) {
+        if (i % (TRIES / 3) === 0) {
+          some = arms;
+          placed = new Float32Array(some.length);
+          place(now);
+          const near: number[] = [];
+          for (let n = 0; n < placed.length; n += 3) if ((placed[n + 2] ?? 0) < floor + AROUND || field(placed[n] ?? 0, placed[n + 1] ?? 0, placed[n + 2] ?? 0) < AROUND) near.push(arms[n] ?? 0, arms[n + 1] ?? 0, arms[n + 2] ?? 0);
+          some = thinned(Float32Array.from(near));
+          placed = new Float32Array(some.length);
+          // Felt by other corners it may lie a little deeper or higher.
+          now = drop(now, reach) ?? now;
+        }
+        const [x = 0, y = 0, rx = 0, ry = 0, rz = 0] = ways.next();
+        const to = drop([(now[0] ?? 0) + x, (now[1] ?? 0) + y, now[2] ?? 0, (now[3] ?? 0) + rx / arm, (now[4] ?? 0) + ry / arm, (now[5] ?? 0) + rz / arm], Math.max(1, 3 * ways.step));
+        const lower = to !== null && within(to) && cost(to) < cost(now);
+        ways.learn(lower);
+        if (lower) now = to;
       }
-      const [x = 0, y = 0, rx = 0, ry = 0, rz = 0] = ways.next();
-      const to = drop([(now[0] ?? 0) + x, (now[1] ?? 0) + y, now[2] ?? 0, (now[3] ?? 0) + rx / arm, (now[4] ?? 0) + ry / arm, (now[5] ?? 0) + rz / arm], Math.max(1, 3 * ways.step));
-      const lower = to !== null && within(to) && cost(to) < cost(now);
-      ways.learn(lower);
-      if (lower) now = to;
+      // At the end of what it may move it was still on its way.
+      if (away(now) > reach * 0.95 || angle(now) > TURN * 0.95) continue;
+      if (!best || cost(now, REST_PULL) < cost(best, REST_PULL)) best = now;
     }
-    // At the end of what it may move it was still on its way.
-    if (away(now) > reach * 0.95 || angle(now) > TURN * 0.95) continue;
-    if (!best || cost(now, REST_PULL) < cost(best, REST_PULL)) best = now;
-  }
-  if (!best) return null;
+    if (!best) return null;
 
-  // The grid rounds edges and some corners stand for all: the last bit up by the true distances of every corner near.
-  const turned = turnedBy(best);
-  const least = (lift: number) => {
-    let room = Infinity;
-    for (let n = 0; n < arms.length; n += 3) {
-      corner.fromArray(arms, n).applyMatrix4(turned).add(wished);
-      corner.set(corner.x + (best[0] ?? 0), corner.y + (best[1] ?? 0), corner.z + (best[2] ?? 0) + lift);
-      if (field(corner.x, corner.y, corner.z) < NEAR) room = Math.min(room, distances.at(corner));
+    // The grid rounds edges and some corners stand for all: the last bit up by the true distances of every corner near.
+    const turned = turnedBy(best);
+    const least = (lift: number) => {
+      let room = Infinity;
+      for (let n = 0; n < arms.length; n += 3) {
+        corner.fromArray(arms, n).applyMatrix4(turned).add(wished);
+        corner.set(corner.x + (best[0] ?? 0), corner.y + (best[1] ?? 0), corner.z + (best[2] ?? 0) + lift);
+        if (field(corner.x, corner.y, corner.z) < 2) room = Math.min(room, distances.at(corner));
+      }
+      return room;
+    };
+    let lift = 0;
+    let room = least(lift);
+    for (let i = 0; i < 20 && room < -2 * DEEP; i += 1) {
+      lift += Math.max(0.05, -room - DEEP);
+      room = least(lift);
     }
-    return room;
+    if (room > 1 || room < -1) return null;
+    const to = new Vector3(best[0], best[1], (best[2] ?? 0) + lift);
+    const motion = new Matrix4().makeTranslation(wished.clone().add(to)).multiply(turned).multiply(turn).multiply(new Matrix4().makeTranslation(middle.clone().negate()));
+    return { motion, moved: to.length(), turned: (angle(best) * 180) / Math.PI, least: room };
   };
-  let lift = 0;
-  let room = least(lift);
-  for (let i = 0; i < 20 && room < -2 * DEEP; i += 1) {
-    lift += Math.max(0.05, -room - DEEP);
-    room = least(lift);
-  }
-  if (room > 1 || room < -1) return null;
-  const to = new Vector3(best[0], best[1], (best[2] ?? 0) + lift);
-  const motion = new Matrix4().makeTranslation(wished.clone().add(to)).multiply(turned).multiply(turn).multiply(new Matrix4().makeTranslation(middle.clone().negate()));
-  return { motion, moved: to.length(), turned: (angle(best) * 180) / Math.PI, least: room };
+  // What finds no rest with the table there, and reaches down to it, hangs from the body.
+  const seat = settle();
+  if (seat || wished.z + low > ground + reach) return seat;
+  floor = -Infinity;
+  return settle();
 }

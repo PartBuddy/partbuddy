@@ -7,7 +7,7 @@ import { useStudio, type ScanModel, type ScanTool, type ScanToolView } from '../
 import { Button } from '../ui/Button';
 import { failureNotice } from '../ui/failure';
 import { cutThrough, fillScan, leaveScanTools, markScan, resetScan, setGuide, smoothScan, standScan, undoScan } from './actions';
-import { unseat } from './follow';
+import { seatedIn, unseat } from './follow';
 import { ScanDeviation } from './ScanDeviation';
 import { ScanExport } from './ScanExport';
 import { ScanFaces } from './ScanFaces';
@@ -65,7 +65,7 @@ export function ScanTools({ scan }: { scan: ScanModel }) {
     const box = scan.geometry?.boundingBox;
     if (view === 'section' && tool === 'cut' && useStudio.getState().scanCut === null && box) void cutThrough(scan.id, 2, Math.round((box.min.z + box.max.z) * 50) / 100, t);
   }, [view, tool, scan.id, scan.geometry, t]);
-  const seated = scan.follows?.seated;
+  const seated = seatedIn(scan);
   const doing: Record<Doing, () => void> = {
     table: () => void markScan(scan.id, { call: 'table' }, t),
     loose: () => (tool === 'loose' ? useStudio.setState({ scanTool: null }) : void markScan(scan.id, { call: 'loose' }, t)),
