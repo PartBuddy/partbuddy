@@ -66,12 +66,16 @@ export async function scanHull(scan: ScanMesh, options: HullOptions): Promise<Sc
   // Fewer triangles cost accuracy: the bound grows until SolidCraft can cut with the result, and the hull with it, so what
   // the simplifier may take off is given first and the clearance is kept.
   let mesh: ScanMesh | null = null;
+  // The surface of the first bound tells which others leave far too many as well: drawing each of them takes seconds.
+  let sample: Pick<ScanMesh, 'positions' | 'index'> | null = null;
   for (const slack of SLACKS) {
+    if (sample && slack !== SLACKS.at(-1) && fewerOf(sample.positions, sample.index, slack - FIRST).length / 3 > 1.5 * HULL_TRIANGLES) continue;
     const fine = surfaceOf(grid, slack / 2);
     // Drawn out before it is simplified: long triangles stretched afterwards would run through one another.
     if (opening) fine.positions = pulled(fine.positions, grid);
     // Mending the folds takes most of the time and only adds triangles: a bound that is too tight without it is left at once.
     const rough = fewerOf(fine.positions, fine.index, FIRST);
+    sample ??= { positions: fine.positions, index: rough };
     const tried = slack > FIRST ? fewerOf(fine.positions, rough, slack - FIRST) : rough;
     if (slack !== SLACKS.at(-1) && tried.length / 3 > HULL_TRIANGLES) continue;
     const some = simplified(fine.positions, fine.index, rough, FIRST, 4 * grid.step) ?? fine.index;
@@ -168,8 +172,8 @@ function distances(scan: ScanMesh, clearance: number, bridge: number): { grid: G
   const [nx, ny, nz] = counts;
   const layer = nx * ny;
   const total = layer * nz;
-  // Exact distances only where they matter: around the scan's own triangles.
-  const reach = Math.max(clearance + 3 * step, 1.5 * step);
+  // Exact distances only where they matter: `layered` takes what lies two steps and more off the wall for the same.
+  const reach = clearance + (SLACKS.at(-1) ?? 0) / 2 + 2 * step;
   const near = new Uint8Array(total);
   const { positions, index } = scan;
   for (let t = 0; t < index.length; t += 3) {
@@ -177,12 +181,15 @@ function distances(scan: ScanMesh, clearance: number, bridge: number): { grid: G
     const high = [0, 0, 0];
     for (let axis = 0; axis < 3; axis += 1) {
       const [a = 0, b = 0, c = 0] = [positions[(index[t] ?? 0) * 3 + axis], positions[(index[t + 1] ?? 0) * 3 + axis], positions[(index[t + 2] ?? 0) * 3 + axis]];
-      low[axis] = Math.max(0, Math.ceil((Math.min(a, b, c) - reach - (origin[axis] ?? 0)) / step));
-      high[axis] = Math.min((counts[axis] ?? 1) - 1, Math.floor((Math.max(a, b, c) + reach - (origin[axis] ?? 0)) / step));
+      low[axis] = Math.round((Math.min(a, b, c) - (origin[axis] ?? 0)) / step);
+      high[axis] = Math.round((Math.max(a, b, c) - (origin[axis] ?? 0)) / step);
     }
     for (let z = low[2] ?? 0; z <= (high[2] ?? -1); z += 1)
-      for (let y = low[1] ?? 0; y <= (high[1] ?? -1); y += 1) near.fill(1, (low[0] ?? 0) + nx * (y + ny * z), (high[0] ?? -1) + 1 + nx * (y + ny * z));
+      for (let y = low[1] ?? 0; y <= (high[1] ?? -1); y += 1) for (let x = low[0] ?? 0; x <= (high[0] ?? -1); x += 1) near[x + nx * (y + ny * z)] = 1;
   }
+  const toScan = squares(near, counts);
+  // Every place of the scan is at most half a cell's diagonal from a marked point.
+  const close = (reach / step + Math.sqrt(3) / 2) ** 2;
   const inside = new Float32Array(total).fill(FAR);
   const distance = distanceIn(tree);
   for (let z = 0, i = 0; z < nz; z += 1)
@@ -190,7 +197,7 @@ function distances(scan: ScanMesh, clearance: number, bridge: number): { grid: G
       let last = Infinity;
       for (let x = 0; x < nx; x += 1, i += 1) {
         // One step on, the scan is at most a step further away.
-        last = near[i] ? distance(origin[0] + x * step, origin[1] + y * step, origin[2] + z * step, Math.min(reach + step, last + 1.001 * step)) : Infinity;
+        last = (toScan[i] ?? 0) <= close ? distance(origin[0] + x * step, origin[1] + y * step, origin[2] + z * step, Math.min(reach, last + 1.001 * step)) : Infinity;
         if (last < FAR) inside[i] = last;
       }
     }
@@ -233,7 +240,9 @@ export function squares(marked: Uint8Array, [nx, ny, nz]: Vec3): Float32Array {
   const edge = new Float64Array(longest + 1);
   const row = new Float64Array(longest);
   const line = (start: number, stride: number, count: number) => {
-    for (let i = 0; i < count; i += 1) row[i] = field[start + i * stride] ?? 0;
+    let least = Infinity;
+    for (let i = 0; i < count; i += 1) least = Math.min(least, (row[i] = field[start + i * stride] ?? 0));
+    if (least >= 1e10) return;
     let last = 0;
     foot[0] = 0;
     edge[0] = -Infinity;
@@ -444,10 +453,10 @@ export function pocketRoom(scan: ScanMesh, body: Pick<ScanMesh, 'positions' | 'i
   const tree = new MeshBVH(geometry);
   const used = new Uint8Array(scan.positions.length / 3);
   for (const v of scan.index) used[v] = 1;
+  const distance = distanceIn(tree);
   const room = new Float32Array(used.length).fill(Infinity);
   const near: number[] = [];
   const point = new Vector3();
-  const hit = { point: new Vector3(), distance: 0, faceIndex: 0 };
   // Off any grid the body is built on: a ray along one would run through edges.
   const way = new Vector3(0.3141, 0.5926, 0.7413).normalize();
   const box = tree.getBoundingBox(new Box3());
@@ -455,9 +464,9 @@ export function pocketRoom(scan: ScanMesh, body: Pick<ScanMesh, 'positions' | 'i
     if (!used[v]) continue;
     point.fromArray(scan.positions, v * 3);
     const within = box.containsPoint(point) && tree.raycast(new Ray(point, way), DoubleSide).length % 2 === 1;
-    if (within) room[v] = -(tree.closestPointToPoint(point, hit)?.distance ?? 0);
-    else if ((tree.closestPointToPoint(point, hit, 0, clearance * 4)?.distance ?? Infinity) < clearance * 4) room[v] = hit.distance;
-    else continue;
+    const away = distance(point.x, point.y, point.z, within ? Infinity : clearance * 4);
+    if (away === Infinity) continue;
+    room[v] = within ? -away : away;
     near.push(room[v] ?? 0);
   }
   if (near.length === 0) return null;
