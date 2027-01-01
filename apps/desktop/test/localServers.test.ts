@@ -223,7 +223,7 @@ describe('LM Studio, llama.cpp and vLLM (F8)', () => {
 
   it('ends a turn only once the running check was waited for (review.ts)', async () => {
     let release: () => void = () => undefined;
-    const review: TurnReview = { settled: () => new Promise((resolve) => (release = resolve)), due: () => null };
+    const review: TurnReview = { settled: () => new Promise((resolve) => (release = resolve)), due: () => null, ended: () => Promise.resolve() };
     const { local, events } = agent(lmStudio(true).fetchFn, review);
     await local.refresh();
     await local.send('Make it');

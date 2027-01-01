@@ -134,6 +134,11 @@ export class WorkLog {
     this.notes.push(`the user ${text}`);
   }
 
+  /** Something PartBuddy did after the model's turn. */
+  tell(text: string): void {
+    this.notes.push(text);
+  }
+
   /** The user's Undo or Redo; the model learns about it with the next message. */
   userHistory(command: 'undo' | 'redo', work: () => Promise<void>): Promise<void> {
     return this.serial(async () => {

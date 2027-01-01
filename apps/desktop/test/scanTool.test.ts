@@ -18,6 +18,7 @@ function setup(scans: ScanEntry[], answers: Partial<Record<ScanAsk['ask'], unkno
   const cuts: string[] = [];
   const sketches: ScanSketchRequest[] = [];
   const forms: string[] = [];
+  const stood: string[] = [];
   const desk: ScanDesk = new ScanDesk((id, ask) => {
     if (ask.ask !== 'sizes') asked.push(ask);
     desk.answer(id, ask.ask === 'sizes' ? { ok: true, result: [{ ...SIZE, putBack }] } : ask.ask in answers ? { ok: true, result: answers[ask.ask] } : { ok: false, message: 'still being read' });
@@ -45,12 +46,16 @@ function setup(scans: ScanEntry[], answers: Partial<Record<ScanAsk['ask'], unkno
     },
     revision: () => Promise.resolve(9),
     pictures: () => pictures,
+    standing: {
+      plan: (body, way, others) => (way[0] === 1 ? Promise.reject(new Error('no flat face')) : Promise.resolve({ said: `PartBuddy itself stands "${body}".`, keep: () => stood.push(`${body} ${way.join()} ${others?.join() ?? '-'}`) })),
+      forget: (body) => stood.push(`${body} elsewhere`),
+    },
   });
   const call = async (args: Record<string, unknown>) => {
     const result = await tools.callTool(SCAN_TOOL, args);
     return { text: String(result.content[0]?.text), failed: result.isError === true, image: result.content[1] };
   };
-  return { tools, asked, cuts, sketches, forms, call };
+  return { tools, asked, cuts, sketches, forms, stood, call };
 }
 
 const HULL = { stl: new Uint8Array(200), step: 0.4, filled: 0.12 };
@@ -64,7 +69,7 @@ const SECTION = {
   designed: false,
   putBack: [],
 };
-const pocket = { action: 'pocket', body: 'Holder', opening: 'top' };
+const pocket = { action: 'pocket', body: 'Holder', opening: 'top', stands: 'table', down: [0, 1, -2] };
 
 describe('partbuddy_scan', () => {
   it('waits for a scan that goes along with a body before it answers', async () => {
@@ -74,7 +79,7 @@ describe('partbuddy_scan', () => {
   });
 
   it('shows the thing sitting in a stand, says where it does not rest, and takes it out again', async () => {
-    const wish = { action: 'seat', body: 'Holder', up: [0, 1, 0.2], front: [0, 0, 1], point: [0, 10, 60] };
+    const wish = { action: 'seat', body: 'Holder', up: [0, 1, 0.2], front: [0, 0, 1], point: [0, 10, 60], stands: 'table' };
     const seat = { min: [-30, -20, 5], max: [30, 40, 110], moved: 2.5, turned: 4, least: -0.1 };
     const { asked, call } = setup([PLUG], { seat });
     expect((await call(wish)).text).toContain('"Plug" now sits in "Holder" in the view: from [-30, -20, 5] to [30, 40, 110] mm, 2.5 mm and 4° from what you named.');
@@ -99,6 +104,23 @@ describe('partbuddy_scan', () => {
     ]);
     expect(text).toContain('at least 0.21 mm of room, 0.38 mm or more at 99 %');
     expect(text).toContain('12 % of the hull');
+  });
+
+  it('cuts and seats nothing before it knows how the holder stands, and has it stood up only once it is cut', async () => {
+    const answers = { hull: HULL, room: { least: 0.21, low: 0.38, tight: 0 } };
+    const { cuts, stood, call } = setup([PLUG], answers);
+    for (const [args, said] of [[{ stands: undefined }, '`stands`'], [{ down: undefined }, '`down`'], [{ down: [1, 0, 0] }, 'no flat face']] as const) expect(await call({ ...pocket, ...args })).toMatchObject({ failed: true, text: expect.stringContaining(said) as string });
+    expect([cuts, stood]).toEqual([[], []]);
+    expect((await call({ ...pocket, with: ['Lip'] })).text).toContain('PartBuddy itself stands "Holder".');
+    expect((await call({ ...pocket, stands: 'elsewhere', down: undefined })).failed).toBe(false);
+    expect(stood).toEqual(['Holder 0,1,-2 Lip', 'Holder elsewhere']);
+    const late = setup([PLUG], answers, null);
+    await late.call(pocket);
+    expect(late.stood).toEqual([]);
+    // What only bears the thing is built upright: it may still float.
+    const seated = setup([PLUG], { seat: { min: [0, 0, 0], max: [1, 1, 1], moved: 0, turned: 0, least: 0 } });
+    await seated.call({ action: 'seat', body: 'Holder', up: [0, 0, 1], front: [0, -1, 0], point: [0, 0, 9], stands: 'table' });
+    expect(seated.stood).toEqual(['Holder 0,0,-1 -']);
   });
 
   it('cuts with an unchecked scale and says so, and nothing with the body unknown, or SolidCraft out of time', async () => {

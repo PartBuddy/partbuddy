@@ -95,6 +95,8 @@ export interface TurnReview {
   settled(stopped: () => boolean): Promise<void>;
   /** The message to send the model back with, once per turn, or null: the turn may end. */
   due(): string | null;
+  /** The turn ends well, still busy: PartBuddy finishes what it took over from the model. */
+  ended(): Promise<void>;
 }
 
 export class Review implements TurnReview {
@@ -132,6 +134,8 @@ export class Review implements TurnReview {
     private readonly findings: () => boolean = () => true,
     /** The check's open findings of the design as it is now (accepted ones left out), null while it is not settled. */
     private readonly open: () => readonly OpenFinding[] | null = () => [],
+    /** What PartBuddy does itself once the turn is over (standing.ts). */
+    readonly ended: () => Promise<void> = () => Promise.resolve(),
   ) {}
 
   /** A new message from the user: what earlier turns changed no longer asks for a review. */

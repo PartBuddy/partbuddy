@@ -391,6 +391,12 @@ export class AgentService implements AgentBackend {
       session.send(back);
       return;
     }
+    if (event.ok && !this.stopping) {
+      this.settling = true;
+      await this.options.review?.ended();
+      this.settling = false;
+      if (this.session !== session || !session.running) return;
+    }
     // An interrupted turn ends as `error_during_execution`; after Stop the chat says stopped, not failed.
     const { reason, ...done } = this.stopping && event.detail === 'error_during_execution' ? { ...event, detail: 'stopped', reason: undefined } : event;
     delete done.tokens;

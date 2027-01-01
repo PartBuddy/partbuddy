@@ -633,7 +633,7 @@ test('a pocket is cut for a scan and its room measured, one step to undo; that i
     await expect(page.getByText(/"Kiste" at z 10, places as \[x, y\]/)).toBeVisible({ timeout: 30_000 });
     await ask({ action: 'deviation', body: 'Holder' });
     await expect(page.getByText(/"Kiste" against "Holder": 95 % within/)).toBeVisible({ timeout: 30_000 });
-    await ask({ action: 'pocket', body: 'Holder', opening: 'top' });
+    await ask({ action: 'pocket', body: 'Holder', opening: 'top', stands: 'elsewhere' });
     await expect(page.getByText(/Measured: at least 0\.\d+ mm of room, 0\.\d+ mm or more at 99 %/)).toBeVisible({ timeout: 120_000 });
     await shot('assistant');
 
@@ -672,6 +672,101 @@ test('a pocket is cut for a scan and its room measured, one step to undo; that i
     await showAssistant(page);
     await page.getByTestId('chat-new').click();
     expect(await box()).toEqual(turned);
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
+test('a holder built askew round a scan stands on the table by itself once the assistant is done, one step to undo', async () => {
+  test.setTimeout(180_000);
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));
+  mkdirSync(join(work, 'outside'));
+  const file = join(work, 'outside', 'Klotz.ply');
+  writeFileSync(file, writePly(solidMesh(([x, y, z]) => Math.max(Math.abs(x) - 15, Math.abs(y) - 10, Math.abs(z) - 6), [17, 12, 8])));
+  const design = join(work, 'outside', 'Halter.sc');
+  const script = join(work, 'outside', 'holder.json');
+  // Round the thing as it lies flat, leaning by 25°: its foot hangs askew under the table.
+  writeFileSync(script, JSON.stringify([{ command: 'solid.box', params: { length: 50, width: 40, height: 40, corner: [-25, -20, -30], operation: 'new', body_name: 'Holder' } }, { command: 'solid.move', params: { bodies: ['Holder'], translate: [0, 0, 0], axis: [1, 0, 0], angle: '25 deg', origin: [0, 0, 0] } }]));
+  execFileSync(process.env.SOLIDCRAFT_CLI ?? 'C:/Program Files/SolidCraft/solidcraft-cli.exe', ['run', script, '--save', design], { windowsHide: true });
+  const launched = await launchApp({
+    isolated: false,
+    work,
+    env: {
+      SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+      PARTBUDDY_SOLIDCRAFT_PORT: '7935',
+      PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+      PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+      PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+    },
+  });
+  const { page } = launched;
+  const scan = page.getByTestId('structure-scan');
+  const shot = async (name: string) => {
+    await cameraSettled(page);
+    await page.screenshot({ path: test.info().outputPath(`${name}.png`) });
+  };
+  type Bridge = { partbuddy: { project: { import(path: string): Promise<unknown> }; design: { insert(path: string): Promise<unknown>; undo(): Promise<void>; redo(): Promise<void>; setPrintFace(body: string, point: number[], face: string): Promise<void>; printFaces(): Promise<Record<string, string>> } } };
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.evaluate((path) => (globalThis as unknown as Bridge).partbuddy.project.import(path), design);
+    await projectTab(page, 'structure');
+    await expect(page.getByTestId('structure-body')).toHaveCount(1, { timeout: 30_000 });
+    await page.evaluate((path) => (globalThis as unknown as Bridge).partbuddy.design.insert(path), file);
+    await expect(scan).toHaveAttribute('data-status', 'ready', { timeout: 30_000 });
+    await page.getByTestId('scan-guide-close').click();
+    // It prints on its side: that is another thing than how it stands.
+    await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.setPrintFace('Holder', [25, 0, 0], 'F1:+x'));
+    const printFaces = () => page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.printFaces());
+    const face = await printFaces();
+    expect(Object.keys(face)).toEqual(['Holder']);
+    const answers = page.getByText(/^(Scan|Measured|Stand): /);
+    const ask = async (text: string) => {
+      await showAssistant(page);
+      const before = await answers.count();
+      await page.getByRole('textbox', { name: 'Message to the assistant' }).fill(text);
+      await page.keyboard.press('Enter');
+      await expect(answers).toHaveCount(before + 1, { timeout: 120_000 });
+      await expect(page.getByTestId('composer-stop')).toBeHidden({ timeout: 60_000 });
+      return (await answers.last().textContent()) ?? '';
+    };
+    const scanned = (args: object) => ask(`Ask the scan ${JSON.stringify(args)}`);
+    const lies = async () => /from \[(.*?)\] to \[(.*?)\] mm/.exec(await scanned({ action: 'list' }))?.slice(1).join(' ');
+    // How far the scan lies from the pocket's walls all over.
+    const room = async () => /95 % within.*?middle [\d.]+ mm/.exec(await scanned({ action: 'deviation', body: 'Holder' }))?.[0];
+    const box = async () => {
+      const text = await ask('Measure the bodies');
+      test.info().annotations.push({ type: 'measure', description: text.slice(0, 1500) });
+      const numbers = (key: string) => new RegExp(`"${key}": ?\\[([^\\]]*)\\]`).exec(text)?.[1]?.split(',').map(Number) ?? [];
+      return { min: numbers('min'), max: numbers('max') };
+    };
+    const askew = await lies();
+    expect(await scanned({ action: 'pocket', body: 'Holder', opening: 'top' })).toContain('Say with stands');
+    const way = [0, Math.sin((25 * Math.PI) / 180), -Math.cos((25 * Math.PI) / 180)];
+    const answer = await scanned({ action: 'pocket', body: 'Holder', opening: 'top', stands: 'table', down: way });
+    expect(answer).toMatch(/Measured: at least 0\.\d+ mm of room/);
+    expect(answer).toContain('turned by 25°');
+    // It stands flat on the table, upright, when the turn is over; the thing leans in it as it was fitted.
+    const stood = await box();
+    expect(stood.min[2]).toBeCloseTo(0, 3);
+    expect(stood.max[2]).toBeCloseTo(40, 3);
+    expect((stood.max[1] ?? 0) - (stood.min[1] ?? 0)).toBeCloseTo(40, 3);
+    const upright = await lies();
+    expect(upright).not.toBe(askew);
+    const free = await room();
+    expect(free).toBeTruthy();
+    expect(await printFaces()).toEqual(face);
+    await page.getByRole('button', { name: 'Fit view' }).first().click().catch(() => undefined);
+    await shot('stood');
+    // One step back it lies askew with its pocket, the scan in it with the same room; redo stands it up again, and no turn after does it anew.
+    await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.undo());
+    expect((await box()).min[2]).toBeLessThan(-20);
+    expect(await lies()).toBe(askew);
+    expect(await room()).toBe(free);
+    await shot('askew');
+    await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.redo());
+    expect((await box()).min[2]).toBeCloseTo(0, 3);
+    expect(await lies()).toBe(upright);
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
@@ -726,7 +821,7 @@ test('a scanned thing is shown sitting in a stand without a pocket, goes along w
     // Hidden before, it is seen again where it sits: on its back, from 5 mm beside and above its place.
     await projectTab(page, 'structure');
     await scan.getByRole('button', { name: 'Hide Klotz' }).click();
-    expect(await ask({ action: 'seat', body: 'Tray', up: [0, 0, 1], front: [0, -1, 0], point: [57, 2, 16] })).toContain('now sits in "Tray"');
+    expect(await ask({ action: 'seat', body: 'Tray', up: [0, 0, 1], front: [0, -1, 0], point: [57, 2, 16], stands: 'table' })).toContain('now sits in "Tray"');
     // Put away before, the panel does not come back by itself.
     await expect(page.getByTestId('scan-panel')).toHaveCount(0);
     const [x = 0, y = 0, z = 0] = await lies();

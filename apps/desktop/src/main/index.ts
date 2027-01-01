@@ -82,6 +82,7 @@ import { ChatArchive } from './chat/chatArchive';
 import { withFactsTool } from './agents/factsTool';
 import { ScanDesk, withScanTool } from './agents/scanTool';
 import { withSlowCalls } from './agents/slowCalls';
+import { Standing } from './agents/standing';
 import { withTippingTool } from './agents/tippingTool';
 import { CHECK_PENDING, CHECK_PENDING_VIEW, CheckTold, findingLine, printCheckNote, settledCheck, withCheckOfChange } from './print/printCheckNote';
 import { templateAssembly, templatePrintFaces, templateSteps } from '../shared/templates';
@@ -774,7 +775,7 @@ if (!app.requestSingleInstanceLock()) {
     };
     // The own loops drop the pictures of a tool's answer (loop.ts).
     const showsPictures = () => assistant?.conversation().route === 'claude-code';
-    const review = new Review(log, () => showsPictures() && supervisor.headlessTools() !== null, undefined, emitEvent, checkHasFindings, openFindings);
+    const review: Review = new Review(log, () => showsPictures() && supervisor.headlessTools() !== null, undefined, emitEvent, checkHasFindings, openFindings, () => standing.finish());
     const steps = new WorkLog({
       history: () => supervisor.history(),
       travel: (command, count) => supervisor.travel(command, count),
@@ -897,6 +898,26 @@ if (!app.requestSingleInstanceLock()) {
       scanDesk.answer(id, answer);
       return undefined;
     });
+    // A finished holder stands on the table by itself, as one more step of the assistant's (standing.ts).
+    const standing: Standing = new Standing({
+      design: async () => {
+        await scanDesk.ask({ ask: 'settled', revision: (await supervisor.history()).revision });
+        return supervisor.currentRevision();
+      },
+      now: () => supervisor.currentRevision(),
+      reach: async (bodies, ways) => scanDesk.ask({ ask: 'reach', bodies, ways, revision: (await supervisor.history()).revision }),
+      move: async (params) => {
+        const upstream = await tools();
+        if (!upstream) throw new Error('SolidCraft is not connected');
+        const moved = await upstream.callTool('execute', { command: 'solid.move', params });
+        // The model never reads this answer, so the check in it is told with the next message.
+        checkTold.forget();
+        return moved;
+      },
+      waiting: () => questions.open !== null,
+      tell: (text) => steps.tell(text),
+      log,
+    });
     const scanTools = {
       scans: () => {
         const folder = assemblyFolder();
@@ -910,6 +931,7 @@ if (!app.requestSingleInstanceLock()) {
       freeform: (request: ScanFreeformRequest, name: string) => supervisor.addScanFreeform(request, name),
       revision: async () => (await supervisor.history()).revision,
       pictures: showsPictures,
+      standing,
     };
     const tippingTools = {
       desk: scanDesk,
@@ -1098,6 +1120,7 @@ if (!app.requestSingleInstanceLock()) {
       const checkKnown = current !== null && !conversation.fresh && checkTold.knows(current);
       checkTold.forget();
       review.newTurn();
+      standing.newTurn();
       const lines = [
         // Once after a restart: what the earlier conversation about this design was about.
         // A fresh conversation (after a restart, another route, a compacted one) goes on from a summary of this chat (issue #446).
@@ -1175,11 +1198,13 @@ if (!app.requestSingleInstanceLock()) {
     bridge.handle(invokeChannels.designUndo, async () => {
       assistantIdle();
       await steps.userHistory('undo', () => supervisor.undo());
+      standing.drop();
       return undefined;
     });
     bridge.handle(invokeChannels.designRedo, async () => {
       assistantIdle();
       await steps.userHistory('redo', () => supervisor.redo());
+      standing.drop();
       return undefined;
     });
     /** The view says what runs only from here on, not behind the open dialog. */
@@ -1445,6 +1470,9 @@ if (!app.requestSingleInstanceLock()) {
               depth: action.action === 'hole' ? action.depth : undefined,
             });
       await steps.recordUser(phrase, () => supervisor.applyAction(action));
+      const placed = action.action === 'alignFace' ? action.tool : action.action === 'move' || action.action === 'layFlat' ? action.body : null;
+      const open = supervisor.currentRevision()?.documentId;
+      if (placed && open) standing.placedByUser(open, placed);
       log(`applied ${action.action} directly`);
       return undefined;
     });
@@ -1487,6 +1515,7 @@ if (!app.requestSingleInstanceLock()) {
     bridge.handle(invokeChannels.designGoToStep, async ({ step }) => {
       assistantIdle();
       await steps.goTo(step);
+      standing.drop();
       log('went back to a step of the work log');
       return undefined;
     });
