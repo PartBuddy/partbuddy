@@ -1,4 +1,4 @@
-import { IconColorPicker, IconRestore } from '@tabler/icons-react';
+import { IconColorPicker, IconRestore, IconX } from '@tabler/icons-react';
 import type { TFunction } from 'i18next';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,7 +6,7 @@ import { Button as AriaButton, ColorArea, ColorField, ColorSlider, ColorSwatch, 
 
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
-import { Button, pressable } from '../ui/Button';
+import { Button, IconButton, pressable } from '../ui/Button';
 import { failureNotice } from '../ui/failure';
 import { fieldLabelClass, inputClass } from '../ui/Field';
 import { menuPopoverClass } from '../ui/Menu';
@@ -51,7 +51,7 @@ function Swatches({ label, fills, chosen, onPick, testId }: { label: string; fil
       <span className={fieldLabelClass} aria-hidden>
         {label}
       </span>
-      <ColorSwatchPicker aria-label={label} value={chosen ? parseColor(chosen) : NONE} onChange={(colour) => onPick(hexOf(colour))} className="flex flex-wrap gap-1" data-testid={testId}>
+      <ColorSwatchPicker aria-label={label} value={chosen ? parseColor(chosen) : NONE} onChange={(colour) => onPick(hexOf(colour))} className="-mx-1 flex flex-wrap gap-1" data-testid={testId}>
         {fills.map(({ fill, name }) => (
           <ColorSwatchPickerItem
             key={fill}
@@ -160,16 +160,18 @@ export function BodyColour({ body, colour, bodies, used, chosen, isOpen, onOpenC
     },
     [],
   );
+  const close = () => {
+    flush();
+    setOwn(false);
+    onOpenChange(false);
+  };
   const names = colourNames(t);
   return (
     <DialogTrigger
       isOpen={isOpen}
       onOpenChange={(open) => {
-        if (!open) {
-          flush();
-          setOwn(false);
-        }
-        onOpenChange(open);
+        if (open) onOpenChange(true);
+        else close();
       }}
     >
       <Tip label={label}>
@@ -179,18 +181,23 @@ export function BodyColour({ body, colour, bodies, used, chosen, isOpen, onOpenC
       </Tip>
       <Popover placement="right top" offset={POPOVER_OFFSET} className={menuPopoverClass}>
         <Dialog className="flex w-menu flex-col gap-3 overflow-y-auto p-2 outline-none" data-testid="body-colour">
-          <Heading slot="title" className="truncate text-md font-semibold text-text">
-            {bodies.length > 1 ? t('structure.colour.several', { count: bodies.length }) : body}
-          </Heading>
+          <div className="flex items-center justify-between gap-2">
+            <Heading slot="title" className="truncate text-md font-semibold text-text">
+              {bodies.length > 1 ? t('structure.colour.several', { count: bodies.length }) : body}
+            </Heading>
+            <IconButton size="sm" label={t('dialog.close')} onPress={() => close()} className="-mr-1" data-testid="body-colour-close">
+              <IconX className="size-icon-sm" aria-hidden />
+            </IconButton>
+          </div>
           {used.length > 0 ? <Swatches label={t('structure.colour.inProject')} fills={used.map((fill) => ({ fill, name: names.get(fill) ?? fill }))} chosen={chosen} onPick={keep} testId="colour-used" /> : null}
           <Swatches label={t('structure.colour.title')} fills={PALETTE.map(({ id, fill }) => ({ fill, name: t(`structure.colour.name.${id}`) }))} chosen={chosen} onPick={keep} testId="colour-palette" />
           {own ? <OwnColour from={colour} onTry={attempt} onKeep={keep} onSettle={settle} /> : null}
           <div className="flex justify-between border-t border-border pt-2">
-            <Button size="sm" variant="quiet" aria-expanded={own} onPress={() => setOwn(!own)} data-testid="colour-own-toggle">
+            <Button size="sm" variant="quiet" className="-ml-2" aria-expanded={own} onPress={() => setOwn(!own)} data-testid="colour-own-toggle">
               <IconColorPicker className="size-icon-sm" aria-hidden />
               {t('structure.colour.own')}
             </Button>
-            <Button size="sm" variant="quiet" onPress={() => keep(null)} data-testid="colour-reset">
+            <Button size="sm" variant="quiet" className="-mr-2" onPress={() => keep(null)} data-testid="colour-reset">
               <IconRestore className="size-icon-sm" aria-hidden />
               {t('structure.colour.reset')}
             </Button>

@@ -428,7 +428,10 @@ export function StructurePanel() {
                       <span className="shrink-0 text-sm font-normal text-text-muted">{t('structure.notPrinted')}</span>
                     </>
                   )}
-                  {standard ? null : (
+                  {standard ? (
+                    // As wide as the dot, so every row's words end in one column.
+                    <span aria-hidden className="w-control-sm shrink-0" />
+                  ) : (
                     <BodyColour
                       body={body.name}
                       colour={shownColour(body)}
