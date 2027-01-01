@@ -179,7 +179,8 @@ const planTool: UpstreamTool = {
     'Show the user a short plan before a larger job (a new part, or several features at once), with the buttons Go, ' +
     'Change and Cancel in PartBuddy\'s chat. Small changes need no plan; in a design without bodies PartBuddy builds ' +
     'nothing before the user pressed Go on one. After calling it, end your turn without changing ' +
-    'the design: the user\'s decision is the next message.',
+    'the design: the user\'s decision is the next message. The card names its buttons in the user\'s language, Go reads Build ' +
+    '(German: Bauen): call it that in your words to the user, never Go.',
   inputSchema: {
     type: 'object',
     properties: {

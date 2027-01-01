@@ -517,7 +517,8 @@ export const TOOL_ARGUMENTS: Readonly<Record<string, readonly string[]>> = {
   body_topology: ['body', 'edges', 'face_normal', 'faces'],
   set_parameter: ['comment', 'expression', 'name', 'unit', 'value'],
   check_parameters: ['bodies', 'report', 'set', 'summary'],
-  screenshot: ['axes', 'camera', 'grid', 'height', 'source', 'view', 'width'],
+  // `hide`, `isolate` and `opacity` change only what this one picture shows, not the design (its schema, 0.79.0).
+  screenshot: ['axes', 'camera', 'grid', 'height', 'hide', 'isolate', 'opacity', 'source', 'view', 'width'],
   // `reference` is a file: only a photo PartBuddy kept (below).
   compare_picture: ['bodies', 'camera', 'crop_fraction', 'crop_px', 'fit', 'reference', 'rows', 'view'],
   running: [],
