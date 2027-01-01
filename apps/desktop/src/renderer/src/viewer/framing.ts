@@ -88,6 +88,23 @@ export function freeRegions(covers: readonly Region[]): Region[] {
   return regions.length > 0 ? regions : [whole];
 }
 
+/** The same without perspective: how many world units a pixel is, and where to look so the boxes stand in the middle of the largest free region. */
+export function fitFlat(view: { width: number; height: number }, boxes: readonly Box3[], direction: Vector3, regions: readonly Region[]): { target: Vector3; pixel: number } {
+  const toward = direction.clone().normalize();
+  const right = new Vector3(0, 0, 1).cross(toward).normalize();
+  const up = toward.clone().cross(right);
+  const target = boxes.reduce((all, box) => all.union(box), new Box3()).getCenter(new Vector3());
+  const reach = (axis: Vector3) => {
+    const at = boxes.flatMap((box) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).sub(target).dot(axis)));
+    return [Math.min(...at), Math.max(...at)] as const;
+  };
+  const [[x0, x1], [y0, y1]] = [reach(right), reach(up)];
+  const fits = regions.map((region) => ({ region, pixel: Math.max((2 * (x1 - x0)) / ((region.maxX - region.minX) * view.width), (2 * (y1 - y0)) / ((region.maxY - region.minY) * view.height)) }));
+  const { region, pixel } = fits.reduce((best, fit) => (fit.pixel < best.pixel ? fit : best));
+  target.addScaledVector(right, (x0 + x1) / 2 - ((region.minX + region.maxX) / 4) * view.width * pixel).addScaledVector(up, (y0 + y1) / 2 - ((region.minY + region.maxY) / 4) * view.height * pixel);
+  return { target, pixel };
+}
+
 /**
  * How a perspective camera looking along -`direction` must stand to see every box in the free region that shows them
  * largest: its distance from `target`, the middle of their common box, and how far it moves aside (right, up) so they

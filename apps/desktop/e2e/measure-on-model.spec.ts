@@ -27,6 +27,40 @@ const turnView = async (page: Page, across: number, down: number) => {
   await cameraSettled(page);
 };
 
+interface Point { clone(): Point; project(camera: unknown): Point; x: number; y: number }
+interface Thing { position: Point; matrixWorld: { elements: number[] }; geometry?: { getAttribute(name: string): { count: number } | undefined }; traverse(each: (thing: Thing) => void): void; getObjectByName(name: string): Thing | undefined }
+interface ViewWindow { document: { querySelector(selector: string): { __r3f?: () => { camera: Thing & { zoom: number }; scene: Thing }; getBoundingClientRect(): { x: number; y: number; width: number; height: number } } | null } }
+/** Where the camera is drawn from now, not where it is going (`cameraOf`). */
+const drawnFrom = (page: Page) =>
+  page.evaluate(() => {
+    const camera = (globalThis as unknown as ViewWindow).document.querySelector('[data-testid="viewport"] canvas')?.__r3f?.().camera;
+    return camera ? [...camera.matrixWorld.elements, camera.zoom].map((value) => Math.round(value * 1000) / 1000) : [];
+  });
+async function arrived(page: Page): Promise<number[]> {
+  for (let last = await drawnFrom(page); ; ) {
+    await page.waitForTimeout(300);
+    const now = await drawnFrom(page);
+    if (JSON.stringify(now) === JSON.stringify(last)) return now;
+    last = now;
+  }
+}
+/** Both tips of a size's dimension line on the page. */
+const tipsOf = (page: Page, key: string) =>
+  page.evaluate((name) => {
+    const canvas = (globalThis as unknown as ViewWindow).document.querySelector('[data-testid="viewport"] canvas');
+    const state = canvas?.__r3f?.();
+    const spots: [number, number][] = [];
+    if (!canvas || !state) return spots;
+    const rect = canvas.getBoundingClientRect();
+    // The arrowheads, one triangle each, stand at the tips.
+    state.scene.getObjectByName(name)?.traverse((thing) => {
+      if (thing.geometry?.getAttribute('position')?.count !== 3) return;
+      const { x, y } = thing.position.clone().project(state.camera);
+      spots.push([rect.x + ((x + 1) / 2) * rect.width, rect.y + ((1 - y) / 2) * rect.height]);
+    });
+    return spots;
+  }, `measure-line-${key}`);
+
 /** That a size whose field in the card was clicked is in the view as it should be: whole, in front, clear of everything over the view. */
 async function inFullSight(page: Page, key: string): Promise<void> {
   const label = page.locator(`[data-testid="measure-ask-label"][data-measure="${key}"]`);
@@ -38,7 +72,9 @@ async function inFullSight(page: Page, key: string): Promise<void> {
   const dots = await Promise.all((await page.locator(`[data-testid="measure-ask-end"][data-measure="${key}"]`).all()).map((dot) => dot.boundingBox()));
   const spots = dots.flatMap((dot) => (dot ? [[dot.x + dot.width / 2, dot.y + dot.height / 2] as const] : []));
   expect(spots).toHaveLength(2);
-  const rects = [box, ...spots.map(([x, y]) => ({ x, y, width: 0, height: 0 }))];
+  const tips = await tipsOf(page, key);
+  expect(tips).toHaveLength(2);
+  const rects = [box, ...[...spots, ...tips].map(([x, y]) => ({ x, y, width: 0, height: 0 }))];
   const covers = await page.locator('main [data-view-overlay]:visible, [data-testid="notice-card"]:visible').evaluateAll((all) =>
     (all as unknown as { getBoundingClientRect(): { x: number; y: number; width: number; height: number } }[]).map((element) => {
       const { x, y, width, height } = element.getBoundingClientRect();
@@ -99,7 +135,7 @@ test('sizes the assistant asks for stand as dimension lines on the model, filled
             measures: [
               { label: 'Overall width', how: 'Caliper across the outside', unit: 'mm', place: { on: 'CableClip', axis: 'x', from: [-32, 12, 0], to: [32, 12, 0], along: [1, 0, 0] } },
               { label: 'Cable', how: 'Across the cable', unit: 'mm' },
-              { label: 'Overall height', how: 'Caliper from the bottom to the top', unit: 'mm', place: { on: 'CableClip', axis: 'z', from: [-22.59072583914414, -0.9507609265972228, 0], to: [-8.5, -10, 20], along: [0, 0, 1] } },
+              { label: 'Overall height', how: 'Caliper from the bottom to the top, with the clip lying on its flat side as it was printed; press the jaws on lightly so the arms do not give way, and measure at the highest place of the arm', unit: 'mm', place: { on: 'CableClip', axis: 'z', from: [-22.59072583914414, -0.9507609265972228, 0], to: [-8.5, -10, 20], along: [0, 0, 1] } },
             ],
           },
         ],
@@ -121,29 +157,59 @@ test('sizes the assistant asks for stand as dimension lines on the model, filled
 
     // A field of the card turns the view to its size, and keeps the focus for typing on while it turns.
     await heightHere.click();
-    await page.keyboard.type('2', { delay: 20 });
+    const leaving = await drawnFrom(page);
+    await page.keyboard.type('12,5', { delay: 40 });
     await expect(heightHere).toBeFocused();
-    await expect(heightHere).toHaveValue('2');
-    await cameraSettled(page);
+    await expect(heightHere).toHaveValue('12,5');
+    expect(await drawnFrom(page)).not.toEqual(leaving);
+    await arrived(page);
     await inFullSight(page, '0.2');
-    await page.keyboard.press('Backspace');
+    await heightHere.fill('');
     // By the keyboard too; the same place once more stays as it stands.
-    await widthHere.focus();
-    await cameraSettled(page);
+    for (let i = 0; i < 6 && !(await widthHere.evaluate((field) => (globalThis as unknown as { document: { activeElement: unknown } }).document.activeElement === field)); i += 1) await page.keyboard.press('Shift+Tab');
+    await expect(widthHere).toBeFocused();
+    await arrived(page);
     await inFullSight(page, '0.0');
-    const stood = await cameraOf(page);
+    const stood = await arrived(page);
     await card.getByTestId('measure-number').first().click();
     await widthHere.click();
-    await cameraSettled(page);
-    expect(await cameraOf(page)).toEqual(stood);
+    for (let i = 0; i < 5; i += 1) {
+      expect(await drawnFrom(page)).toEqual(stood);
+      await page.waitForTimeout(60);
+    }
+    // Turned away by hand, a click into the field that still has the focus brings it back.
+    await page.getByTestId('viewport').hover();
+    for (let i = 0; i < 12; i += 1) await page.mouse.wheel(0, -240);
+    await arrived(page);
+    await widthHere.click();
+    await arrived(page);
+    await inFullSight(page, '0.0');
+    // From one to the other while the view still turns.
+    await heightHere.click();
+    await page.waitForTimeout(80);
+    await widthHere.click();
+    await arrived(page);
+    await inFullSight(page, '0.0');
+    // Without perspective as well.
+    await page.getByRole('button', { name: 'Orthographic' }).click();
+    await arrived(page);
+    for (const [field, key] of [[heightHere, '0.2'], [widthHere, '0.0']] as const) {
+      await field.click();
+      await arrived(page);
+      await inFullSight(page, key);
+    }
+    await page.getByRole('button', { name: /^(Orthographic|Perspective)$/ }).click();
+    await arrived(page);
     // Without motion it is there at once.
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    const still = await drawnFrom(page);
     await heightHere.click();
     await page.waitForTimeout(100);
-    const jumped = await cameraOf(page);
+    const jumped = await drawnFrom(page);
     await page.waitForTimeout(400);
-    expect(await cameraOf(page)).toEqual(jumped);
-    expect(jumped).not.toEqual(stood);
+    expect(await drawnFrom(page)).toEqual(jumped);
+    expect(jumped).not.toEqual(still);
+    await inFullSight(page, '0.2');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
 
     // Typed at the line, it stands in the card; typed in the card, at the line. Enter goes to the next one still empty.
@@ -246,7 +312,7 @@ test('pictures of the lines on a scan', async () => {
       // From wherever the user looks: here from below and behind.
       await turnView(page, 0.35, -0.2);
       await fields.nth(i).click();
-      await cameraSettled(page);
+      await arrived(page);
       await inFullSight(page, `0.${String(i)}`);
       await expect(fields.nth(i)).toBeFocused();
       await inStep(page, fields.nth(i), page.locator(`[data-measure="0.${String(i)}"]`).getByTestId('measure-ask-input'));

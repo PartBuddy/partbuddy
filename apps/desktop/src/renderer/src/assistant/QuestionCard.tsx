@@ -163,6 +163,10 @@ function MeasureFields({ round, question, entry }: { round: Round; question: num
           <div
             key={key}
             className="flex items-start gap-2"
+            onPointerDown={() => {
+              // Clicked again after the view was turned away; the first click comes with the focus.
+              if (line && useMeasureSheet.getState().active === key) show(key);
+            }}
             onFocus={(event) => {
               // Once on the way in, from outside or from the line on the model.
               if (line && !event.currentTarget.contains(event.relatedTarget)) show(key);

@@ -1,6 +1,7 @@
-import { Vector3 } from 'three';
+import { Box3, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
+import { fitFlat } from '../src/renderer/src/viewer/framing';
 import { bestLook, bestSide, lineBeside, sidesOf } from '../src/renderer/src/viewer/measureDrawing';
 
 const box = { min: new Vector3(-50, -20, 0), max: new Vector3(50, 20, 30) };
@@ -49,5 +50,13 @@ describe('a dimension line on the model', () => {
     const look = bestLook(across, new Vector3(0, -1, 0.5).normalize(), (_, eye) => eye.z > 0.985);
     expect(look.z).toBeGreaterThan(0.985);
     expect(Math.hypot(look.x, look.y)).toBeGreaterThan(0.01);
+  });
+
+  it('is framed without perspective in the middle of the region left free', () => {
+    // Seen from the front, 100 wide and 30 high, in the lower half of a view of 400 by 400 pixels.
+    const { target, pixel } = fitFlat({ width: 400, height: 400 }, [new Box3(box.min, box.max)], new Vector3(0, -1, 0), [{ minX: -1, maxX: 1, minY: -1, maxY: 0 }]);
+    expect(pixel).toBeCloseTo(0.25);
+    // The region's middle is 100 pixels below the view's: the eye looks 25 mm above the middle of the box.
+    expect([target.x, target.z].map((value) => Math.round(value))).toEqual([0, 40]);
   });
 });
