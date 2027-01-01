@@ -672,6 +672,12 @@ test('a pocket is cut for a scan and its room measured, one step to undo; that i
     await showAssistant(page);
     await page.getByTestId('chat-new').click();
     expect(await box()).toEqual(turned);
+    // A pocket cut before scans went along: nothing is noted, but the turn in the timeline and the fit tell.
+    await page.evaluate(async () => {
+      const { scans } = (globalThis as unknown as { partbuddy: { scans: { list(): Promise<{ id: string }[]>; follow(id: string, follows: null): Promise<void> } } }).partbuddy;
+      for (const { id } of await scans.list()) await scans.follow(id, null);
+    });
+    await expect.poll(box, { timeout: 60_000 }).toEqual(turned);
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });

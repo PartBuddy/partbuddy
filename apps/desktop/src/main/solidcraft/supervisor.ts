@@ -14,6 +14,8 @@ import { filamentsShort, writeSlicerFile, type Losses } from '../print/slicerPro
 import { EXPORT_QUALITY } from '../../shared/exportQuality';
 import { restMoves } from '../../shared/printPose';
 import { layStl } from './layStl';
+import { bodyMove } from './bodyMoves';
+import type { BodyMove } from '../../shared/scan';
 import { ControlClient, ControlError } from './controlClient';
 import { execCli } from './execCli';
 import { cliBeside, endpointForPort, findExecutable, findRunning, type ControlEndpoint, type Environment } from './discovery';
@@ -464,6 +466,15 @@ export class SolidCraftSupervisor {
     const reply = await this.requester().request<BatchResult>('engine.batch', { commands: [{ command: 'component.list', params: {} }, { command: 'joint.list', params: {} }], rollback: false }, 60_000);
     if (reply.failed) throw new Error(`the joints could not be read: ${reply.failed.error}`);
     return restMoves(jointsOf(reply.results[1], reply.results[0]));
+  }
+
+  /** The latest steps that turned or moved bodies, in their order; null for one that does not say by how much. */
+  async bodyMoves(): Promise<(BodyMove | null)[]> {
+    const steps = (this.latest?.structure.features ?? []).filter(({ type, suppressed, rolledBack }) => type === 'MoveFeature' && !suppressed && !rolledBack).slice(-50);
+    if (steps.length === 0) return [];
+    const reply = await this.requester().request<BatchResult>('engine.batch', { commands: steps.map(({ id }) => ({ command: 'timeline.inspect', params: { feature: id } })), rollback: false }, 60_000);
+    if (reply.failed) throw new Error(`the moves could not be read: ${reply.failed.error}`);
+    return reply.results.map(bodyMove);
   }
 
   /** Every body of the design as last mirrored, hidden ones included. */

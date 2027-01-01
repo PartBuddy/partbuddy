@@ -438,6 +438,8 @@ export interface PocketRoom {
   low: number;
   /** The scan's triangles with less than half the clearance. */
   tight: Uint32Array;
+  /** The share of the scan's corners the body lies near to. */
+  held: number;
 }
 
 /** How much room the scanned thing really has in a body cut for it, from the scan's corners to the body's surface; null when none lies near it. */
@@ -466,7 +468,28 @@ export function pocketRoom(scan: ScanMesh, body: Pick<ScanMesh, 'positions' | 'i
   const sorted = Float32Array.from(near).sort();
   const tight: number[] = [];
   for (let t = 0; t < scan.index.length / 3; t += 1) if ([0, 1, 2].some((k) => (room[scan.index[t * 3 + k] ?? 0] ?? Infinity) < clearance / 2)) tight.push(t);
-  return { least: sorted[0] ?? 0, low: sorted[Math.floor(sorted.length / 100)] ?? 0, tight: Uint32Array.from(tight) };
+  return { least: sorted[0] ?? 0, low: sorted[Math.floor(sorted.length / 100)] ?? 0, tight: Uint32Array.from(tight), held: near.length / used.reduce((sum, one) => sum + one, 0) };
+}
+
+/** So many triangles tell whether a scan fits. */
+const SAMPLE = 20_000;
+/** The body holds the thing when this share of it lies near a wall, and runs into none by more than this (mm). */
+const HELD = 0.2;
+const INTO = -0.1;
+/** The widest room a pocket is cut with (mm), and the steps of SolidCraft's meshes. */
+const WIDEST = 3.5;
+
+/** Of these motions of the scan the one that lays it into a pocket of the body best; null where it fits in none. */
+export function fittingPlace(scan: ScanMesh, body: Pick<ScanMesh, 'positions' | 'index'>, motions: readonly Matrix4[]): { motion: number; held: number } | null {
+  const triangles = scan.index.length / 3;
+  const every = Math.max(1, Math.floor(triangles / SAMPLE));
+  const index = new Uint32Array(Math.ceil(triangles / every) * 3).map((_, i) => scan.index[Math.floor(i / 3) * every * 3 + (i % 3)] ?? 0);
+  let best: { motion: number; held: number } | null = null;
+  for (const [motion, matrix] of motions.entries()) {
+    const room = pocketRoom({ ...movedScan(scan, matrix), index }, body, WIDEST / 4);
+    if (room && room.low >= INTO && room.held >= Math.max(HELD, (best?.held ?? 0) + 0.01)) best = { motion, held: room.held };
+  }
+  return best;
 }
 
 /** The mesh as a binary STL. */

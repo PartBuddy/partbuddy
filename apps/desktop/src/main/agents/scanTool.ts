@@ -334,7 +334,7 @@ export function withScanTool(upstream: UpstreamTools, options: ScanToolOptions):
       return all
         .map((scan) => {
           const size = known.find((entry) => entry.id === scan.id);
-          return `- "${scan.name}" (${scan.id}): ${size ? `from ${at(size.min)} to ${at(size.max)} mm, ${String(size.triangles)} triangles` : 'still read, or not readable'}; ${scaleOf(scan)}${size?.seated === undefined ? '' : `; shown sitting in "${size.seated}", not as it was scanned`}${size && size.putBack.length > 0 ? `; PUT BACK, not scanned: within ${boxes(size.putBack)}` : ''}`;
+          return `- "${scan.name}" (${scan.id}): ${size ? `from ${at(size.min)} to ${at(size.max)} mm, ${String(size.triangles)} triangles` : 'still read, or not readable'}; ${scaleOf(scan)}${size?.seated === undefined ? '' : `; shown sitting in "${size.seated}", not as it was scanned`}${size?.lost ? '; LOST: the body fitted to it changed so much that it no longer tells where the scan belongs, so it may lie across it in the view. If it belongs in a body, call "seat" with it, and tell the user' : ''}${size && size.putBack.length > 0 ? `; PUT BACK, not scanned: within ${boxes(size.putBack)}` : ''}`;
         })
         .join('\n');
     }

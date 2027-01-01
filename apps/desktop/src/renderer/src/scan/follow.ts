@@ -1,9 +1,11 @@
 import { faceMotion } from '@partbuddy/geometry';
 import { Matrix4 } from 'three';
 
-import type { ScanAsk, ScanFollows } from '../../../shared/scan';
+import i18n from 'i18next';
+
+import type { BodyMove, ScanAsk, ScanFollows } from '../../../shared/scan';
 import { platform } from '../platform';
-import { useStudio, type ScanModel, type StudioState } from '../state/store';
+import { useStudio, type BodyModel, type ScanModel, type StudioState } from '../state/store';
 import type { ScanAnswers } from '../workers/scan.worker';
 import { busy, leaveScanTools, marksOf, mirrored, shownWhen } from './actions';
 import { scanGeometry } from './prepare';
@@ -31,6 +33,19 @@ function motionOf({ faces }: Pick<ScanFollows, 'faces'>, { bodies }: Mirrored): 
 }
 const moved = (motion: Matrix4, at: number[] | undefined) => (at ? motion.multiply(new Matrix4().fromArray(at)) : motion);
 
+/** Whether the body with these faces is still there, whatever became of them. */
+const known = ({ faces }: Pick<ScanFollows, 'faces'>, { bodies }: Mirrored) => {
+  const names = new Set(bodies.flatMap(({ model: body }) => body.table.faces.map(({ name }) => name)));
+  return faces.some(({ name }) => names.has(name));
+};
+
+/** The body the scan was fitted to is there, but changed so much that it does not tell where the scan belongs. */
+export function isLost({ follows }: Pick<ScanModel, 'follows'>): boolean {
+  const { model } = useStudio.getState();
+  if (!follows || follows.seated !== undefined || model.status !== 'ready' || model.structure.bodies.some(({ visible }) => !visible)) return false;
+  return (motionOf(follows, model)?.agree ?? 0) < Math.min(TELLING, follows.faces.length) && known(follows, model);
+}
+
 /** Where the scan belongs in the design as it is; null while the view cannot tell, and it stays. */
 function placeOf({ follows, pose }: ScanModel): Matrix4 | null {
   const { model } = useStudio.getState();
@@ -38,8 +53,9 @@ function placeOf({ follows, pose }: ScanModel): Matrix4 | null {
   if (!follows) return HOME;
   if (follows.seated === undefined) {
     const best = motionOf(follows, model);
-    // A hidden body has no faces here: the scan stays until it is seen again.
-    return best ? moved(best.motion, follows.at) : model.structure.bodies.some(({ visible }) => !visible) ? null : HOME;
+    if (best && best.agree >= Math.min(TELLING, follows.faces.length)) return moved(best.motion, follows.at);
+    // A hidden body has no faces here, and one changed too much no longer tells: the scan stays as it is shown.
+    return model.structure.bodies.some(({ visible }) => !visible) || known(follows, model) ? null : HOME;
   }
   // Put in again after a change of the body: undone, the body is the one of an earlier place.
   let best: { place: Matrix4; agree: number; share: number } | null = null;
@@ -88,11 +104,80 @@ async function lay({ id, geometry }: ScanModel, place: Matrix4): Promise<void> {
   });
 }
 
+/** The design a scan's place was last looked for in, and the scans the user was told of. */
+const looked = new WeakMap<object, number>();
+const told = new Set<string>();
+
+/** The first scan no body tells the place of although bodies were turned: its pocket was cut before scans went along, or changed too much. */
+function adrift(): ScanModel | undefined {
+  const { model, scans } = useStudio.getState();
+  if (model.status !== 'ready') return undefined;
+  const turned = model.structure.features.some(({ type, suppressed, rolledBack }) => type === 'MoveFeature' && !suppressed && !rolledBack);
+  return scans.find((scan) => scan.status === 'ready' && scan.geometry && looked.get(scan.geometry) !== model.revision && (scan.follows ? isLost(scan) : turned));
+}
+
+/** The places the last steps of the timeline may have taken a scan to that lay at `from`, the nearest first. */
+function placesOf(moves: readonly (BodyMove | null)[], body: string, from: Matrix4[]): Matrix4[] {
+  const places = [...from];
+  const since = new Matrix4();
+  for (const move of moves.toReversed()) {
+    // By how much is not known: nothing before it tells anything.
+    if (!move) break;
+    if (!move.bodies.includes(body)) continue;
+    since.multiply(new Matrix4().fromArray(move.motion));
+    places.push(...from.map((at) => since.clone().multiply(at)));
+  }
+  return places.slice(0, 24);
+}
+
+/** Looks for the place of such a scan by the steps that turned the bodies, and takes one only where it fits into the body there. */
+async function find(scan: ScanModel): Promise<void> {
+  const { id, geometry, follows } = scan;
+  const { model } = useStudio.getState();
+  if (!geometry || model.status !== 'ready') return;
+  looked.set(geometry, model.revision);
+  try {
+    const moves = await platform().scans.moves();
+    const from = follows?.at ? [new Matrix4().fromArray(follows.at), HOME] : [HOME];
+    let best: { body: BodyModel; place: Matrix4; held: number } | null = null;
+    for (const body of model.bodies) {
+      const places = placesOf(moves, body.name, from);
+      const index = body.model.geometry.index;
+      // Never turned, it says nothing new of a scan that belongs to none.
+      if (!index || (!follows && places.length === 1)) continue;
+      const fit = await askScanWorker({ call: 'fits', scan: id, positions: Float32Array.from(body.model.geometry.getAttribute('position').array), index: Uint32Array.from(index.array), poses: places.map((place) => place.toArray()) });
+      const place = fit && places[fit.motion];
+      if (place && fit.held > (best?.held ?? 0)) best = { body, place, held: fit.held };
+    }
+    const now = useStudio.getState();
+    // Changed or worked on meanwhile: looked for again with what is there then.
+    if (now.model !== model || now.scans.find((entry) => entry.id === id)?.geometry !== geometry) return;
+    const faces = best && marksOf(id, best.body);
+    if (best && faces) {
+      const at = best.place.toArray();
+      await platform().scans.follow(id, { faces, at });
+      await shownWhen(({ scans }) => (scans.some((entry) => entry.id === id && !entry.follows?.at?.every((value, i) => value === at[i])) ? undefined : true));
+      told.delete(id);
+    } else if (follows && !told.has(id)) {
+      told.add(id);
+      now.setNotice({ tone: 'warning', text: i18n.t('scan.lost', { name: scan.name }) });
+    }
+  } catch (error) {
+    if (!(error instanceof ScanGone)) console.warn('PartBuddy: where a scan belongs was not found', error);
+  }
+}
+
 let running: Promise<void> | null = null;
 /** Lays every scan where it belongs, unless one is being worked on; the end of that calls again. */
 function follow(): Promise<void> {
   const layAll = async () => {
-    for (let next = astray(); next && !useStudio.getState().scanBusy; next = astray()) await lay(next.scan, next.place);
+    while (!useStudio.getState().scanBusy) {
+      const next = astray();
+      const lost = next ? undefined : adrift();
+      if (next) await lay(next.scan, next.place);
+      else if (lost) await find(lost);
+      else return;
+    }
   };
   running ??= layAll().finally(() => {
     running = null;
