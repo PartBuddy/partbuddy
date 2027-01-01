@@ -214,29 +214,41 @@ export function MeasureAsk({ bodies, planes, color, halo, active: lit }: { bodie
     const inSight = !onTheWay(controls) && spots.every(({ x, y, before }) => before && clear({ left: x, right: x, top: y, bottom: y })) && clear(label);
     if (inSight && Math.abs(way.dot(eye)) < 0.35 && ends.every((at) => seesFrom(around, way, at, flat ? eye : camera.position.clone().sub(at).normalize()))) return;
     const wide = 2 * Math.tan((((camera as PerspectiveCamera).fov || 30) * Math.PI) / 360);
-    const centre = ends[0].clone().add(ends[1]).multiplyScalar(0.5);
-    // About as near as the eye will come: it looks past an edge that it would see over from far away.
-    const near = (line.own * 1.6) / wide;
-    const look = bestLook(line.place, eye, (at, from) => seesFrom(around, way, at, flat ? from : centre.clone().addScaledVector(from, near).sub(at).normalize()));
     const regions = freeRegions(covers.map(regionOf));
-    // With the line where it will stand then, its label open beyond it, and a little round it to tell which part of the thing it is.
-    const side = bestSide(line.place, extent, look.clone().negate(), null);
-    const out = sidesOf(way)[side] as Vector3;
-    const then = lineBeside(line.place, extent, out);
-    const middle = then.a.clone().add(then.b).multiplyScalar(0.5);
-    const thing = new Box3().setFromPoints([...ends, then.a, then.b]).expandByScalar(Math.max(5, line.own * 0.12));
-    const right = new Vector3(0, 0, 1).cross(look).normalize();
-    const up = look.clone().cross(right);
-    const reach = beyondBy(out.dot(right), out.dot(up), open.width, open.height);
-    let boxes = [thing];
-    // The label is as large on screen from near and far, so how much of the thing's space it takes follows from the distance.
-    for (let i = 0; i < 6; i += 1) {
-      const pixel = flat ? fitFlat(size, boxes, look, regions).pixel : (fitBoxes(camera as PerspectiveCamera, boxes, look, regions).distance * wide) / size.height;
-      const centred = middle.clone().addScaledVector(out, reach * pixel);
-      const corners = [-1, 1].flatMap((x) => [-1, 1].map((y) => centred.clone().addScaledVector(right, (x * open.width * pixel) / 2).addScaledVector(up, (y * open.height * pixel) / 2)));
-      // Each corner on its own: a box round all of them would be larger wherever they do not lie along the axes.
-      boxes = [thing, ...corners.map((corner) => new Box3(corner, corner))];
-    }
+    /** How the view stands, looked at from there: with the line where it will stand then, its label open beyond it, and a little round it to tell which part of the thing it is. */
+    const frame = (look: Vector3) => {
+      const side = bestSide(line.place, extent, look.clone().negate(), null);
+      const out = sidesOf(way)[side] as Vector3;
+      const then = lineBeside(line.place, extent, out);
+      const middle = then.a.clone().add(then.b).multiplyScalar(0.5);
+      const thing = new Box3().setFromPoints([...ends, then.a, then.b]).expandByScalar(Math.max(5, line.own * 0.12));
+      const right = new Vector3(0, 0, 1).cross(look).normalize();
+      const up = look.clone().cross(right);
+      const reach = beyondBy(out.dot(right), out.dot(up), open.width, open.height);
+      let boxes = [thing];
+      // The label is as large on screen from near and far, so how much of the thing's space it takes follows from the distance.
+      for (let i = 0; i < 6; i += 1) {
+        const pixel = flat ? fitFlat(size, boxes, look, regions).pixel : (fitBoxes(camera as PerspectiveCamera, boxes, look, regions).distance * wide) / size.height;
+        const centred = middle.clone().addScaledVector(out, reach * pixel);
+        const corners = [-1, 1].flatMap((x) => [-1, 1].map((y) => centred.clone().addScaledVector(right, (x * open.width * pixel) / 2).addScaledVector(up, (y * open.height * pixel) / 2)));
+        // Each corner on its own: a box round all of them would be larger wherever they do not lie along the axes.
+        boxes = [thing, ...corners.map((corner) => new Box3(corner, corner))];
+      }
+      return { side, thing, boxes, right, up };
+    };
+    /** Where the eye will really stand: it is near and often beside the size, and there an edge may hide what is seen from afar. */
+    const eyes = new Map<Vector3, Vector3>();
+    const eyeOf = (look: Vector3) => {
+      const known = eyes.get(look);
+      if (known) return known;
+      const { boxes, right, up } = frame(look);
+      const { target, distance, aside } = fitBoxes(camera as PerspectiveCamera, boxes, look, regions);
+      const at = target.clone().addScaledVector(look, distance).addScaledVector(right, aside[0]).addScaledVector(up, aside[1]);
+      eyes.set(look, at);
+      return at;
+    };
+    const look = bestLook(line.place, eye, (at, from) => seesFrom(around, way, at, flat ? from : eyeOf(from).clone().sub(at).normalize()));
+    const { side, thing, boxes } = frame(look);
     planned.current = { key: line.key, side };
     if (flat) {
       const { target, pixel } = fitFlat(size, boxes, look, regions);

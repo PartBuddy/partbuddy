@@ -58,9 +58,13 @@ export function bestSide(place: MeasurePlaceOn, extent: Extent, view: Vector3, n
 const LOOKS = 24;
 /** About 4 degrees. */
 const STEEP = 0.07;
+/** About 11 degrees: the near eye then stands beyond one end of the size, where it sees a place on that end's face; the length still reads as it is. */
+const TILT = 0.2;
+/** Square to the size unless a place is hidden from there. */
+const SQUARE = 0.7;
 
 /**
- * From where (unit direction to the eye) a size is seen in its full length with both its places in sight; of such views the
+ * From where (unit direction to the eye) a size is seen in (nearly) its full length with both its places in sight; of such views the
  * one nearest to the view now, rather from above.
  */
 export function bestLook({ from, to, along }: MeasurePlaceOn, now: Vector3, sees: (at: Vector3, eye: Vector3) => boolean): Vector3 {
@@ -68,18 +72,20 @@ export function bestLook({ from, to, along }: MeasurePlaceOn, now: Vector3, sees
   const sides = sidesOf(way);
   const [u, w] = [sides[0], sides[SIDES / 4]] as [Vector3, Vector3];
   let best = { look: now.clone(), score: -Infinity };
-  const looks = Array.from({ length: LOOKS }, (_, i) => {
-    const turned = (turn: number) => u.clone().multiplyScalar(Math.cos(turn)).addScaledVector(w, Math.sin(turn));
-    const turn = (2 * Math.PI * i) / LOOKS;
-    // Straight down or up the camera has no upright; a hair beside it still sees the bottom of a deep hole.
-    const look = Math.abs(turned(turn).z) > 0.998 ? turned(turn + STEEP) : turned(turn);
-    return { look, seen: Number(sees(new Vector3(...from), look)) + Number(sees(new Vector3(...to), look)) };
-  });
-  for (const [i, { look, seen }] of looks.entries()) {
-    // Well inside what sees both, not at its edge: the eye is near, and the user turns a little.
-    const beside = [1, LOOKS - 1].reduce((sum, step) => sum + (looks[(i + step) % LOOKS]?.seen ?? 0), 0);
-    const score = 2 * seen + 0.25 * beside + 0.6 * look.dot(now) + 0.4 * Math.min(look.z, 0.6);
-    if (score > best.score) best = { look, score };
+  for (const tilt of [0, TILT, -TILT]) {
+    const looks = Array.from({ length: LOOKS }, (_, i) => {
+      const turned = (turn: number) => u.clone().multiplyScalar(Math.cos(turn)).addScaledVector(w, Math.sin(turn)).addScaledVector(way, tilt).normalize();
+      const turn = (2 * Math.PI * i) / LOOKS;
+      // Straight down or up the camera has no upright; a hair beside it still sees the bottom of a deep hole.
+      const look = Math.abs(turned(turn).z) > 0.998 ? turned(turn + STEEP) : turned(turn);
+      return { look, seen: Number(sees(new Vector3(...from), look)) + Number(sees(new Vector3(...to), look)) };
+    });
+    for (const [i, { look, seen }] of looks.entries()) {
+      // Well inside what sees both, not at its edge: the eye is near, and the user turns a little.
+      const beside = [1, LOOKS - 1].reduce((sum, step) => sum + (looks[(i + step) % LOOKS]?.seen ?? 0), 0);
+      const score = 2 * seen + 0.25 * beside + 0.6 * look.dot(now) + 0.4 * Math.min(look.z, 0.6) - (tilt === 0 ? 0 : SQUARE);
+      if (score > best.score) best = { look, score };
+    }
   }
   return best.look;
 }
