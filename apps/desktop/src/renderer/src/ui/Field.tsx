@@ -211,12 +211,13 @@ export function snapToStep(value: number, step: number | undefined, base = 0): n
 
 /**
  * A number typed or pasted with the other language's decimal sign, in the field's own: "20.5" in a German field was read as 205, the
- * dot taken for a thousands sign. Null where it stands as it is; three digits after the sign may be thousands.
+ * dot taken for a thousands sign. Null where it stands as it is; three digits after the sign may be thousands ("1.000"), but
+ * not behind a 0, nothing or more than three digits ("0.125").
  */
 export function ownDecimal(text: string, locale: string): string | null {
   const own = new Intl.NumberFormat(locale).formatToParts(0.5).find(({ type }) => type === 'decimal')?.value ?? '.';
   const other = own === '.' ? ',' : '.';
-  return text === other || (/^\s*[-+]?\d*[.,]\d+\s*$/.test(text) && text.includes(other) && !/[.,]\d{3}\s*$/.test(text)) ? text.trim().replace(other, own) : null;
+  return text === other || (/^\s*[-+]?\d*[.,]\d+\s*$/.test(text) && text.includes(other) && !/^\s*[-+]?[1-9]\d{0,2}[.,]\d{3}\s*$/.test(text)) ? text.trim().replace(other, own) : null;
 }
 
 /** The same for a pressed key; with Ctrl, Alt or Meta it is a shortcut (Ctrl+, opens the settings), not text. */

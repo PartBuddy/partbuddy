@@ -128,4 +128,8 @@ describe('the decimal sign of another language', () => {
     expect(['.', '20.5', '-0.25', ' 2.4 ', '1.000', '1.234,5', '20,5', '5', ','].map((text) => ownDecimal(text, 'de'))).toEqual([',', '20,5', '-0,25', '2,4', null, null, null, null, null]);
     expect([',', '20,5', '20.5', '1,000'].map((text) => ownDecimal(text, 'en'))).toEqual(['.', '20.5', null, null]);
   });
+
+  it('is one before three digits too where they cannot be thousands', () => {
+    expect(['0.125', '-0.125', '.125', '1234.567', '12.345'].map((text) => ownDecimal(text, 'de'))).toEqual(['0,125', '-0,125', ',125', '1234,567', null]);
+  });
 });
