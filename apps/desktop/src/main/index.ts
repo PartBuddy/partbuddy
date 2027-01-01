@@ -61,7 +61,7 @@ import { findExecutable, programInBundle, systemEnvironment } from './solidcraft
 import { EngineChoice } from './solidcraft/engineChoice';
 import { AssistantSettings } from './agents/assistantSettings';
 import { asksForUnit, checkImportFile, createdBodies, insertCommand, insertIsLast, IMPORT_EXTENSIONS, importName, maybeScan, SCAN_REACH, warningsOf, type ImportKind } from './projects/importFile';
-import { addScan, changeScan, findScan, keepEdited, readScanFile, readScans, removeScan } from './projects/scans';
+import { addScan, changeScan, findScan, keepEdited, readScanFile, readScans, removeScan, renameScan } from './projects/scans';
 import { MESH_UNITS, SCAN_EXTENSIONS, type MeshUnit, type ScanFreeformRequest, type ScanSketchRequest } from '../shared/scan';
 import { migrateDesigns, ProjectStore, whenFree } from './projects/projectStore';
 import { readParts, writePart } from './projects/parts';
@@ -1830,8 +1830,8 @@ if (!app.requestSingleInstanceLock()) {
       await settle;
       return findScan(folder, id);
     });
-    bridge.handle(invokeChannels.scanRename, ({ id, name }) => {
-      changeScan(scanFolder(), id, { name });
+    bridge.handle(invokeChannels.scanRename, ({ id, name, merged = false }) => {
+      renameScan(scanHome(id), id, name, merged);
       scansChanged();
       return undefined;
     });

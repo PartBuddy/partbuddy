@@ -98,7 +98,7 @@ export function useScans(): void {
         scans: entries.map((entry) => {
           const known = scans.find((scan) => scan.id === entry.id);
           const edited = entry.edited ?? false;
-          return known ? { ...known, name: entry.name, edited, control: entry.control, follows: entry.follows } : { id: entry.id, name: entry.name, status: 'loading', geometry: null, triangles: 0, download: false, edited, undo: false, putBack: [], control: entry.control, follows: entry.follows };
+          return known ? { ...known, name: entry.name, edited, control: entry.control, was: entry.was, follows: entry.follows } : { id: entry.id, name: entry.name, status: 'loading', geometry: null, triangles: 0, download: false, edited, undo: false, putBack: [], control: entry.control, was: entry.was, follows: entry.follows };
         }),
         scanHidden: [...new Set([...scanHidden.filter((id) => ids.has(id)), ...added.flatMap(({ id, hidden }) => (hidden ? [id] : []))])],
         // What was done to a scan that is gone cannot be taken back.

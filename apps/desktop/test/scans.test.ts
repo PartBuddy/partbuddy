@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, expect, it } from 'vitest';
 
-import { addScan, changeScan, keepEdited, readScanFile, readScans, removeScan, scanFile } from '../src/main/projects/scans';
+import { addScan, changeScan, keepEdited, readScanFile, readScans, removeScan, renameScan, scanFile } from '../src/main/projects/scans';
 
 let folder: string;
 beforeEach(() => {
@@ -71,6 +71,20 @@ it('keeps the body a scan goes along with, until the scan is back as it was scan
   // An older PartBuddy drops an entry with a key it does not know.
   expect(JSON.parse(readFileSync(join(folder, 'scans', 'scans.json'), 'utf8'))).toMatchObject({ scans: [{ ...scan, edited: true }], follows: { [scan.id]: follows } });
   expect(await keepEdited(folder, scan.id, null)).toEqual([scan]);
+});
+
+it('gives a scan its own name back when what was merged into it is gone', async () => {
+  const source = join(folder, 'Seite 1.ply');
+  writeFileSync(source, 'ply');
+  const scan = await addScan(folder, source);
+  renameScan(folder, scan.id, 'Merged scan', true);
+  expect(readScans(folder)).toEqual([{ ...scan, name: 'Merged scan', was: 'Seite 1' }]);
+  await keepEdited(folder, scan.id, Buffer.from('ply'));
+  expect(await keepEdited(folder, scan.id, null)).toEqual([scan]);
+  // A name the user gives stays.
+  renameScan(folder, scan.id, 'Merged scan', true);
+  renameScan(folder, scan.id, 'Controller', false);
+  expect(await keepEdited(folder, scan.id, null)).toEqual([{ ...scan, name: 'Controller' }]);
 });
 
 it('never asks for the scale of a 3MF, which states its unit', async () => {

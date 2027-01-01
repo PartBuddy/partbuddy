@@ -1156,6 +1156,7 @@
       "oneSlides": "„{name}“ passt, Versatz im Mittel {off} mm, kann aber verrutschen. Miss danach die Dicke mit dem Messschieber nach.",
       "oneLeft": "„{name}“ findet keine eindeutige Lage und bleibt übrig. Leg ihn danach einzeln an, mit drei Punkten.",
       "joinAll": "{count} Scans zusammenführen",
+      "whole": "Zusammengeführter Scan",
       "doneAll": "{count} Scans zusammengeführt. Die anderen sind ausgeblendet; „Schritt zurück“ trennt sie wieder."
     },
     "export": {

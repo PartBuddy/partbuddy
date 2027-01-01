@@ -85,6 +85,8 @@ export interface ScanModel {
   control: ScanControl | undefined;
   /** What it lacks (scanCheck.ts); undefined until that is looked for, null for a designed model. */
   check?: ScanCheck | null | undefined;
+  /** Its own name, while it bears that of the whole others were merged into. */
+  was?: string | undefined;
   /** The body it goes along with (scan/follow.ts), and where that put it; undefined where its file does. */
   follows?: ScanFollows | undefined;
   pose?: Matrix4 | undefined;
