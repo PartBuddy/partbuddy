@@ -359,6 +359,9 @@ describe('the actions of the selection follow the print rules (audit D25, S-15, 
     expect(openingsDepth(3, 3, printer)).toEqual({ depth: 3.01 });
     expect(openingsDepth(1.5, 3, printer)).toEqual({ depth: 1.5 });
     expect(openingsDepth(2.5, 3, printer)).toEqual({ depth: 2.5, skin: { left: 0.5, least: 0.9 } });
+    // Lying on the bed the rest is a floor: four layers of 0.3 mm.
+    expect(openingsDepth(2, 3, pla(0.4, 0.3).printer)).toEqual({ depth: 2 });
+    expect(openingsDepth(2, 3, pla(0.4, 0.3).printer, true)).toEqual({ depth: 2, skin: { left: 1, least: 1.2 } });
     expect([0, 0.1, 3.2, Number.NaN].map((typed) => openingsDepth(typed, 3, printer))).toEqual([null, null, null, null]);
     expect(openingsDepth(null, 0, printer)).toBeNull();
   });

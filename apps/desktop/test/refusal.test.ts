@@ -14,6 +14,7 @@ describe('SolidCraft refusals in words (audit B-01)', () => {
     expect(refusalKind('unknown')).toBe('other');
     // A pattern of openings (SolidCraft 0.79.0): both name cuts and profiles, which are no failed boolean.
     expect(refusalKind('invalid input: cell grid: no cell fits inside the profiles')).toBe('noCell');
+    expect(refusalKind('cell grid: the field reaches 90000 lattice cells, more than the 50000 allowed: use larger cells or a smaller field')).toBe('manyCells');
     expect(refusalKind('invalid input: 4210 cells, more than the 1000 a cell grid cuts in one operation')).toBe('manyCells');
     // SolidCraft 0.48.1 on a text centred 1.9 mm from the edge of its face (contract test F1, 2026-11-24).
     const off = 'invalid input: emboss: the text is not fitting the selected target face. Either scale the face up or the text down (profile 2 of 2 lies off it)';

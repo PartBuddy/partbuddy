@@ -19,7 +19,7 @@ import { useLogoSpot } from './LogoPanel';
 import { fieldLabelClass, passKey, NumberField, TextField } from '../ui/Field';
 import { Checkbox, chipToggleClass, SegmentedControl, Select as Choice } from '../ui/Choice';
 import { TextTip, Tip, tipTextClass } from '../ui/Tooltip';
-import { failureNotice } from '../ui/failure';
+import { failureNotice, rawMessage } from '../ui/failure';
 
 const PREVIEW_DELAY_MS = 250;
 
@@ -183,7 +183,8 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
   const behind = patterned && direction && picks[0] ? (wallBehind(bodies[picks[0].body], picks[0].point, direction) ?? extentAlong(bodies[picks[0].body], direction)) : 0;
   const webText = openings.web ?? (valid ? String(openingsWeb(size, print.printer)).replace('.', decimal) : '');
   const [web, rim] = [parseLength(webText), parseLength(openings.rim)];
-  const cut = openingsDepth(openings.deep === null ? null : parseLength(openings.deep), behind, print.printer);
+  const flat = direction !== null && Math.abs(direction.reduce((sum, value, i) => sum + value * (bed.down[i] ?? 0), 0)) >= Math.SQRT1_2;
+  const cut = openingsDepth(openings.deep === null ? null : parseLength(openings.deep), behind, print.printer, flat);
   const wallField = (value: number): { error?: string; hint?: ReactNode } => {
     if (!Number.isFinite(value)) return { error: t('hud.invalid') };
     const note = wallNote(value, print.printer);
@@ -217,8 +218,11 @@ export function ActionPanel({ bodies, picks, busy, onGhost }: { bodies: BodyMode
           setState(result.ok ? { key, ok: true } : { key, ok: false, error: result.error });
           onGhost(result.ok ? result.preview : null);
         })
-        .catch(() => {
-          if (latest.current === id) onGhost(null);
+        .catch((error: unknown) => {
+          if (latest.current !== id) return;
+          // A value PartBuddy itself does not take (far too large): said like a refusal, not checked for ever.
+          setState({ key, ok: false, error: rawMessage(error) });
+          onGhost(null);
         });
     }, PREVIEW_DELAY_MS);
     return () => {

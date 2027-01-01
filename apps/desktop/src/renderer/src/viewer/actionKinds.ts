@@ -276,13 +276,15 @@ export function wallNote(size: number, printer: FitPrinter): ActionNote | null {
 
 /**
  * How deep a pattern of openings is cut into a wall `wall` thick: null is all the way through, a hundredth more so no skin
- * is left. `skin`: what a pocket leaves behind it, when that is too thin to print well. Null for a depth that is none.
+ * is left. `skin`: what a pocket leaves behind it, when that is too thin to print well, as a floor or lid (`flat`) or as a
+ * standing wall. Null for a depth that is none.
+ * shortcut: `wall` is measured where the face was clicked; measure over the whole face if parts with a rib behind it turn up.
  */
-export function openingsDepth(typed: number | null, wall: number, printer: FitPrinter): { depth: number; skin?: { left: number; least: number } } | null {
+export function openingsDepth(typed: number | null, wall: number, printer: FitPrinter, flat = false): { depth: number; skin?: { left: number; least: number } } | null {
   if (typed !== null && !(typed >= printer.layer - CHECK_SLACK && typed <= wall + THROUGH)) return null;
   if (typed === null || typed > wall - THROUGH) return wall > 0 ? { depth: round3(wall + THROUGH) } : null;
   const left = round3(wall - typed);
-  const least = minimumWall(printer.nozzle);
+  const least = flat ? minimumFloor(printer.layer) : minimumWall(printer.nozzle);
   return { depth: typed, ...(left < least - CHECK_SLACK ? { skin: { left, least } } : {}) };
 }
 const THROUGH = 0.01;

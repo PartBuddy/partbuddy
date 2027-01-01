@@ -92,7 +92,8 @@ export function useDockPassThrough(): CSSProperties | undefined {
     const on = (event: KeyboardEvent) => {
       // Off a Mac the Windows key adds nothing to a selection: Win+Shift+S takes a picture of the dock as it is.
       const adding = onMac ? event.ctrlKey || event.shiftKey || event.metaKey : (event.ctrlKey || event.shiftKey) && !event.metaKey;
-      setThrough(adding && !typing());
+      // Letting a key go never fades it: Shift is often the last one of Win+Shift+S.
+      setThrough((was) => (event.type === 'keydown' || was) && adding && !typing());
     };
     const off = () => {
       setThrough(false);

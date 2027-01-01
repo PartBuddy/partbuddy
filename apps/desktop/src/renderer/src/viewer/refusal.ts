@@ -23,7 +23,7 @@ export function refusalKind(raw: string): RefusalKind {
   if (/does not cut .* through/.test(text)) return 'noSplit';
   // A pattern of openings (actions `honeycomb` and `voronoi`, messages of SolidCraft 0.79.0).
   if (/no cell fits/.test(text)) return 'noCell';
-  if (/more than the \d+ a cell grid cuts/.test(text)) return 'manyCells';
+  if (/more than the \d+ (a cell grid cuts|allowed: use larger cells)/.test(text)) return 'manyCells';
   if (/shell|hollow|thickness|offset/.test(text)) return 'shell';
   if (/fillet|blend|round/.test(text)) return 'fillet';
   if (/chamfer/.test(text)) return 'chamfer';
