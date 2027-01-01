@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { AgentEvent } from '../src/shared/contract';
 import { FakeSolidCraft } from '../test/fakeSolidCraft';
@@ -26,6 +26,56 @@ const turnView = async (page: Page, across: number, down: number) => {
   await page.mouse.up();
   await cameraSettled(page);
 };
+
+/** That a size whose field in the card was clicked is in the view as it should be: whole, in front, clear of everything over the view. */
+async function inFullSight(page: Page, key: string): Promise<void> {
+  const label = page.locator(`[data-testid="measure-ask-label"][data-measure="${key}"]`);
+  await expect(label).toHaveAttribute('data-active', 'true');
+  await expect(label).not.toHaveAttribute('data-hidden', /./);
+  const view = await page.getByTestId('viewport').boundingBox();
+  const box = await label.boundingBox();
+  if (!view || !box) throw new Error('not in the view');
+  const dots = await Promise.all((await page.locator(`[data-testid="measure-ask-end"][data-measure="${key}"]`).all()).map((dot) => dot.boundingBox()));
+  const spots = dots.flatMap((dot) => (dot ? [[dot.x + dot.width / 2, dot.y + dot.height / 2] as const] : []));
+  expect(spots).toHaveLength(2);
+  const rects = [box, ...spots.map(([x, y]) => ({ x, y, width: 0, height: 0 }))];
+  const covers = await page.locator('main [data-view-overlay]:visible, [data-testid="notice-card"]:visible').evaluateAll((all) =>
+    (all as unknown as { getBoundingClientRect(): { x: number; y: number; width: number; height: number } }[]).map((element) => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { x, y, width, height };
+    }),
+  );
+  for (const r of rects) {
+    expect(r.x).toBeGreaterThan(view.x + 10);
+    expect(r.y).toBeGreaterThan(view.y + 10);
+    expect(r.x + r.width).toBeLessThan(view.x + view.width - 10);
+    expect(r.y + r.height).toBeLessThan(view.y + view.height - 10);
+    for (const c of covers) expect(r.x + r.width <= c.x || r.x >= c.x + c.width || r.y + r.height <= c.y || r.y >= c.y + c.height, `${JSON.stringify(r)} under ${JSON.stringify(c)}`).toBe(true);
+  }
+  // Large enough to read: the size takes a good part of the view, and the label does not lie over its ends.
+  const [[x1, y1], [x2, y2]] = spots as [readonly [number, number], readonly [number, number]];
+  expect(Math.hypot(x2 - x1, y2 - y1)).toBeGreaterThan(Math.min(view.width, view.height) * 0.2);
+  for (const [x, y] of spots) expect(x > box.x && x < box.x + box.width && y > box.y && y < box.y + box.height).toBe(false);
+}
+/** Types, deletes and pastes in one of two fields; the other shows it after every key, while the focus stays. */
+async function inStep(page: Page, here: Locator, there: Locator): Promise<void> {
+  await here.click();
+  let text = '';
+  for (const key of ['4', '1', ',', '5', 'Backspace', '.', '7', 'x', 'Backspace', '-']) {
+    await page.keyboard.press(key);
+    text = key === 'Backspace' ? text.slice(0, -1) : text + key;
+    // At once: read right after the key, without waiting for it.
+    expect([await here.inputValue(), await there.inputValue()]).toEqual([text, text]);
+  }
+  await expect(here).toBeFocused();
+  await here.press('ControlOrMeta+a');
+  await page.evaluate(() => (globalThis as unknown as { document: { execCommand(command: string, ui: boolean, text: string): boolean } }).document.execCommand('insertText', false, '62,35'));
+  expect(await there.inputValue()).toBe('62,35');
+  await here.press('ControlOrMeta+a');
+  await here.press('Delete');
+  expect([await here.inputValue(), await there.inputValue()]).toEqual(['', '']);
+  await expect(here).toBeFocused();
+}
 
 test('sizes the assistant asks for stand as dimension lines on the model, filled in there or in the card', async () => {
   const launched = await launchApp();
@@ -63,6 +113,38 @@ test('sizes the assistant asks for stand as dimension lines on the model, filled
     await expect(card.getByTestId('measure-number')).toHaveCount(2);
     await expect(labels.first()).toBeVisible();
     await page.screenshot({ path: test.info().outputPath('lines.png') });
+
+    const widthHere = card.getByRole('textbox', { name: 'Overall width' });
+    const heightHere = card.getByRole('textbox', { name: 'Overall height' });
+    await inStep(page, widthHere, page.getByRole('textbox', { name: 'Size 1: Overall width (mm)' }));
+    await inStep(page, page.getByRole('textbox', { name: 'Size 1: Overall width (mm)' }), widthHere);
+
+    // A field of the card turns the view to its size, and keeps the focus for typing on while it turns.
+    await heightHere.click();
+    await page.keyboard.type('2', { delay: 20 });
+    await expect(heightHere).toBeFocused();
+    await expect(heightHere).toHaveValue('2');
+    await cameraSettled(page);
+    await inFullSight(page, '0.2');
+    await page.keyboard.press('Backspace');
+    // By the keyboard too; the same place once more stays as it stands.
+    await widthHere.focus();
+    await cameraSettled(page);
+    await inFullSight(page, '0.0');
+    const stood = await cameraOf(page);
+    await card.getByTestId('measure-number').first().click();
+    await widthHere.click();
+    await cameraSettled(page);
+    expect(await cameraOf(page)).toEqual(stood);
+    // Without motion it is there at once.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await heightHere.click();
+    await page.waitForTimeout(100);
+    const jumped = await cameraOf(page);
+    await page.waitForTimeout(400);
+    expect(await cameraOf(page)).toEqual(jumped);
+    expect(jumped).not.toEqual(stood);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
 
     // Typed at the line, it stands in the card; typed in the card, at the line. Enter goes to the next one still empty.
     const atLine = page.getByRole('textbox', { name: 'Size 1: Overall width (mm)' });
@@ -158,9 +240,16 @@ test('pictures of the lines on a scan', async () => {
     await expect(page.getByText('Without a dimension line')).toHaveCount(0);
     await shot('1-ruhe');
     const numbers = page.getByTestId('measure-number');
-    for (let i = 0; i < (await numbers.count()); i += 1) {
-      await numbers.nth(i).click();
+    const fields = page.getByTestId('question-card').last().getByTestId('measure-field').getByRole('textbox');
+    await expect(numbers).toHaveCount(await fields.count());
+    for (let i = 0; i < (await fields.count()); i += 1) {
+      // From wherever the user looks: here from below and behind.
+      await turnView(page, 0.35, -0.2);
+      await fields.nth(i).click();
       await cameraSettled(page);
+      await inFullSight(page, `0.${String(i)}`);
+      await expect(fields.nth(i)).toBeFocused();
+      await inStep(page, fields.nth(i), page.locator(`[data-measure="0.${String(i)}"]`).getByTestId('measure-ask-input'));
       await shot(`2-stelle-${String(i + 1)}`);
     }
     await turnView(page, 0.18, -0.12);

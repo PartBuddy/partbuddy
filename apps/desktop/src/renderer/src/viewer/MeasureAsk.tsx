@@ -12,8 +12,9 @@ import { passKey, TextField } from '../ui/Field';
 import { MeasureNumber } from '../ui/MeasureNumber';
 import { Arrow, STYLE } from './DimensionLines';
 import { overlayRects } from './Dimensions';
-import { leaderStart, stackLabels, type LabelBox, type Segment } from './labelLayout';
+import { leaderStart, stackLabels, type LabelBox, type Rect, type Segment } from './labelLayout';
 import { bestLook, bestSide, lineBeside, sidesOf } from './measureDrawing';
+import { fitBoxes, freeRegions } from './framing';
 import { frameBoxes, overlays } from './motion';
 import { keeps } from './section';
 
@@ -50,6 +51,22 @@ function seesFrom({ geometry, others, planes, jaw }: Around, along: Vector3, at:
     const ray = new Ray(at.clone().addScaledVector(along, aside).addScaledVector(eye, CLEAR), eye);
     return !hidden(geometry, ray, 0) && !others.some((other) => other !== geometry && hidden(other, ray, AGAINST));
   });
+}
+
+/** Nothing of the size shown comes nearer to the rim of the view (CSS pixels). */
+const EDGE = 16;
+/** What lies over the view: its bars and panels, and a notice in its corner. */
+function coversOf(canvas: HTMLCanvasElement): Rect[] {
+  const origin = canvas.getBoundingClientRect();
+  const notices = [...document.querySelectorAll('[data-testid="notice-card"]')].map((card) => card.getBoundingClientRect());
+  return [...overlayRects(canvas), ...notices.map((r) => ({ left: r.left - origin.left, top: r.top - origin.top, right: r.right - origin.left, bottom: r.bottom - origin.top }))];
+}
+/** The label with its words open is at most this wide (CSS pixels). */
+const OPEN_WIDTH = 280;
+/** About how large it is then: its name, the field, how to measure and the scan's own size. */
+function openSize({ label, how }: MeasureLine['asked']): { width: number; height: number } {
+  const lines = (text: string) => Math.ceil(text.length / 38);
+  return { width: OPEN_WIDTH, height: 56 + 17 * (lines(label) + lines(how) + 1) };
 }
 
 interface Seen {
@@ -140,27 +157,54 @@ export function MeasureAsk({ bodies, planes, color, halo, active: lit }: { bodie
     const entry = drawn.find(({ line }) => line.key === shown.key);
     if (!entry) return;
     const { line, way, extent, a, b } = entry;
-    const { camera } = get();
+    const { camera, size } = get();
+    const flat = (camera as OrthographicCamera).isOrthographicCamera;
     const ends = [new Vector3(...line.place.from), new Vector3(...line.place.to)] as const;
     const eye = camera.getWorldDirection(new Vector3()).negate();
-    const sees = (at: Vector3, from: Vector3) => seesFrom({ geometry: line.geometry, others, planes, jaw: jawOf(line.own) }, way, at, from);
-    const inView = [...ends, a, b].every((at) => {
-      const p = at.clone().project(camera);
-      return Math.abs(p.x) < 0.85 && Math.abs(p.y) < 0.85 && p.z < 1;
-    });
-    const flat = (camera as OrthographicCamera).isOrthographicCamera;
-    if (inView && Math.abs(way.dot(eye)) < 0.5 && ends.every((at) => sees(at, flat ? eye : camera.position.clone().sub(at).normalize()))) return;
-    const look = bestLook(line.place, eye, sees);
-    // With the line where it will stand then, and enough round it to tell which part of the thing it is.
-    const then = lineBeside(line.place, extent, sidesOf(way)[bestSide(line.place, extent, look.clone().negate(), null)] as Vector3);
-    const box = new Box3().setFromPoints([...ends, then.a, then.b]);
-    frameBoxes(controls, [box.expandByScalar(Math.max(10, line.own * 0.3))], look, overlays(['view-panels'], true));
-  }, [shown, controls, drawn, others, planes, get]);
+    const around = { geometry: line.geometry, others, planes, jaw: jawOf(line.own) };
+    const open = openSize(line.asked);
+    const covers = coversOf(canvas);
+    const label = slots.current.get(line.key)?.label?.getBoundingClientRect();
+    const origin = canvas.getBoundingClientRect();
+    const clear = ({ left, top, right, bottom }: Rect) =>
+      left >= EDGE && top >= EDGE && right <= size.width - EDGE && bottom <= size.height - EDGE && covers.every((r) => right < r.left || left > r.right || bottom < r.top || top > r.bottom);
+    const inSight =
+      !controls.active &&
+      [...ends, a, b].every((at) => {
+        const p = at.clone().project(camera);
+        const [x, y] = [((p.x + 1) / 2) * size.width, ((1 - p.y) / 2) * size.height];
+        return p.z < 1 && clear({ left: x, right: x, top: y, bottom: y });
+      }) &&
+      label !== undefined &&
+      clear({ left: label.left - origin.left, right: label.right - origin.left, top: label.top - origin.top, bottom: label.bottom - origin.top });
+    if (inSight && Math.abs(way.dot(eye)) < 0.35 && ends.every((at) => seesFrom(around, way, at, flat ? eye : camera.position.clone().sub(at).normalize()))) return;
+    const wide = 2 * Math.tan((((camera as PerspectiveCamera).fov || 30) * Math.PI) / 360);
+    const centre = ends[0].clone().add(ends[1]).multiplyScalar(0.5);
+    // About as near as the eye will come: it looks past an edge that it would see over from far away.
+    const near = (line.own * 1.6) / wide;
+    const look = bestLook(line.place, eye, (at, from) => seesFrom(around, way, at, flat ? from : centre.clone().addScaledVector(from, near).sub(at).normalize()));
+    const regions = overlays(['view-panels', 'notice-card'], true);
+    // With the line where it will stand then, its label open beyond it, and a little round it to tell which part of the thing it is.
+    const out = sidesOf(way)[bestSide(line.place, extent, look.clone().negate(), null)] as Vector3;
+    const then = lineBeside(line.place, extent, out);
+    const middle = then.a.clone().add(then.b).multiplyScalar(0.5);
+    const thing = new Box3().setFromPoints([...ends, then.a, then.b]).expandByScalar(Math.max(5, line.own * 0.12));
+    let boxes = [thing];
+    // The label is as large on screen from near and far, so how much of the thing's space it takes follows from the distance.
+    for (let i = 0; i < 4; i += 1) {
+      const pixel = flat ? (line.own * 2) / Math.min(size.width, size.height) : (fitBoxes(camera as PerspectiveCamera, boxes, look, freeRegions(regions)).distance * wide) / size.height;
+      const corners = [-1, 1].flatMap((end) => [0, 2 * LIFT + open.height].map((off) => middle.clone().addScaledVector(way, (end * open.width * pixel) / 2).addScaledVector(out, off * pixel)));
+      boxes = [thing, new Box3().setFromPoints(corners)];
+    }
+    // Without perspective the fit knows no covers: room at the rim keeps clear of them.
+    if (flat) boxes = [boxes.reduce((all, box) => all.union(box), new Box3())].map((box) => box.expandByVector(box.getSize(new Vector3()).multiplyScalar(0.2)));
+    frameBoxes(controls, boxes, look, regions);
+  }, [shown, controls, drawn, others, planes, canvas, get]);
 
   useFrame(({ camera: any, size, gl }) => {
     if (drawn.length === 0) return;
     const camera = any as OrthographicCamera | PerspectiveCamera;
-    const blocked = overlayRects(gl.domElement);
+    const blocked = coversOf(gl.domElement);
     const key = [...camera.matrixWorld.elements, ...camera.projectionMatrix.elements, size.width, size.height, ...blocked.flatMap((r) => [r.left, r.top, r.right, r.bottom])].join();
     if (key === last.current) return;
     last.current = key;
@@ -285,6 +329,7 @@ export function MeasureAsk({ bodies, planes, color, halo, active: lit }: { bodie
                   className="block rounded-full"
                   style={{ width: on ? 10 : 7, height: on ? 10 : 7, background: `#${shade.getHexString()}`, boxShadow: `0 0 0 ${String(HALO)}px #${halo.getHexString()}`, opacity: hidden[i] ? 0.35 : 1 }}
                   data-testid="measure-ask-end"
+                  data-measure={line.key}
                   aria-hidden
                 />
               </Html>
@@ -302,7 +347,7 @@ export function MeasureAsk({ bodies, planes, color, halo, active: lit }: { bodie
                 <AskLabel
                   line={line}
                   on={on}
-                  behind={behind}
+                  hidden={hidden}
                   onward={onward}
                   label={(element) => {
                     slot(line.key).label = element;
@@ -321,7 +366,7 @@ export function MeasureAsk({ bodies, planes, color, halo, active: lit }: { bodie
   );
 }
 
-function AskLabel({ line, on, behind, onward, label, input }: { line: MeasureLine; on: boolean; behind: boolean; onward: (key: string) => void; label: (element: HTMLElement | null) => void; input: (element: HTMLInputElement | null) => void }) {
+function AskLabel({ line, on, hidden, onward, label, input }: { line: MeasureLine; on: boolean; hidden: readonly [boolean, boolean]; onward: (key: string) => void; label: (element: HTMLElement | null) => void; input: (element: HTMLInputElement | null) => void }) {
   const { t } = useTranslation();
   const { key, round, question, measure, number, asked } = line;
   const text = useMeasureSheet((s) => s.sizes.get(round)?.[question]?.[measure] ?? '');
@@ -336,12 +381,12 @@ function AskLabel({ line, on, behind, onward, label, input }: { line: MeasureLin
   return (
     <div
       ref={label}
-      style={{ visibility: 'hidden', padding: on ? 8 : '1px 4px 1px 1px' }}
-      className={`pointer-events-auto absolute left-0 top-0 flex w-max flex-col border bg-surface-raised ${on ? 'max-w-60 gap-1 rounded-lg border-accent shadow-2' : 'rounded-full border-dimension/50 shadow-1 hover:border-dimension'}`}
+      style={{ visibility: 'hidden', maxWidth: on ? OPEN_WIDTH : undefined, padding: on ? 8 : '1px 4px 1px 1px' }}
+      className={`pointer-events-auto absolute left-0 top-0 flex w-max flex-col border bg-surface-raised ${on ? 'gap-1 rounded-lg border-accent shadow-2' : 'rounded-full border-dimension/50 shadow-1 hover:border-dimension'}`}
       data-testid="measure-ask-label"
       data-measure={key}
       data-active={on || undefined}
-      data-behind={behind || undefined}
+      data-hidden={hidden.some(Boolean) || undefined}
       onPointerDown={(event) => {
         event.stopPropagation();
         pressed.current = true;
