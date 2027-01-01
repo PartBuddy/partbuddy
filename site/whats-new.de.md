@@ -29,5 +29,7 @@
 - **Nach deinem Teil benannt:** Ein neues Teil mit einer gekauften Schraube wird nicht mehr unter dem Namen der Schraube gespeichert.
 - **Kein Foto geht verloren:** Zwei Nachrichten mit Foto in derselben Sekunde teilen sich keine Datei mehr; bisher ersetzte das zweite Foto das erste.
 - **Dezimalpunkt oder Komma:** Zahlenfelder verstehen beides, getippt wie eingefügt. Bisher las die deutsche App „20.5“ ohne ein Wort als 205 und „0.125“ als 125, die englische ebenso mit Komma.
+- **Aufwand-Stufen, die man lesen kann:** Mit einem ChatGPT-Konto waren die letzten Stufen im Menü abgeschnitten. Mehr als fünf stehen jetzt als Liste, mit Maus und Tastatur. „ultra“ und „persistent“ sind weg, weil sie Arbeitsweisen sind, die PartBuddy nicht hat; hattest du eine davon gewählt, gilt der Standard des Modells.
+- **SolidCraft 0.79.0:** jetzt empfohlen. Viele Verrundungen, Fasen und Schalen, die es bisher ablehnte oder falsch baute, gelingen jetzt. Versionen ab 0.40.1 laufen weiter.
 
 Keines der Scan-Ergebnisse ist bisher probegedruckt. Sag uns, was mit deinem Scanner klappt und was nicht.
