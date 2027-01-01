@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { initI18n } from '../i18n';
 import { Checkbox, SegmentedControl, Select, Slider, Switch } from './Choice';
-import { NumberField, outsideRange, SearchField, snapToStep, TextField } from './Field';
+import { NumberField, outsideRange, ownDecimal, SearchField, snapToStep, TextField } from './Field';
 
 /** The ids an element names in an attribute (aria-describedby, aria-labelledby). */
 function idsOf(html: string, tag: string, attribute: string): string[] {
@@ -114,5 +114,12 @@ describe('form fields (UI 2027, A6)', () => {
     const html = renderToStaticMarkup(<Slider label="Plattenhöhe" defaultValue={80} minValue={40} maxValue={120} field={<NumberField aria-label="Plattenhöhe" defaultValue={80} unit="mm" />} />);
     expect(html).toContain('size-thumb');
     expect(html).toContain('>mm</span>');
+  });
+});
+
+describe('the decimal sign of another language', () => {
+  it('becomes the one of the field, thousands stay', () => {
+    expect(['.', '20.5', '-0.25', ' 2.4 ', '1.000', '1.234,5', '20,5', '5', ','].map((text) => ownDecimal(text, 'de'))).toEqual([',', '20,5', '-0,25', '2,4', null, null, null, null, null]);
+    expect([',', '20,5', '20.5', '1,000'].map((text) => ownDecimal(text, 'en'))).toEqual(['.', '20.5', null, null]);
   });
 });
