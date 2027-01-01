@@ -53,9 +53,15 @@ const BLOCK = 8;
 export async function restorations(scan: ScanMesh, at: Vec3, gap: number): Promise<Restoration[]> {
   await MeshoptSimplifier.ready;
   const whole = new ScanSurfaceTree(scan);
+  // What may be the break: only what lies near the click, and without it nothing more is worked out.
+  const nearby = Array.from({ length: whole.index.length / 3 }, (_, t) => t).filter((t) => between(whole.middle(t), at) < CLICK);
+  let around: ReturnType<typeof trianglesAt> | null = null;
   const found = repeatsOf(whole).flatMap((repeat): Restoration[] => {
     const image = (p: Vec3) => outside(whole, repeat.motions, p);
-    const broken = breakAt(whole, image, at);
+    const start = breakStart(whole, image, at, nearby);
+    if (start === null) return [];
+    around ??= trianglesAt(whole);
+    const broken = breakFrom(whole, image, start, around);
     const made = broken && pieceAt(whole, image, broken.surface, at, gap);
     if (!made) return [];
     const complete = () => completed(scan, whole, broken, pieceAt(whole, image, broken.surface, at, 0)?.piece ?? made.piece);
@@ -80,24 +86,36 @@ interface Break {
   triangles: Set<number>;
 }
 
-/** The break: the scan's surface that hangs together with the click and lies within the image, where the whole part has material. */
-function breakAt(scan: ScanSurfaceTree, image: (p: Vec3) => number, at: Vec3): Break | null {
-  const deep = 0.15;
-  const count = scan.index.length / 3;
-  let start = -1;
+/** This deep (mm) within the image the scan's surface is a break. */
+const DEEP = 0.15;
+
+/** The triangle nearest to the click that is a break for sure. */
+function breakStart(scan: ScanSurfaceTree, image: (p: Vec3) => number, at: Vec3, nearby: number[]): number | null {
+  let start: number | null = null;
   let nearest = CLICK;
-  const around = new Map<number, number[]>();
-  for (let t = 0; t < count; t += 1) {
-    for (let k = 0; k < 3; k += 1) {
-      const v = scan.corner(t, k);
-      const others = around.get(v);
-      if (others) others.push(t);
-      else around.set(v, [t]);
-    }
+  for (const t of nearby) {
     const away = between(scan.middle(t), at);
-    if (away < nearest && image(scan.middle(t)) < -2 * deep) [start, nearest] = [t, away];
+    if (away < nearest && image(scan.middle(t)) < -2 * DEEP) [start, nearest] = [t, away];
   }
-  if (start < 0) return null;
+  return start;
+}
+
+/** The triangles at each corner, one corner after the other: those of `v` from `first[v]` up to `first[v + 1]`. */
+function trianglesAt({ index, positions }: ScanSurfaceTree): { first: Uint32Array; triangles: Uint32Array } {
+  const first = new Uint32Array(positions.length / 3 + 1);
+  for (const v of index) first[v + 1] = (first[v + 1] ?? 0) + 1;
+  for (let v = 1; v < first.length; v += 1) first[v] = (first[v] ?? 0) + (first[v - 1] ?? 0);
+  const next = first.slice();
+  const triangles = new Uint32Array(index.length);
+  index.forEach((v, i) => {
+    triangles[next[v] ?? 0] = Math.floor(i / 3);
+    next[v] = (next[v] ?? 0) + 1;
+  });
+  return { first, triangles };
+}
+
+/** The break: the scan's surface that hangs together with `start` and lies within the image, where the whole part has material. */
+function breakFrom(scan: ScanSurfaceTree, image: (p: Vec3) => number, start: number, around: ReturnType<typeof trianglesAt>): Break | null {
   const seen = new Set([start]);
   const index: number[] = [];
   const triangles = new Set<number>();
@@ -107,10 +125,10 @@ function breakAt(scan: ScanSurfaceTree, image: (p: Vec3) => number, at: Vec3): B
     for (let k = 0; k < 3; k += 1) {
       const v = scan.corner(t, k);
       index.push(v);
-      for (const next of around.get(v) ?? []) {
+      for (const next of around.triangles.subarray(around.first[v], around.first[v + 1])) {
         if (seen.has(next)) continue;
         seen.add(next);
-        if (image(scan.middle(next)) < -deep) open.push(next);
+        if (image(scan.middle(next)) < -DEEP) open.push(next);
       }
     }
   }
