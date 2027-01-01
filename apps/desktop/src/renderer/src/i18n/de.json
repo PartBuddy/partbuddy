@@ -1006,6 +1006,15 @@
       "way": "Richtung",
       "axis": "Achse"
     },
+    "openings": {
+      "web": "Steg zwischen den Zellen",
+      "rim": "Abstand zum Rand",
+      "depth": "Tiefe",
+      "through": "Ganz durch",
+      "deep": "Nur vertiefen",
+      "skin": "Dahinter bleiben nur {left} mm stehen; unter {least} mm druckt das schlecht. Nimm weniger Tiefe oder „Ganz durch“.",
+      "reroll": "Neu würfeln"
+    },
     "count": "Anzahl (mit Original)",
     "invalid": "Gib eine Zahl ein",
     "actionReady": "Vorschau in der Ansicht – {enter} übernimmt, {esc} bricht ab",
@@ -1048,6 +1057,8 @@
       "copyOutside": "Nicht alle Kopien liegen auf dem Teil – nimm weniger Kopien, einen kleineren Abstand oder eine andere Richtung.",
       "needs073": "Dafür braucht es SolidCraft 0.73 oder neuer.",
       "noSplit": "Der zweite Körper teilt den ersten nicht – schieb ihn so, dass er in ihn hineinragt oder ihn durchdringt.",
+      "noCell": "In diese Fläche passt so keine ganze Zelle – nimm kleinere Zellen oder weniger Abstand zum Rand.",
+      "manyCells": "Das wären über 1000 Zellen, mehr schneidet SolidCraft nicht auf einmal – nimm größere Zellen.",
       "other": "SolidCraft kann das so nicht bauen – probier einen anderen Wert.",
       "details": "Details"
     },

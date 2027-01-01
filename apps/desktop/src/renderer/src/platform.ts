@@ -144,5 +144,8 @@ export function platform(): PartBuddyApi {
   return bridge.api;
 }
 
+/** On a Mac, Cmd is the key that adds to a selection; elsewhere the same flag is the Windows key. */
+export const onMac = navigator.userAgent.includes('Macintosh');
+
 /** "Show in Finder" on a Mac, "Show in Explorer" elsewhere: the file manager by its own name (A14). */
-export const revealKey = navigator.userAgent.includes('Macintosh') ? 'project.revealFinder' : 'project.reveal';
+export const revealKey = onMac ? 'project.revealFinder' : 'project.reveal';
