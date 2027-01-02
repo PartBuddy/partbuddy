@@ -4578,6 +4578,27 @@ test('the assistant shows the signed-in plan and needs SolidCraft', async () => 
   await expect(page.getByRole('textbox', { name: 'Message to the assistant' })).toBeDisabled();
 });
 
+test('the chip names the model that builds as soon as a part with bodies is open', async () => {
+  launched = await launchApp();
+  const { page } = launched;
+  const chip = page.getByTestId('agent-status');
+  await chip.click();
+  const menu = page.getByTestId('agent-menu');
+  await menu.getByTestId('agent-phases-toggle').click();
+  await menu.getByTestId('phase-build').getByRole('button').click();
+  await page.getByRole('option', { name: 'Sonnet 9 · Low' }).click();
+  await expect(menu.getByTestId('phase-build')).toContainText('Sonnet 9 · Low');
+  await page.keyboard.press('Escape');
+  // Nothing open: the next message asks and plans.
+  await expect(chip).toHaveAttribute('data-label', 'Claude Code · Opus 9 · Medium');
+  fake = new FakeSolidCraft({ controlDir: launched.controlDir });
+  await fake.start();
+  await lookAgain(page);
+  await expect(page.getByTestId('mesh-summary')).toContainText('1 body');
+  await expect(chip).toHaveAttribute('data-label', 'Claude Code · Sonnet 9 · Low');
+  await expect(chip).toHaveText('Claude · Sonnet 9');
+});
+
 test('model and effort are chosen at the chip and kept for new chats (B1)', async () => {
   const work = mkdtempSync(join(tmpdir(), 'partbuddy-e2e-model-'));
   try {
