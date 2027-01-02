@@ -82,6 +82,8 @@ export function JointPanel({ joints }: { joints: Joint[] }) {
   const turn = useRef({ at: 0, ends: 0 });
   /** Joint values on their way to SolidCraft: their preview stays until the mirror shows them there. */
   const pending = useRef(new Set<string>());
+  /** Joint values driven away from 0 that the mirror has not shown there yet: "As designed" takes them back too. */
+  const unseen = useRef(new Set<string>());
   /** The recording that runs, and what became of the last one. */
   const recording = useRef<Recording | null>(null);
   const [video, setVideo] = useState<{ state: 'recording' | 'choosing' | 'saving' | 'cancelled' } | { state: 'saved'; file: string } | { state: 'failed'; fault: RecordingFault } | null>(null);
@@ -117,6 +119,9 @@ export function JointPanel({ joints }: { joints: Joint[] }) {
   }, [playing]);
   // A new state of the mirror (moved by the assistant, or driven from here) is where the sliders stand.
   useEffect(() => {
+    for (const joint of joints) {
+      for (const [index, value] of joint.values.entries()) if (Math.abs(value.value) > 1e-6) unseen.current.delete(keyOf(joint.id, index));
+    }
     if (useStudio.getState().jointPlay) return;
     const kept = (useStudio.getState().jointPreview ?? []).filter((entry) => pending.current.has(keyOf(entry.joint, entry.index)));
     setPreview(kept.length > 0 ? kept : null);
@@ -186,6 +191,8 @@ export function JointPanel({ joints }: { joints: Joint[] }) {
     void (async () => {
       try {
         for (const { joint, index, value } of moves) {
+          if (value === 0) unseen.current.delete(keyOf(joint.id, index));
+          else unseen.current.add(keyOf(joint.id, index));
           await platform().design.driveJoint({ joint: joint.id, index, value, unit: joint.values[index]?.unit ?? 'deg', name: joint.name });
           pending.current.delete(keyOf(joint.id, index));
         }
@@ -296,7 +303,10 @@ export function JointPanel({ joints }: { joints: Joint[] }) {
       );
   };
 
-  const away = joints.flatMap((joint) => joint.values.flatMap((value, index) => (Math.abs(value.value) > 1e-6 && !value.follows ? [{ joint, index, value: 0 }] : [])));
+  /** Every value to drive back to 0: those the mirror shows away from it, and those `driven` there since. */
+  const awayWith = (driven?: Set<string>) =>
+    joints.flatMap((joint) => joint.values.flatMap((value, index) => ((Math.abs(value.value) > 1e-6 || driven?.has(keyOf(joint.id, index))) && !value.follows ? [{ joint, index, value: 0 }] : [])));
+  const away = awayWith();
   const number = new Intl.NumberFormat(i18n.language);
   const all = playable.map((entry) => entry.key);
   const allPlaying = play !== null && all.every((key) => play.includes(key));
@@ -458,7 +468,8 @@ export function JointPanel({ joints }: { joints: Joint[] }) {
             setPlay(null);
             setStopped(null);
             setPreview(null);
-            if (away.length > 0) drive(away);
+            const back = awayWith(unseen.current);
+            if (back.length > 0) drive(back);
           }}
           data-testid="joint-reset"
         >
