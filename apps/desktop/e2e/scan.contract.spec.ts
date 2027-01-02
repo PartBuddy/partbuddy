@@ -612,6 +612,20 @@ test('a pocket is cut for a scan and its room measured, one step to undo; that i
     await expect(room).toHaveCount(0);
     await expect(page.getByTestId('structure-body')).toHaveCount(1);
 
+    // Set to "Don't print" while SolidCraft cuts, the body is not in the view: its room is measured once it is back.
+    const print = (visible: boolean) => page.evaluate((shown) => (globalThis as unknown as { partbuddy: { design: { visibility(command: object): Promise<void> } } }).partbuddy.design.visibility({ bodies: ['Holder'], sketches: [], visible: shown }), visible);
+    await page.getByTestId('scan-pocket-hull').click();
+    await expect(page.getByTestId('scan-hull')).toBeVisible({ timeout: 60_000 });
+    await page.getByTestId('scan-pocket-cut').click();
+    await print(false);
+    await expect(page.getByTestId('notice')).toContainText('"Holder" is set to "Don\'t print"', { timeout: 120_000 });
+    await expect(room).toHaveCount(0);
+    await print(true);
+    await expect(room).toHaveAttribute('data-state', 'free', { timeout: 60_000 });
+    while (await undo().then(() => true, () => false));
+    await expect(room).toHaveCount(0);
+    await expect(page.getByTestId('structure-body')).toHaveCount(1);
+
     // The body selected while SolidCraft cuts: the room is said all the same.
     await page.getByTestId('scan-pocket-hull').click();
     await expect(page.getByTestId('scan-hull')).toBeVisible({ timeout: 60_000 });

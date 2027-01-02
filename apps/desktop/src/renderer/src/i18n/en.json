@@ -1435,6 +1435,7 @@
         "collides": "The scan does not fit the pocket in \"{body}\": in places it runs up to {least, number, ::.00} mm into the body. Undo the step and take more room or another direction."
       },
       "apart": "\"{body}\" does not lie at the scan, so there is no room to measure.",
+      "out": "\"{body}\" is set to \"Don't print\". The room in the pocket is measured as soon as you choose \"Print again\".",
       "timeout": "SolidCraft did not cut the pocket in time and was started again. Your design is as it was. Trim what the scan does not need or take more room.",
       "refused": "The pocket could not be cut out of \"{body}\"."
     },
