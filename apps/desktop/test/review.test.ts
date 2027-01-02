@@ -291,6 +291,42 @@ describe('the review before "done"', () => {
     expect(clean.review.due()).toBeNull();
   });
 
+  it('sends the assistant back for an assumed size once in a conversation: only the user settles it', async () => {
+    const assumed = (...names: string[]): OpenFinding => ({ id: `assumed/warn: ${names.join(', ')}`, text: '- warning: assumed', assumed: names });
+    const lean = { id: 'overhang/warn: Lid', text: '- warning: overhang' };
+    let open: OpenFinding[] = [assumed('bore'), lean];
+    const { review, call, lines } = setup({ open: () => open });
+    await call('execute', box);
+    await call(REVIEW_TOOL);
+    expect(review.due()).toBe(findingsPrompt(open));
+    // The other one is fixed: the size alone is no second round.
+    open = [assumed('bore')];
+    await call('execute', box);
+    expect(review.due()).toBeNull();
+    // Nor in the next change, with the review left out or not.
+    review.newTurn();
+    await call('execute', box);
+    expect(review.due()).toBeNull();
+    expect(lines.filter((line) => line.includes('without'))).toEqual([]);
+    // Another finding beside it goes back as ever, without the size.
+    review.newTurn();
+    open = [assumed('bore'), lean];
+    await call('execute', box);
+    await call(REVIEW_TOOL);
+    expect(review.due()).toBe(findingsPrompt([lean]));
+    // A size assumed anew is asked for, and in another conversation the old one too.
+    review.newTurn();
+    open = [assumed('bore', 'depth')];
+    await call('execute', box);
+    await call(REVIEW_TOOL);
+    expect(review.due()).toBe(findingsPrompt(open));
+    review.newTurn();
+    review.clear();
+    await call('execute', box);
+    await call(REVIEW_TOOL);
+    expect(review.due()).toBe(findingsPrompt(open));
+  });
+
   it('works off findings only in a turn that changed the design, not after a question, not when turned off', async () => {
     const open = () => [{ id: 'overhang/warn: Lid', text: '- warning: overhang' }];
     const reading = setup({ open });
