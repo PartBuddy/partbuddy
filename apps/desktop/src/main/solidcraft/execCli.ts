@@ -3,7 +3,8 @@ import { execFile, type ExecException } from 'node:child_process';
 /**
  * Runs `solidcraft-cli` and ends all of it on `timeout` or `signal`: on Windows the program only starts `solidcraft.exe --cli`,
  * which does the work, and Node's own kill ends the starter alone, so a cancelled build ran on and wrote its file
- * (0.77.0, 2026-12-30). A run ended this way comes back with `killed`, as from `execFile`.
+ * (0.77.0, 2026-12-30). A run ended this way comes back with `killed`, as from `execFile`, even if the starter still
+ * ended without a failure: its worker is ended first.
  * shortcut: elsewhere only the started process ends; end its group too if SolidCraft starts another there.
  */
 export function execCli(
@@ -17,7 +18,7 @@ export function execCli(
   const child = execFile(program, args, { ...options, encoding: 'utf8', windowsHide: true }, (error, stdout, stderr) => {
     clearTimeout(timer);
     signal?.removeEventListener('abort', stop);
-    done(error && stopped ? Object.assign(error, { killed: true }) : error, stdout, stderr);
+    done(stopped ? Object.assign(error ?? new Error('solidcraft-cli was stopped'), { cmd: program, killed: true }) : error, stdout, stderr);
   });
   const stop = () => {
     stopped = true;
