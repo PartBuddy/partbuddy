@@ -1,4 +1,4 @@
-import { DoubleSide, Ray, Vector3, type BufferGeometry } from 'three';
+import { DoubleSide, Ray, Vector3, type BufferGeometry, type Matrix4 } from 'three';
 import type { MeshBVH } from 'three-mesh-bvh';
 
 /**
@@ -15,7 +15,7 @@ export interface MeasurePlace {
   to: Vec3;
   along: Vec3;
 }
-export type PlaceMiss = { miss: 'from' | 'to' | 'short' | 'unsure'; /** How far (mm) the surface is from the place named. */ off: number | null };
+export type PlaceMiss = { miss: 'from' | 'to' | 'short' | 'unsure' | 'laid'; /** How far (mm) the surface is from the place named. */ off: number | null };
 
 /** The surface may lie this far (mm) from a place named: a share of the size, within these. */
 const REACH = { share: 0.1, least: 1.5, most: 5 };
@@ -71,9 +71,45 @@ function whole(geometry: BufferGeometry, axis: 'x' | 'y' | 'z'): MeasurePlace | 
   return { from: start.toArray(), to: end.toArray(), along: [...AXES[axis]] };
 }
 
-/** The place meant on the surface of `geometry`, or why there is none that is sure. */
-export function placeOn(geometry: BufferGeometry, wish: PlaceWish): MeasurePlace | PlaceMiss {
-  if ('axis' in wish) return whole(geometry, wish.axis);
+/** Sizes this near (mm) to each other are the same one. */
+const ALIKE = 0.2;
+/** How long it is along a direction. */
+function extent(geometry: BufferGeometry, along: Vector3): number {
+  const places = geometry.getAttribute('position');
+  const at = new Vector3();
+  let [low, high] = [Infinity, -Infinity];
+  for (let i = 0; i < places.count; i += 1) {
+    const value = at.fromBufferAttribute(places, i).dot(along);
+    low = Math.min(low, value);
+    high = Math.max(high, value);
+  }
+  return high - low;
+}
+
+/**
+ * The place meant on the surface of `geometry`, or why there is none that is sure. `pose`: where a scan was laid since it
+ * came in (put into a body, gone along with one). The place may have been read off it before, so it is looked for both as
+ * it lies and as it lay; where that gives two different sizes, which one is meant is a guess (`laid`).
+ * shortcut: a place read while it lay elsewhere still, in an earlier seat, is missed; keep the pose with each sheet if that comes up.
+ */
+export function placeOn(geometry: BufferGeometry, wish: PlaceWish, pose?: Matrix4): MeasurePlace | PlaceMiss {
+  if ('axis' in wish) {
+    const turned = pose && new Vector3(...AXES[wish.axis]).transformDirection(pose);
+    if (turned && Math.abs(extent(geometry, turned) - extent(geometry, new Vector3(...AXES[wish.axis]))) > ALIKE) return { miss: 'laid', off: null };
+    return whole(geometry, wish.axis);
+  }
+  const now = between(geometry, wish);
+  if (!pose) return now;
+  const laid = (at: Vec3) => new Vector3(...at).applyMatrix4(pose).toArray();
+  const before = between(geometry, { from: laid(wish.from), to: laid(wish.to) });
+  if ('miss' in before) return now;
+  if ('miss' in now) return before;
+  const size = ({ from, to }: MeasurePlace) => new Vector3(...from).distanceTo(new Vector3(...to));
+  const parallel = Math.abs(new Vector3(...now.along).dot(new Vector3(...before.along))) > 0.99;
+  return parallel && Math.abs(size(now) - size(before)) <= ALIKE ? now : { miss: 'laid', off: null };
+}
+
+function between(geometry: BufferGeometry, wish: { from: Vec3; to: Vec3 }): MeasurePlace | PlaceMiss {
   const tree = treeOf(geometry);
   const [from, to] = [new Vector3(...wish.from), new Vector3(...wish.to)];
   const length = from.distanceTo(to);

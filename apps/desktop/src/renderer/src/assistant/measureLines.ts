@@ -50,6 +50,7 @@ const WHY: Record<PlaceMiss['miss'], (off: string) => string> = {
   from: (off) => `"from" is ${off} off its surface`,
   to: (off) => `"to" is ${off} off its surface`,
   short: () => 'there is nothing to measure between the two places',
+  laid: () => 'it was moved or turned since it came in, and this names another size as it lies now than as it lay before; give from and to as it lies now',
   unsure: () => 'two walls are about as near to one of the places, so it is not clear which is meant',
 };
 
@@ -69,7 +70,7 @@ export async function findPlaces(wishes: PlaceWishOf[], revision: number): Promi
       const [scan] = named;
       const geometry = scan ? scan.geometry : model.status === 'ready' ? model.bodies.find((body) => body.name === wish.of)?.model.geometry : undefined;
       if (!geometry) return { miss: 'the view does not show it yet' };
-      const found = placeOn(geometry, wish);
+      const found = placeOn(geometry, wish, scan?.pose);
       if ('miss' in found) return { miss: WHY[found.miss](found.off === null ? 'too far' : `${found.off.toFixed(1)} mm`) };
       return { on: scan?.id ?? wish.of, ...(scan ? { scan: true as const } : {}), ...found, ...('axis' in wish ? { axis: wish.axis } : {}) };
   });

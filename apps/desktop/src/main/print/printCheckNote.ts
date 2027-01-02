@@ -155,7 +155,7 @@ export function findingLine(finding: Finding, nozzle: number): string {
         ? `- ${tag}: the timeline is rolled back: ${names(finding.features)} come after its marker, so they are not in the part as checked and exported. Roll it forward (timeline.roll_to) unless that is meant.`
         : `- ${tag}: ${names(finding.features)} ${finding.features.length === 1 ? 'is' : 'are'} suppressed, so not in the part as checked and exported; a suppressed feature that failed is not fixed. Switching it on again is the user's choice in the timeline: tell them, or delete it if it is not wanted.`;
     case 'assumed':
-      return `- ${tag}: ${finding.parameters.map((size) => `${JSON.stringify(size.name)} (${size.label}, ${String(size.value)} ${size.unit})`).join(', ')} ${finding.parameters.length === 1 ? 'is' : 'are'} only assumed, and the part may not fit. Ask the user to measure (partbuddy_ask with measures) or to confirm in the print check; you cannot take the mark [assumed] away yourself.`;
+      return `- ${tag}: ${finding.parameters.map((size) => `${JSON.stringify(size.name)} (${size.label}, ${String(size.value)} ${size.unit})`).join(', ')} ${finding.parameters.length === 1 ? 'is' : 'are'} only assumed, and the part may not fit. Ask the user to measure what they were not asked yet (partbuddy_ask with measures) or to confirm in the print check; you cannot take the mark [assumed] away yourself.`;
     case 'posed':
       return `- ${tag}: joint ${JSON.stringify(finding.joint)} stands at ${String(finding.value)} ${finding.unit}, not at 0 as designed; the design is exported and checked as it stands. Drive it back with joint.drive unless that is meant.`;
   }

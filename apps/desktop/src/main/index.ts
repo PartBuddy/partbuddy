@@ -777,7 +777,7 @@ if (!app.requestSingleInstanceLock()) {
     };
     // The own loops drop the pictures of a tool's answer (loop.ts).
     const showsPictures = () => assistant?.conversation().route === 'claude-code';
-    const review: Review = new Review(log, () => showsPictures() && supervisor.headlessTools() !== null, undefined, emitEvent, checkHasFindings, openFindings, () => standing.finish());
+    const review: Review = new Review(log, () => showsPictures() && supervisor.headlessTools() !== null, undefined, emitEvent, checkHasFindings, openFindings, () => standing.finish(), () => questions.known());
     const steps = new WorkLog({
       history: () => supervisor.history(),
       travel: (command, count) => supervisor.travel(command, count),
@@ -800,7 +800,7 @@ if (!app.requestSingleInstanceLock()) {
         log(`measuring sheet without lines on the model: ${(error as Error).message}`);
         throw error;
       });
-    });
+    }, () => review.again);
     // The assembly order (ADR 0026) lives in the open project's folder, next to the design.
     const assemblyFolder = (): string | null => {
       const project = supervisor.projectFile();
@@ -1138,7 +1138,7 @@ if (!app.requestSingleInstanceLock()) {
         // The printer and material (M7), once per conversation and again after a change.
         profileNote.take(conversation.route, conversation.fresh, printNote(printProfiles.part(), printProfiles.settings().materials)),
         checkKnown ? null : checkLine,
-        questions.answer(answer, measured),
+        questions.answer(answer, measured, text),
         steps.takeNote(),
         notesService.selectionNote(selections ?? []),
         sketch ? sketchNote(sketchElements) : null,

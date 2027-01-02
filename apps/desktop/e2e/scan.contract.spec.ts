@@ -897,6 +897,7 @@ test('a scanned thing is shown sitting in a stand without a pocket, goes along w
       PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
       PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
       PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+      PARTBUDDY_MEASURE_ASK: JSON.stringify({ questions: [{ question: 'Your block?', measures: [{ label: 'Length', how: 'Caliper along the block', place: { of: 'Klotz', from: [-14.5, 0, 0], to: [14.5, 0, 0] } }] }] }),
     },
   });
   const { page } = launched;
@@ -921,6 +922,23 @@ test('a scanned thing is shown sitting in a stand without a pocket, goes along w
     const lies = async () => (/from \[(.*?)\] to/.exec(await ask({ action: 'list' }))?.[1] ?? '').split(', ').map((value) => Math.round(Number(value)) + 0);
     const home = await lies();
     expect(home).toEqual([-15, -10, -6]);
+    // The sheet with its dimension line on the scan, answered without a size.
+    const measure = async () => {
+      await showAssistant(page);
+      const cards = await page.getByTestId('question-card').count();
+      await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Which size do you need?');
+      await page.keyboard.press('Enter');
+      await expect(page.getByTestId('question-card')).toHaveCount(cards + 1, { timeout: 30_000 });
+      await expect(page.getByTestId('measure-ask-label')).toHaveCount(1);
+      await expect(page.getByTestId('composer-stop')).toHaveCount(0, { timeout: 30_000 });
+      // It stands on the block's length, not on some other wall.
+      await page.getByTestId('measure-ask-input').fill('30');
+      await expect(page.getByTestId('measure-ask-own')).toContainText(/: (29\.9|30\.0|30\.1) mm$/);
+      await page.screenshot({ path: test.info().outputPath(`sheet-${String(cards + 1)}.png`) });
+      await page.getByTestId('question-card').last().getByRole('button', { name: 'Answer', exact: true }).click();
+      await expect(page.getByText('Danke.')).toHaveCount(cards + 1, { timeout: 30_000 });
+    };
+    await measure();
     // Hidden before, it is seen again where it sits: on its back, from 5 mm beside and above its place.
     await projectTab(page, 'structure');
     await scan.getByRole('button', { name: 'Hide Klotz' }).click();
@@ -935,6 +953,9 @@ test('a scanned thing is shown sitting in a stand without a pocket, goes along w
     await expect(scan).toHaveAttribute('data-visible', 'true');
     await cameraSettled(page);
     await page.screenshot({ path: test.info().outputPath('seated.png') });
+    // Asked again with the places read off the scan before it was put in, the line stands on it as on the first sheet.
+    await measure();
+    await projectTab(page, 'structure');
     // The tray moved takes it along, and undo brings both back.
     await page.evaluate(() => (globalThis as unknown as { partbuddy: { design: { applyAction(action: object): Promise<void> } } }).partbuddy.design.applyAction({ action: 'move', body: 'Tray', points: [[0, 0, 0]], translate: [0, 0, 40] }));
     expect(await lies()).toEqual([x, y, z + 40]);

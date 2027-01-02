@@ -260,8 +260,10 @@ describe('the review before "done"', () => {
     await call('execute', box);
     await call(REVIEW_TOOL);
     // Reviewed, but the check still has findings: back to work them off, with their ids.
+    expect(review.again).toBe(false);
     const first = review.due();
     expect(first).toBe(findingsPrompt(open));
+    expect(review.again).toBe(true);
     expect(first).toContain('- id "overhang/warn: Lid": warning: 40 mm² lean more than 45°');
     expect(events.at(-1)).toMatchObject({ type: 'review', outcome: 'findings' });
     // One fixed: progress, so once more; the second round's changes need no review of their own.
@@ -313,6 +315,7 @@ describe('the review before "done"', () => {
     await running.call(REVIEW_TOOL);
     expect(running.review.due()).toBe(findingsPrompt(null));
     expect(findingsPrompt(null)).toContain('partbuddy_view');
+    for (const some of [null, open]) expect(findingsPrompt(some, ' The user has answered already')).toContain('The user has answered already');
     // Rollwagen, 11.12.2026: the foot recesses were removed to clear an overhang finding.
     expect(findingsPrompt(open)).toContain('Never take away a feature');
   });

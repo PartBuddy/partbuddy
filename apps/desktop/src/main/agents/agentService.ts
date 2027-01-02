@@ -434,6 +434,8 @@ export class AgentService implements AgentBackend {
   }
 
   private setStatus(status: AgentStatus): void {
+    // The review belongs to the turn alone: however it ended, the next message builds, and the chip names that model.
+    if (status.state !== 'busy' && this.phase === 'review') this.phase = 'build';
     this.current = {
       ...withoutChoice(status),
       ...choiceStatus(this.models, this.steps()?.[this.phase] ?? this.choice, this.options.choices.get('claude-code')),

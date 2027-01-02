@@ -692,7 +692,7 @@ describe('agent service with a fake Claude Code', { timeout: 20_000 }, () => {
   it('sends a turn that built and ended without the review back once; the user sees one end (review.ts)', async () => {
     const lines: string[] = [];
     const review = new Review((line) => lines.push(line), () => false, true);
-    const { service, events, calls } = setup({}, review);
+    const { service, events, calls, statuses } = setup({}, review);
     await service.refresh();
     review.newTurn();
     await service.send('Make a box');
@@ -704,6 +704,9 @@ describe('agent service with a fake Claude Code', { timeout: 20_000 }, () => {
     // The whole turn's time: both passes of the fake take 12 ms.
     expect(events.find((e) => e.type === 'done')).toMatchObject({ ok: true, durationMs: 24 });
     expect(lines).toEqual(['the assistant ended a changing turn without partbuddy_review; it is sent back once']);
+    // The review's model shows while it works; after the turn the one the next message runs with.
+    expect(statuses).toContainEqual(expect.objectContaining({ state: 'busy', phase: 'review', model: 'haiku' }));
+    await vi.waitFor(() => expect(service.status()).toMatchObject({ state: 'ready', phase: 'build', model: 'opus' }));
     // A question changes nothing: no review, one end.
     review.newTurn();
     await service.send('How many bodies?');
