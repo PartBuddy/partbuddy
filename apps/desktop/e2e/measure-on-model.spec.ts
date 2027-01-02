@@ -36,11 +36,14 @@ const drawnFrom = (page: Page) =>
     const camera = (globalThis as unknown as ViewWindow).document.querySelector('[data-testid="viewport"] canvas')?.__r3f?.().camera;
     return camera ? [...camera.matrixWorld.elements, camera.zoom].map((value) => Math.round(value * 1000) / 1000 + 0) : [];
   });
+/** Where the camera is once it stands: the same three times with frames drawn in between, as a busy runner holds one for longer than the wait. */
 async function arrived(page: Page): Promise<number[]> {
-  for (let last = await drawnFrom(page); ; ) {
-    await page.waitForTimeout(300);
+  for (let last = await drawnFrom(page), same = 0; ; ) {
+    await page.waitForTimeout(200);
+    await page.evaluate('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))');
     const now = await drawnFrom(page);
-    if (JSON.stringify(now) === JSON.stringify(last)) return now;
+    same = JSON.stringify(now) === JSON.stringify(last) ? same + 1 : 0;
+    if (same === 2) return now;
     last = now;
   }
 }
