@@ -7,7 +7,7 @@ import { COMMAND_GROUPS, GROUP_EXCEPTIONS, KNOWN_COMMANDS, KNOWN_COMMANDS_VERSIO
 import { cliBeside, findExecutable, systemEnvironment } from '../src/main/solidcraft/discovery';
 import { HeadlessEngine } from '../src/main/solidcraft/headless';
 import { launchApp, projectTab, showAssistant } from './launch';
-import { cameraOf, cameraSettled, openFaceTool, spotOf } from './view';
+import { cameraOf, cameraSettled, drawnBodies, innerPoints, openFaceTool, spotOf } from './view';
 
 /**
  * The assistant's turn is over. The user's own actions are refused while it works, and since PR 357 its tool's
@@ -2551,8 +2551,9 @@ test('a logo from an SVG file is engraved and built up at a face, a ring keeping
       const field = page.getByTestId('block-y').getByRole('textbox');
       await expect(field).toHaveValue('0');
       const start = '0';
-      const handle = page.getByTestId('block-arrow-y');
-      const turn = Number(/rotate\((-?[\d.e-]+)rad\)/.exec((await handle.locator('div').first().getAttribute('style')) ?? '')?.[1] ?? 0);
+      const handle = page.getByTestId('block-grip-move');
+      // It moves freely over the face: aslant, so it goes across and up.
+      const turn = -Math.PI / 4;
       await handle.hover();
       const arrow = await handle.boundingBox();
       if (!arrow) throw new Error('arrow not visible');
@@ -2563,6 +2564,7 @@ test('a logo from an SVG file is engraved and built up at a face, a ring keeping
       for (let i = 7; i >= 0; i--) await page.mouse.move(x + Math.cos(turn) * 8 * i, y + Math.sin(turn) * 8 * i, { steps: 2 });
       await page.mouse.up();
       await expect(field).toHaveValue(start);
+      await expect(page.getByTestId('block-x').getByRole('textbox')).toHaveValue(start);
     }
     // Two holes either side of the middle: SolidCraft 0.58 refuses a hole whose point lies under the ring built up there
     // (on no face); 10 mm apart, each point is on the face and its head's room still cuts into the ring.
@@ -2578,6 +2580,9 @@ test('a logo from an SVG file is engraved and built up at a face, a ring keeping
     await page.getByTestId('block-y').getByRole('textbox').press('Tab');
     // A text's font: every installed family, each listed in its own face (SolidCraft setting it: the sketched blocks test).
     await openFaceTool(page, 'block-tile-text');
+    // Opened before the fonts are read, the list lacks them and keeps the next click from its button.
+    await expect(page.getByTestId('block-font')).toBeVisible();
+    await expect(page.getByTestId('font-loading')).toHaveCount(0, { timeout: 30_000 });
     // In a low window the form scrolls to the field for the click, and a list closes when the page under it
     // scrolls: click again until it stays open.
     await expect(async () => {
@@ -2622,8 +2627,8 @@ test('a logo from an SVG file is engraved and built up at a face, a ring keeping
     await page.getByTestId('block-width').getByRole('textbox').fill('6');
     await expect(page.getByTestId('block-status')).toHaveAttribute('data-ok', 'true', { timeout: 30_000 });
     // Placed like a logo: across and up from the face's middle, with arrows on the part; "Centre" puts it on the middle.
-    await expect(page.getByTestId('block-arrow-x')).toBeVisible();
-    await expect(page.getByTestId('block-arrow-y')).toBeVisible();
+    await expect(page.getByTestId('block-grip-move')).toBeVisible();
+    await expect(page.getByTestId('block-grip-width')).toContainText('Width 6 mm');
     const across = page.getByTestId('block-x').getByRole('textbox');
     const up = page.getByTestId('block-y').getByRole('textbox');
     const clicked = [await across.inputValue(), await up.inputValue()];
@@ -2635,10 +2640,36 @@ test('a logo from an SVG file is engraved and built up at a face, a ring keeping
     await up.fill(clicked[1] ?? '0');
     await up.press('Tab');
     await expect(page.getByTestId('block-status')).toHaveAttribute('data-ok', 'true', { timeout: 30_000 });
+    // Turned before it is built: typed, by the slider's arrow keys, and by pulling its grip round the middle.
+    const angle = page.getByTestId('block-angle');
+    await angle.getByRole('textbox').fill('-31');
+    await angle.getByRole('slider').focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(angle.getByRole('textbox')).toHaveValue('-30');
+    const turn = page.getByTestId('block-grip-turn');
+    await expect(turn).toContainText('-30°');
+    const at = await turn.boundingBox();
+    if (!at) throw new Error('no grip to turn the logo');
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(at.x + at.width / 2 - 20, at.y + at.height / 2 - 10, { steps: 5 });
+    await page.mouse.up();
+    await expect(angle.getByRole('textbox')).not.toHaveValue('-30');
+    await angle.getByRole('textbox').fill('40');
+    await expect(page.getByTestId('block-status')).toHaveAttribute('data-ok', 'true', { timeout: 30_000 });
+    await expect.poll(() => drawnBodies(page)).toMatchObject({ real: 0 });
     await page.screenshot({ path: test.info().outputPath('block-form-logo.png') });
+    const tried = await innerPoints(page, true);
+    expect(tried.length).toBeGreaterThan(10);
     await page.getByTestId('block-apply').click();
     await showAssistant(page);
     await expect(page.getByText('Logo “badge” engraved')).toBeVisible({ timeout: 30_000 });
+    // Built as the preview stood, turned: the star's ten corners lie where they lay. (The ring's points depend on the mesh's fineness.)
+    await expect.poll(() => drawnBodies(page), { timeout: 30_000 }).toMatchObject({ previews: 0 });
+    await expect.poll(async () => {
+      const built = new Set(await innerPoints(page, false));
+      return tried.filter((point) => built.has(point)).length;
+    }, { timeout: 30_000 }).toBeGreaterThanOrEqual(10);
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
@@ -2749,15 +2780,14 @@ test('a logo in colours becomes a coloured body per fill, inlaid flush in the fa
     await page.getByTestId('block-logo').locator('input[type=file]').setInputFiles(join(__dirname, '..', 'test', 'fixtures', 'svg', 'twemoji-fox.svg'));
     await expect(page.getByTestId('block-logo-name')).toHaveText('twemoji-fox');
     await page.getByTestId('block-width').getByRole('textbox').fill('9');
-    await page.getByTestId('block-mode').getByRole('button').click();
-    await page.getByRole('option', { name: 'Flush in colour' }).click();
+    await page.getByTestId('block-mode-inlay').click();
     await expect(page.getByTestId('block-logo-colours')).toContainText('5 colours');
     // A printer with three filaments: the nearest colours merge, the fox keeps its three biggest.
     await page.getByTestId('block-colours-most').getByRole('button').click();
     await page.getByRole('option', { name: '3', exact: true }).click();
     await expect(page.getByTestId('block-logo-colours')).toContainText('3 colours');
     // Wherever the face was clicked, the fox goes onto its middle.
-    await page.getByTestId('block-centre').click();
+    await page.getByTestId('block-centre-both').click();
     await expect(page.getByTestId('block-status')).toHaveAttribute('data-ok', 'true', { timeout: 30_000 });
     await page.screenshot({ path: test.info().outputPath('logo-colours-form.png') });
     await page.getByTestId('block-apply').click();
@@ -4003,7 +4033,7 @@ test('a hole is placed on its face before it is drilled: across and up from the 
     }, 'the top face and its hole button').toPass({ timeout: 30_000, intervals: [500] });
     // Placed like a block: fields from the face's middle, centre buttons, arrows on the part.
     await expect(page.getByTestId('hole-position')).toBeVisible();
-    await expect(page.getByTestId('hole-arrow-x')).toBeVisible();
+    await expect(page.getByTestId('hole-grip-move')).toBeVisible();
     await page.getByTestId('hole-centre-both').click();
     await expect(page.getByTestId('hole-x').getByRole('textbox')).toHaveValue('0');
     await page.getByTestId('hole-x').getByRole('textbox').fill('4');
@@ -4053,6 +4083,8 @@ test('a flat face takes honeycomb openings through the wall behind it, previewed
     await expect(page.getByTestId('action-size')).toHaveValue('8');
     // Centred, one 8 mm cell fits the box's 20 mm top inside a 3 mm rim; inside 7 mm none does.
     await expect(page.getByTestId('action-status')).toHaveAttribute('data-ok', 'true', { timeout: 60_000 });
+    await page.screenshot({ path: test.info().outputPath('honeycomb-cut.png') });
+    await page.getByTestId('action-whole').click();
     await page.getByTestId('action-rim').fill('7');
     await expect(page.getByTestId('action-status')).toContainText('No whole cell fits', { timeout: 60_000 });
     await page.getByTestId('action-size').fill('4');
@@ -4116,7 +4148,10 @@ for (const [what, words, faces] of [
       await openFaceTool(page, 'action-honeycomb');
       await ready();
       await page.screenshot({ path: test.info().outputPath('honeycomb.png') });
+      // Cut cells keep an even rim; one wider than the face has room for is refused in words, whole cells or not.
       await page.getByTestId('action-rim').fill('40');
+      await expect(page.getByTestId('action-status')).toContainText('no even rim', { timeout: 60_000 });
+      await page.getByTestId('action-whole').click();
       await expect(page.getByTestId('action-status')).toContainText('No whole cell fits', { timeout: 60_000 });
       await page.getByTestId('action-rim').fill('2');
       await page.getByTestId('action-size').fill('0.5');
@@ -4126,6 +4161,8 @@ for (const [what, words, faces] of [
       await page.getByTestId('action-web').fill('2.5');
       await page.getByTestId('action-deep').click();
       await expect(page.getByTestId('action-depth')).toHaveValue('1.5');
+      await ready();
+      await page.getByTestId('action-cut').click();
       await ready();
       await page.screenshot({ path: test.info().outputPath('honeycomb-changed.png') });
       const revision = await page.getByTestId('viewer').getAttribute('data-revision');
@@ -5610,6 +5647,8 @@ test('the form puts text and a logo on a round wall: only those two are offered,
     await page.getByTestId('block-logo').locator('input[type=file]').setInputFiles({ name: 'ring.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(ring) });
     await expect(page.getByTestId('block-logo-name')).toHaveText('ring');
     await page.getByTestId('block-width').getByRole('textbox').fill('12');
+    await page.getByTestId('block-angle').getByRole('textbox').fill('30');
+    await expect(page.getByTestId('block-grip-turn')).toContainText('30°');
     await expect(page.getByTestId('block-status')).toHaveAttribute('data-ok', 'true', { timeout: 60_000 });
     await page.getByTestId('block-apply').click();
     await expect(page.getByTestId('step-text').and(page.getByText(/^Logo “ring”/))).toBeVisible({ timeout: 30_000 });
@@ -6092,7 +6131,7 @@ test('a drawing adjusted in the form is built as adjusted, engraved and flush in
     await turnEnded(page);
     await projectTab(page, 'timeline');
     await page.getByTestId('timeline-feature').first().waitFor();
-    const place = async (mode: 'Engrave' | 'Flush in colour') => {
+    const place = async (mode: 'deboss' | 'inlay') => {
       // Read anew each time: in a window as small as the runner's the assistant takes its width from the view.
       const box = await page.getByTestId('viewport').boundingBox();
       if (!box) throw new Error('viewport not visible');
@@ -6109,6 +6148,7 @@ test('a drawing adjusted in the form is built as adjusted, engraved and flush in
       await page.getByTestId('block-width').getByRole('textbox').press('Tab');
 
       // Adjusted: the last square deleted, the ragged dot smoothed.
+      await page.getByTestId('block-logo-more-button').click();
       await page.getByTestId('block-logo-adjust').click();
       const stage = page.getByTestId('editor-stage');
       await expect(stage).toBeFocused();
@@ -6121,9 +6161,8 @@ test('a drawing adjusted in the form is built as adjusted, engraved and flush in
       await page.getByTestId('editor-apply').click();
       await expect(page.getByTestId('drawing-editor')).toHaveCount(0);
 
-      await page.getByTestId('block-mode').getByRole('button').click();
-      await page.getByRole('option', { name: mode }).click();
-      await page.getByTestId('block-centre').click();
+      await page.getByTestId(`block-mode-${mode}`).click();
+      await page.getByTestId('block-centre-both').click();
       await expect(page.getByTestId('block-status')).toHaveAttribute('data-ok', 'true', { timeout: 30_000 });
       const depth = Number((await page.getByTestId('block-depth').getByRole('textbox').inputValue()).replace(/[^\d.]/g, ''));
       await page.getByTestId('block-apply').click();
@@ -6134,14 +6173,14 @@ test('a drawing adjusted in the form is built as adjusted, engraved and flush in
     const unit = 12 / 50;
     const area = (100 + Math.PI * 25) * unit * unit;
 
-    const engraved = await place('Engrave');
+    const engraved = await place('deboss');
     const cut = (await measure(1)).find((body) => body.name === 'Body1');
     expect(cut?.volume_mm3).toBeCloseTo(4000 - area * engraved, 0);
 
     await page.getByRole('button', { name: 'Undo' }).click();
     expect((await measure(2)).find((body) => body.name === 'Body1')?.volume_mm3).toBeCloseTo(4000, 1);
 
-    const inlaid = await place('Flush in colour');
+    const inlaid = await place('inlay');
     const bodies = await measure(3);
     const volume = (start: string) => bodies.filter((body) => body.name.startsWith(start)).reduce((sum, body) => sum + body.volume_mm3, 0);
     expect(bodies).toHaveLength(3);

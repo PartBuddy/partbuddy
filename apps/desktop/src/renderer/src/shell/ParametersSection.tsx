@@ -60,7 +60,11 @@ function ParameterRow({ parameter, body, busy, level, width }: { parameter: Desi
 
   // Typing tries the value in SolidCraft: the ghost shows the part, a refusal shows why.
   useEffect(() => {
-    if (!changed || busy) return;
+    if (!changed || busy) {
+      // Back at the value it has: the preview of another one goes.
+      if (editing && !busy) setGhost(null);
+      return;
+    }
     const id = ++latest.current;
     const tried = text;
     const timer = setTimeout(() => {
@@ -78,8 +82,10 @@ function ParameterRow({ parameter, body, busy, level, width }: { parameter: Desi
     }, PREVIEW_DELAY_MS);
     return () => {
       clearTimeout(timer);
+      // An answer still on its way is for a value no longer in the field.
+      latest.current += 1;
     };
-  }, [changed, busy, text, value, parameter.name, body, setGhost]);
+  }, [editing, changed, busy, text, value, parameter.name, body, setGhost]);
 
   const reset = () => {
     latest.current++;

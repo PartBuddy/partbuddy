@@ -20,7 +20,7 @@ const CHECK_DELAY_MS = 300;
  * (AS-228, UI 2027 A15b), a button to take that width and, where the caller can show a picture, one to see the
  * places marked.
  */
-export function DrawingDetailNote({ drawing, width, build, onWiden, onShow }: { drawing: Drawing | null; width: number; build?: DetailBuild; onWiden: (width: number) => void; onShow?: (png: Uint8Array) => void }) {
+export function DrawingDetailNote({ drawing, width, build, most, onWiden, onShow }: { drawing: Drawing | null; width: number; build?: DetailBuild; /** The widest it may get: a width past it is not offered. */ most?: number; onWiden: (width: number) => void; onShow?: (png: Uint8Array) => void }) {
   const { t } = useTranslation();
   const nozzle = useStudio((s) => s.print?.printer.nozzle ?? 0.4);
   // The last check with its drawing: while the width is typed it stays up, another drawing hides it.
@@ -59,9 +59,11 @@ export function DrawingDetailNote({ drawing, width, build, onWiden, onShow }: { 
       </p>
       {coarseNote}
       <div className="flex flex-wrap gap-1">
-        <AriaButton onPress={() => onWiden(detail.fineFrom)} className={buttonClass('secondary', 'sm')} data-testid="drawing-detail-widen">
-          {t('drawingDetail.widen', { width: detail.fineFrom })}
-        </AriaButton>
+        {most !== undefined && detail.fineFrom > most ? null : (
+          <AriaButton onPress={() => onWiden(detail.fineFrom)} className={buttonClass('secondary', 'sm')} data-testid="drawing-detail-widen">
+            {t('drawingDetail.widen', { width: detail.fineFrom })}
+          </AriaButton>
+        )}
         {onShow ? (
           <AriaButton
             onPress={() => {

@@ -4,6 +4,7 @@ import { limitOf, refusalKind, refusalText } from '../src/renderer/src/viewer/re
 import de from '../src/renderer/src/i18n/de.json';
 import en from '../src/renderer/src/i18n/en.json';
 import { PRINT_LIMIT, blockLimit, limitRefusal, type FeatureBlock } from '../src/shared/blocks';
+import { NO_EVEN_RIM } from '../src/shared/contract';
 
 describe('SolidCraft refusals in words (audit B-01)', () => {
   it('sorts known kernel messages into kinds with a sentence of their own', () => {
@@ -16,6 +17,8 @@ describe('SolidCraft refusals in words (audit B-01)', () => {
     expect(refusalKind('invalid input: cell grid: no cell fits inside the profiles')).toBe('noCell');
     expect(refusalKind('cell grid: the field reaches 90000 lattice cells, more than the 50000 allowed: use larger cells or a smaller field')).toBe('manyCells');
     expect(refusalKind('invalid input: 4210 cells, more than the 1000 a cell grid cuts in one operation')).toBe('manyCells');
+    // The sketch of an even rim would otherwise read as a wall thickness, by its word offset.
+    expect(refusalKind(`${NO_EVEN_RIM}: offset: the curves vanish at this distance`)).toBe('noRim');
     // SolidCraft 0.48.1 on a text centred 1.9 mm from the edge of its face (contract test F1, 2026-11-24).
     const off = 'invalid input: emboss: the text is not fitting the selected target face. Either scale the face up or the text down (profile 2 of 2 lies off it)';
     expect(refusalKind(off)).toBe('offFace');
@@ -44,7 +47,7 @@ describe('a print limit of a form block in the interface language (third review 
   });
 
   it('has a sentence for every reason in both languages, with the same placeholders', () => {
-    const reasons = ['stroke', 'strokeBold', 'lipWall', 'grooveWall', 'armWall', 'catch', 'layer', 'screw', 'nutFlats', 'nutCorners', 'nutHeight', 'strain'];
+    const reasons = ['stroke', 'strokeBold', 'lipWall', 'grooveWall', 'armWall', 'catch', 'layer', 'screw', 'nutFlats', 'nutCorners', 'nutHeight', 'headWall', 'strain'];
     const placeholders = (text: string) => [...text.matchAll(/\{(\w+)/g)].map((match) => match[1]).sort();
     for (const reason of reasons) {
       const [english, german] = [(en.blocks.limit as Record<string, string>)[reason] ?? '', (de.blocks.limit as Record<string, string>)[reason] ?? ''];

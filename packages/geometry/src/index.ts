@@ -64,7 +64,7 @@ export {
   type WallThickness,
 } from './printCheck';
 export { buildRenderMesh, renderMeshTransferables, type RenderMesh } from './renderMesh';
-export { FACE_TAG_NAMESPACE, parseTagged3mf, type TaggedMesh } from './tagged3mf';
+export { FACE_TAG_NAMESPACE, parseTagged3mf, parseTagged3mfBodies, type TaggedMesh } from './tagged3mf';
 export { movedModel } from './movedModel';
 export { buildViewerModel, disposeViewerModel, type ViewerModel } from './viewerModel';
 export {

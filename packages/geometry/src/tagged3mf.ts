@@ -18,6 +18,7 @@ export interface TaggedMesh {
 
 const MODEL_PATH = '3D/3dmodel.model';
 const objectPattern = /<object\b[^>]*\bname="([^"]*)"[^>]*\bft:faces="(\d+)"[^>]*>/;
+const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&apos;': "'" };
 const attributePattern = /([\w:]+)\s*=\s*"([^"]*)"/g;
 
 /** An element of the mesh: SolidCraft's way of writing it (`usual`, read at once) and any other (`any`, read attribute by attribute). */
@@ -77,9 +78,14 @@ const IDENTITY = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];
 /**
  * Parses a face-tagged 3MF written by SolidCraft (`file.export {format: "3mf-tagged"}`).
  * three.js' 3MFLoader ignores foreign namespaces, so the face tags need this parser (ADR 0004).
- * Supports one mesh object per file, which is what a single-body export produces.
+ * The first body of the file, which is the only one of a single-body export.
  */
 export function parseTagged3mf(data: Uint8Array): TaggedMesh {
+  return parseTagged3mfBodies(data)[0];
+}
+
+/** Every body of a face-tagged 3MF, each with its own vertices; never an empty list. */
+export function parseTagged3mfBodies(data: Uint8Array): [TaggedMesh, ...TaggedMesh[]] {
   const files = unzipSync(data, { filter: (file) => file.name === MODEL_PATH });
   const model = files[MODEL_PATH];
   if (!model) throw new Error(`3MF package has no ${MODEL_PATH}`);
@@ -88,8 +94,6 @@ export function parseTagged3mf(data: Uint8Array): TaggedMesh {
   if (!xml.includes(`xmlns:ft="${FACE_TAG_NAMESPACE}"`)) {
     throw new Error('3MF is not face-tagged (unknown or missing ft namespace)');
   }
-  const object = objectPattern.exec(xml);
-  if (!object) throw new Error('3MF has no face-tagged mesh object');
   // The checks measure in millimetres, in the design's frame: another unit or a moved build item fails (audit D30).
   const unit = attributesOf(/<model\b([^>]*)>/.exec(xml)?.[1] ?? '').get('unit') ?? 'millimeter';
   if (unit !== 'millimeter') throw new Error(`3MF unit is ${unit}, not millimeter`);
@@ -100,6 +104,17 @@ export function parseTagged3mf(data: Uint8Array): TaggedMesh {
     if (matrix.length !== 12 || matrix.some((value, i) => !(Math.abs(value - (IDENTITY[i] ?? 0)) < 1e-9))) throw new Error('3MF build item carries a transform');
   }
 
+  // Each object from its opening tag to the next one's.
+  const starts = [...xml.matchAll(/<object\b/g)].map((match) => match.index);
+  const [first, ...rest] = starts.flatMap((start, i) => meshOf(xml.slice(start, starts[i + 1])) ?? []);
+  if (!first) throw new Error('3MF has no face-tagged mesh object');
+  return [first, ...rest];
+}
+
+/** One object of the file; null when its faces are not tagged. */
+function meshOf(xml: string): TaggedMesh | null {
+  const object = objectPattern.exec(xml);
+  if (!object) return null;
   const coordinates = valuesOf(xml, VERTEX);
   const tagged = valuesOf(xml, TRIANGLE);
   const corners = tagged.filter((_, i) => i % 4 !== 3);
@@ -115,7 +130,7 @@ export function parseTagged3mf(data: Uint8Array): TaggedMesh {
   }
 
   return {
-    name: object[1] ?? '',
+    name: (object[1] ?? '').replace(/&(?:amp|lt|gt|quot|apos);/g, (entity) => ENTITIES[entity] ?? entity),
     faceCount,
     positions: Float64Array.from(coordinates),
     indices: Uint32Array.from(corners),

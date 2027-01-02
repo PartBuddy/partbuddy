@@ -43,6 +43,37 @@ export async function cameraOf(page: Page): Promise<{ position: Vec3; target: Ve
   });
 }
 
+/** The drawn points (to 0.01 mm) of the previews or the real bodies that lie strictly inside the body's own box, such as a logo's floor. */
+export async function innerPoints(page: Page, previews: boolean): Promise<string[]> {
+  return page.evaluate((wanted) => {
+    interface Drawn { userData: { body?: number }; material?: { visible: boolean }; geometry?: { getAttribute(name: string): { array: ArrayLike<number> } } }
+    const browser = globalThis as unknown as { document: { querySelector(selector: string): { __r3f?: () => { scene: { traverse(visit: (object: Drawn) => void): void } } } | null } };
+    const points = new Set<string>();
+    browser.document.querySelector('[data-testid="viewport"] canvas')?.__r3f?.().scene.traverse(({ userData, material, geometry }) => {
+      if (userData.body === undefined || !material?.visible || userData.body < 0 !== wanted || !geometry) return;
+      const { array } = geometry.getAttribute('position');
+      const all = Array.from({ length: array.length / 3 }, (_, i) => [0, 1, 2].map((k) => array[i * 3 + k] ?? 0));
+      const [low, high] = [Math.min, Math.max].map((end) => [0, 1, 2].map((k) => all.reduce((best, at) => end(best, at[k] ?? 0), all[0]?.[k] ?? 0)));
+      for (const at of all) if (at.every((value, k) => value > (low?.[k] ?? 0) + 0.01 && value < (high?.[k] ?? 0) - 0.01)) points.add(at.map((value) => (Math.round(value * 100) / 100 + 0).toFixed(2)).join());
+    });
+    return [...points];
+  }, previews);
+}
+
+/** What the 3D view draws of the bodies: the real ones, and the previews standing in their place. */
+export async function drawnBodies(page: Page): Promise<{ real: number; previews: number }> {
+  return page.evaluate(() => {
+    interface Drawn { userData: { body?: number }; material?: { visible: boolean } }
+    const browser = globalThis as unknown as { document: { querySelector(selector: string): { __r3f?: () => { scene: { traverse(visit: (object: Drawn) => void): void } } } | null } };
+    const count = { real: 0, previews: 0 };
+    browser.document.querySelector('[data-testid="viewport"] canvas')?.__r3f?.().scene.traverse(({ userData, material }) => {
+      if (userData.body === undefined || !material?.visible) return;
+      count[userData.body < 0 ? 'previews' : 'real'] += 1;
+    });
+    return count;
+  });
+}
+
 /** Where a place of the model stands on the page, to click it. */
 export async function spotOf(page: Page, place: Vec3): Promise<Vec2> {
   const spot = await page.evaluate((at) => {

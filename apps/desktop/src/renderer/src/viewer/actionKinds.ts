@@ -7,8 +7,8 @@ import type { DesignAction, PartPrint } from '../../../shared/contract';
 import { lineWidth, snapSize, type FitPrinter } from '../../../shared/designFit';
 import type { BodyModel, Pick } from '../state/store';
 
-/** The actions at a selection; a move comes from the handle (MoveHandle). */
-export type ActionKind = Exclude<DesignAction['action'], 'move'>;
+/** The actions at a selection; a move comes from the handle (MoveHandle); a pattern of openings is offered as its two best known shapes. */
+export type ActionKind = Exclude<DesignAction['action'], 'move' | 'openings'> | 'honeycomb' | 'voronoi';
 
 type Vec3 = [number, number, number];
 

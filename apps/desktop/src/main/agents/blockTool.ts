@@ -1,6 +1,6 @@
 import { BRIDGE_SPAN, minimumFloor, minimumWall } from '@partbuddy/geometry';
 
-import { BLOCK_SIZES, DEFAULT_PRINTER, nutCorners, nutTrapOpensDown, nutFlatsOfFit, ENTRY_CHAMFER, INSERT, ON_FACE, blockLimit, bossFillet, roundText, limitSaid, raisedBlock, rootOutcome, rootSteps, snapRoot, SNAP_ROOT_NAME, TEXT_STROKE, cutsThrough, strokesKnown, defaultBlock, hasSize, needsNormal, sizesOf, snapStrain, stepsOf, tapDrill, textDepth, textStroke, throughReach, throughTrial, throughWall, type BlockSize, type FeatureBlock } from '../../shared/blocks';
+import { BLOCK_SIZES, DEFAULT_PRINTER, nutCorners, nutTrapOpensDown, nutFlatsOfFit, ENTRY_CHAMFER, INSERT, ON_FACE, blockLimit, bossFillet, headLimit, roundText, limitSaid, raisedBlock, rootOutcome, rootSteps, snapRoot, SNAP_ROOT_NAME, TEXT_STROKE, cutsThrough, strokesKnown, defaultBlock, hasSize, needsNormal, sizesOf, snapStrain, stepsOf, tapDrill, textDepth, textStroke, throughReach, throughTrial, throughWall, type BlockSize, type FeatureBlock } from '../../shared/blocks';
 import { featureBlockSchema } from '../../shared/contract';
 import type { FitPrinter } from '../../shared/designFit';
 import { CLEARANCE, NUT, NUT_DIN_FLATS, THREAD_ALLOWANCE, headRoom, pilotHole, printedThread, screwDiameter } from '../../shared/screwSizes';
@@ -1148,6 +1148,10 @@ export function withBlockTool(upstream: UpstreamTools, keepFace: (body: string, 
             isError: true,
           };
         }
+        // The head of a cap screw needs a floor at every hole of the row.
+        const walls = tried?.wall.filter((value) => value !== null) ?? [];
+        const headless = block && walls.length > 0 ? headLimit(block, Math.min(...walls), fit) : null;
+        if (headless) return { content: [{ type: 'text', text: `Not built: ${limitSaid(headless)}` }], isError: true };
         // A groove takes its width and gap out of the rim: what stays beside it must still print (audit N-bloecke-5).
         let rim: number | undefined;
         if (block?.block === 'lip') {

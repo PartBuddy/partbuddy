@@ -94,6 +94,8 @@ export interface DimensionHandle {
   outline?: Vec3[];
   /** A cylinder's axis: its arrow runs across the cylinder on screen (`acrossView`). */
   axis?: Vec3;
+  /** What a drag snaps to, mm; 1 when absent. */
+  step?: number;
 }
 
 function unit(v: Vec3): Vec3 | null {
@@ -235,16 +237,69 @@ export function gripShift(foot: Px, along: Px, outline: Px[], grip: number, room
   return { x: clamp(foot.x + shift.x, view.width) + shift.x, y: clamp(foot.y + shift.y, view.height) + shift.y };
 }
 
+/** Least way between the middles of two grips, and of a grip and what it changes, in px: a disc of 28 with its ring, and a gap. */
+export const GRIPS_APART_PX = 42;
+
+/**
+ * Where a grip at `at` goes so it stands clear of `others` (the middle of what it changes, the grips set before it):
+ * on along `way`, on screen, until the last of them is far enough away.
+ */
+export function clearOf(at: Px, way: Px, others: readonly Px[], apart = GRIPS_APART_PX): Px {
+  const length = Math.hypot(way.x, way.y);
+  const u = length < 1e-6 ? { x: 1, y: 0 } : { x: way.x / length, y: way.y / length };
+  let on = 0;
+  // Each step leaves one of them behind for good, so as many rounds as there are others will do.
+  for (let round = 0; round <= others.length; round += 1) {
+    const near = others.find((other) => Math.hypot(at.x + u.x * on - other.x, at.y + u.y * on - other.y) < apart - 1e-3);
+    if (!near) break;
+    const [dx, dy] = [at.x - near.x, at.y - near.y];
+    const along = dx * u.x + dy * u.y;
+    on = -along + Math.sqrt(Math.max(0, along * along - (dx * dx + dy * dy - apart * apart)));
+  }
+  return { x: at.x + u.x * on, y: at.y + u.y * on };
+}
+
+/** The pointer's way from a turn's middle in the face's own across and up, as 1 mm of each lands on screen; null where the face is seen edge-on. */
+function onFace(across: Px, up: Px, at: Px): Px | null {
+  const area = across.x * up.y - across.y * up.x;
+  if (Math.abs(area) < 0.05 * Math.hypot(across.x, across.y) * Math.hypot(up.x, up.y) || area === 0) return null;
+  return { x: (at.x * up.y - at.y * up.x) / area, y: (across.x * at.y - across.y * at.x) / area };
+}
+
+/**
+ * The angle a grip pulled round its middle gives, −180 to 180 degrees: `from` and `to` are the pointer from that middle on
+ * screen, at the press and now; in whole degrees, in tenths with `fine`. Null where the face is seen edge-on.
+ */
+export function turnedOnFace(base: number, across: Px, up: Px, from: Px, to: Px, fine: boolean): number | null {
+  const [a, b] = [onFace(across, up, from), onFace(across, up, to)];
+  if (!a || !b || Math.hypot(b.x, b.y) < 1e-9) return null;
+  const grid = fine ? 0.1 : 1;
+  const angle = Math.round((base + ((Math.atan2(b.y, b.x) - Math.atan2(a.y, a.x)) * 180) / Math.PI) / grid) * grid;
+  return Math.round((((((angle + 180) % 360) + 360) % 360) - 180) * 1000) / 1000 || 0;
+}
+
+/**
+ * Where a free pull over the face leads: the pointer's way on screen taken apart into the face's across and up, as 1 mm of
+ * each lands there, to whole mm (tenths with `fine`), an axis pulled less than half a step staying as it was; null where the face is seen edge-on and the two fall together.
+ */
+export function movedOnFace(base: readonly [number, number], across: Px, up: Px, moved: Px, fine: boolean): [number, number] | null {
+  const way = onFace(across, up, moved);
+  if (!way) return null;
+  const grid = fine ? 0.1 : 1;
+  const on = (start: number, way: number) => (Math.abs(way) < grid / 2 ? start : Math.round(Math.round((start + way) / grid) * grid * 1000) / 1000 || 0);
+  return [on(base[0], way.x), on(base[1], way.y)];
+}
+
 /**
  * The value a drag gives: the pointer's movement on screen along the arrow as projected there
- * (`step` is where 1 mm along the arrow lands, from its foot), in whole mm or tenths with `fine`.
+ * (`step` is where 1 mm along the arrow lands, from its foot), in whole mm (or the handle's own step) or tenths with `fine`.
  */
 export function draggedValue(base: number, handle: DimensionHandle, step: { x: number; y: number }, moved: { x: number; y: number }, fine: boolean): number | null {
   const pixels = step.x * step.x + step.y * step.y;
   // An arrow that points at the camera has no direction on screen to drag along.
   if (pixels < 0.25) return null;
   const mm = (moved.x * step.x + moved.y * step.y) / pixels;
-  const grid = fine ? 0.1 : 1;
+  const grid = fine ? 0.1 : (handle.step ?? 1);
   const value = Math.round((base + mm * handle.perMm) / grid) * grid;
   return value > 0 || handle.signed ? Math.round(value * 1000) / 1000 || 0 : null;
 }

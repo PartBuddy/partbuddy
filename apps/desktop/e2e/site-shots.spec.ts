@@ -788,14 +788,14 @@ test('website pictures', async () => {
       await pickFace(page, PLATE_FRONT);
       await openForm('block-tile-logo', 'block-logo');
       await page.getByTestId('block-logo').locator('input[type=file]').setInputFiles(fox);
-      await page.getByTestId('block-mode').getByRole('button').click();
-      await page.getByRole('option', { name: 'Flush in colour' }).click();
+      await page.getByTestId('block-mode-inlay').click();
       await page.getByTestId('block-width').getByRole('textbox').fill(String(width));
       await page.getByTestId('block-width').getByRole('textbox').press('Tab');
     };
     await step('svg-editor', async () => {
       // Small enough that some of its parts are too fine for a 0.4 mm nozzle.
       await foxForm(20);
+      await page.getByTestId('block-logo-more-button').click();
       await page.getByTestId('block-logo-adjust').click();
       const editor = page.getByTestId('drawing-editor');
       await expect(editor.getByTestId('editor-marks')).toBeAttached({ timeout: 30_000 });
@@ -813,7 +813,7 @@ test('website pictures', async () => {
     });
     await step('logo', async () => {
       await foxForm(44);
-      await page.getByTestId('block-centre').click();
+      await page.getByTestId('block-centre-both').click();
       await expect(page.getByTestId('block-status')).toHaveAttribute('data-ok', 'true', { timeout: 180_000 });
       await page.getByTestId('block-apply').click();
       await expect(page.getByTestId('step-text').and(page.getByText(/^Logo “Fox”/)).first()).toBeVisible({ timeout: 60_000 });

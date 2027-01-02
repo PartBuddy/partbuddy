@@ -1,15 +1,19 @@
 import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { rootOutcome, rootSteps, cutsThrough, roundLogo, roundText, splitPieceSteps, stepsOf, throughReach, throughTrial, type FeatureBlock } from '../../shared/blocks';
-import type { ClearanceResult, DesignAction, JointSweep, JointSweepResult, MeasureItem, MeasureResult, VideoSave, WallResult } from '../../shared/contract';
+import { worldPlaneOf } from '@partbuddy/geometry';
+
+import { rootOutcome, rootSteps, cutsThrough, roundLogo, roundText, splitPieceSteps, stepsOf, throughReach, throughTrial, throughWall, type FeatureBlock } from '../../shared/blocks';
+import { NO_EVEN_RIM, type ClearanceResult, type DesignAction, type JointSweep, type JointSweepResult, type MeasureItem, type MeasureResult, type VideoSave, type WallResult } from '../../shared/contract';
 
 /** A motion study for a GIF, as the joint panel builds it (jointPose.ts gifStudy). */
 export type GifStudy = NonNullable<VideoSave['gif']>;
+import { inPlane, type SketchPlane } from '../../shared/drawingPlacement';
 import { EXPORT_QUALITY } from '../../shared/exportQuality';
 import type { restMoves } from '../../shared/printPose';
 import type { ToolPrinter } from '../../shared/toolFit';
 import { LIP, snapHold } from '../../shared/mechanisms';
+import { fieldPoints } from './evenRim';
 import type { ControlRequester } from './mirror';
 
 /**
@@ -98,22 +102,21 @@ export function commandOf(action: DesignAction): Step {
       return { command: 'solid.split_body', params: { body, tool: { body: action.tool, point: action.points[1] }, tool_sheet: 'body' } };
     case 'patternCircular':
       return { command: 'solid.pattern.circular', params: { bodies: [body], axis: { face: action.points[0] }, count: action.count, join: true } };
-    case 'honeycomb':
-    case 'voronoi':
-      // Whole cells only (run headless with SolidCraft 0.58.0 on 2026-12-12: a shelled box's 2 mm wall stayed closed).
+    case 'openings':
+      // Whole cells (run headless with SolidCraft 0.58.0 on 2026-12-12: a shelled box's 2 mm wall stayed closed).
       // On the sketch alternativesOf makes on the face first: the last one, which cell_grid takes without `sketch`.
       return {
         command: 'solid.cell_grid',
         params: {
-          shape: action.action === 'honeycomb' ? 'hexagon' : 'voronoi',
+          shape: action.shape,
           size: mm(action.size),
           web: mm(action.web),
           depth: mm(action.depth),
           direction: 'negative',
-          clip: 'whole',
-          margin: mm(action.rim),
+          // Cut cells end at the field's edge, which evenRimSteps drew the rim's width inside the outline.
+          ...(action.whole ? { clip: 'whole', margin: mm(action.rim) } : { clip: 'free' }),
           anchor: action.anchor,
-          ...(action.action === 'voronoi' ? { seed: action.seed } : {}),
+          ...(action.shape === 'voronoi' ? { seed: action.seed } : {}),
           targets: [body],
         },
       };
@@ -233,6 +236,31 @@ export function placed(listing: unknown, body: string): { id?: unknown; name: st
   return null;
 }
 
+type Openings = Extract<DesignAction, { action: 'openings' }>;
+const sketchOn = (action: Openings): Step => ({ command: 'sketch.create', params: { plane: { face: action.points[0] } } });
+const SKETCH_DONE: Step = { command: 'sketch.finish', params: {} };
+
+/**
+ * A pattern of openings cut to an even rim: the face's outline drawn again the rim's width inside it, holes that much wider,
+ * and the first outline left as construction, so the cells fill what lies between. `sketch` is the sketch.inspect answer of
+ * the face's own sketch, `field` a point in each part of it (fieldPoints). The picked point lies on the face, so it is on the rim's side of every loop.
+ */
+export function evenRimSteps(action: Openings, sketch: unknown, field: readonly [number, number][]): Step[] {
+  const curves = ((sketch as { curves?: { id?: unknown }[] } | undefined)?.curves ?? []).map((curve) => curve.id);
+  const plane = worldPlaneOf(sketch) as SketchPlane | null;
+  const [picked] = action.points;
+  if (curves.length === 0 || !plane || !picked) throw new Error(`${NO_EVEN_RIM}: SolidCraft gave no outline of the face`);
+  if (field.length === 0) throw new Error(`${NO_EVEN_RIM}: nowhere ${mm(action.rim)} from the edge`);
+  const grid = commandOf(action);
+  return [
+    sketchOn(action),
+    { command: 'sketch.offset', params: { curves, distance: mm(action.rim), side: inPlane(plane, picked) } },
+    { command: 'sketch.construction', params: { curves, value: true } },
+    SKETCH_DONE,
+    { ...grid, params: { ...grid.params, profiles: field.map((point) => ({ point })) } },
+  ];
+}
+
 interface BatchReply {
   results?: unknown[];
   failed?: { index: number; command: string; error: string };
@@ -246,8 +274,8 @@ interface BatchReply {
  */
 export function alternativesOf(action: DesignAction): Step[][] {
   // The sketch on the face takes its outline, holes as keep-outs; a second sketch.project of it is refused.
-  if (action.action === 'honeycomb' || action.action === 'voronoi') {
-    return [[{ command: 'sketch.create', params: { plane: { face: action.points[0] } } }, { command: 'sketch.finish', params: {} }, commandOf(action)]];
+  if (action.action === 'openings') {
+    return [[sketchOn(action), SKETCH_DONE, commandOf(action)]];
   }
   if (action.action === 'combineSplit' && !action.keep) return [[commandOf(action), { command: 'solid.remove', params: { bodies: [action.tool] } }]];
   if (action.action !== 'extrude') return [[commandOf(action)]];
@@ -378,13 +406,13 @@ export function sheetNotes(lines: readonly string[], german: boolean): string[] 
 /**
  * SolidCraft's warning that something went beside the part, or null: it builds such a logo, but the engraving cuts nothing
  * or a raised piece hangs loose in the air (0.77.0, 2026-12-30). So do copies of a pocket, hole or boss that fall outside
- * their body. Of a drawing only its own extrusion counts: a logo in colours
+ * their body, and a pattern of openings beside it. Of a drawing only its own extrusion counts: a logo in colours
  * cuts its pocket a fill at a time, and a fill lying on another one finds its place cut already.
  * shortcut: a logo in colours beside the part is not noticed (its bodies are new ones); compare their boxes with the face if that turns up.
  */
 export function missedPart(steps: readonly Step[], results: readonly unknown[] | undefined): string | null {
   const drawing = steps.some((step) => step.command === 'sketch.insert_svg');
-  const warnings = (results ?? []).filter((_, i) => (drawing && steps[i]?.command === 'solid.extrude') || steps[i]?.command.startsWith('solid.pattern.')).map((result) => (result as { warning?: unknown } | null | undefined)?.warning);
+  const warnings = (results ?? []).filter((_, i) => (drawing && steps[i]?.command === 'solid.extrude') || steps[i]?.command.startsWith('solid.pattern.') || steps[i]?.command === 'solid.cell_grid').map((result) => (result as { warning?: unknown } | null | undefined)?.warning);
   return warnings.find((warning): warning is string => typeof warning === 'string' && /removes no material|piece doesn't touch|cop(y|ies) falls? outside/.test(warning))?.slice(0, 300) ?? null;
 }
 
@@ -422,6 +450,27 @@ export class ActionService {
     return at === commands.length ? { results } : { results, failed: { ...reply.failed, index: at } };
   }
 
+  /** What an action may be built as (alternativesOf); cells cut to an even rim need the face's outline read first. */
+  private async waysOf(action: DesignAction): Promise<Step[][]> {
+    if (action.action !== 'openings') return alternativesOf(action);
+    // A pattern sketches, so the body's component is active around it (inComponentOf); listed once for all the trials.
+    const [listing] = await this.run([{ command: 'component.list', params: {} }]);
+    const placed = (steps: Step[]) => activated(listing, action.body, steps);
+    if (action.whole) return alternativesOf(action).map(placed);
+    const look = placed([sketchOn(action), { command: 'sketch.inspect', params: {} }]);
+    const read = await this.batch([...look, UNDO_ALL], true);
+    if (read.failed?.index !== look.length) throw new Error(`SolidCraft refused it: ${read.failed?.error ?? 'the outline of the face was not taken back'}`);
+    const sketch = read.results?.[look.findIndex((step) => step.command === 'sketch.inspect')];
+    const field = fieldPoints(sketch, action.rim);
+    const steps = (points: [number, number][]) => placed(evenRimSteps(action, sketch, points));
+    // Two parts of the look-over can hang together by a neck finer than it: SolidCraft then refuses the second point.
+    const twice = async (points: [number, number][]) => /pick the same profile/.test((await this.batch([...steps(points), UNDO_ALL], true)).failed?.error ?? '');
+    if (field.length < 2 || !(await twice(field))) return [steps(field)];
+    const apart: [number, number][] = [];
+    for (const point of field) if (!(await twice([...apart, point]))) apart.push(point);
+    return [steps(apart)];
+  }
+
   /** Builds the action on trial and exports the body for the ghost; SolidCraft's refusal comes back as text. */
   async preview(action: DesignAction): Promise<ActionPreview> {
     if (action.action === 'combineSplit') {
@@ -430,7 +479,8 @@ export class ActionService {
       const made = (tried?.[0] as { created_bodies?: unknown } | undefined)?.created_bodies;
       return this.previewFirst(alternativesOf(action), [action.body, ...(Array.isArray(made) ? made.filter((piece): piece is string => typeof piece === 'string') : [])]);
     }
-    if (action.action !== 'mirrorCopy') return this.previewFirst(alternativesOf(action), action.body);
+    // Aligned, the second body moves, not the one it goes to.
+    if (action.action !== 'mirrorCopy') return this.previewFirst(await this.waysOf(action), action.action === 'alignFace' ? action.tool : action.body);
     // The copy is a body of its own: the ghost shows it by the name SolidCraft will give it.
     const [inspect] = await this.run([{ command: 'document.inspect', params: {} }]);
     const names = ((inspect as { bodies?: { name?: unknown }[] } | undefined)?.bodies ?? []).map((body) => body.name);
@@ -448,17 +498,28 @@ export class ActionService {
   }
 
   /** Builds commands on trial and exports the body for the ghost (actions, function blocks F1). */
-  async previewSteps(steps: Step[], body: string | string[]): Promise<ActionPreview> {
+  async previewSteps(steps: Step[], body: string | string[], again = false): Promise<ActionPreview> {
     const file = join(this.cacheDir, `action-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.3mf`);
     try {
       const reply = await this.batch(
         [...steps, { command: 'file.export', params: { path: file, format: '3mf-tagged', bodies: typeof body === 'string' ? [body] : body, quality: 'standard' } }, UNDO_ALL],
         true,
       );
-      if (reply.failed?.index !== steps.length + 1) return { ok: false, error: (reply.failed?.error ?? 'SolidCraft did not build it').slice(0, 300) };
+      if (reply.failed?.index !== steps.length + 1) {
+        // Only a pattern's rim is an offset sketch: a face too narrow for it, or a hole too near the edge.
+        const rim = reply.failed?.command === 'sketch.offset' ? `${NO_EVEN_RIM}: ` : '';
+        return { ok: false, error: `${rim}${reply.failed?.error ?? 'SolidCraft did not build it'}`.slice(0, 300) };
+      }
       const missed = missedPart(steps, reply.results);
       if (missed) return { ok: false, error: missed };
-      return { ok: true, preview: new Uint8Array(await readFile(file)) };
+      const preview = new Uint8Array(await readFile(file));
+      // A cut can take the part into pieces, each a body of its own that only its answer names: shown too, or a piece would be
+      // missing. A body a later step used up refuses the second export; the first one stands then.
+      const made = (reply.results ?? []).slice(0, steps.length).flatMap((result) => (result as { created_bodies?: unknown } | null | undefined)?.created_bodies ?? []);
+      const bodies = [body].flat();
+      const more = [...new Set(made)].filter((name): name is string => typeof name === 'string' && !bodies.includes(name));
+      const whole = more.length > 0 && !again ? await this.previewSteps(steps, [...bodies, ...more], true) : null;
+      return whole?.ok ? whole : { ok: true, preview };
     } finally {
       await rm(file, { force: true });
     }
@@ -541,17 +602,19 @@ export class ActionService {
   /**
    * A block's steps in its body's component; a cut "through" with its reach found on trial, through the wall at its point
    * alone (audit W2). `unmeasured` when the reach could not be found: then it goes through all of the body on its line,
-   * far walls too, and the form must say so. SolidCraft's refusal and an engine error are told apart in the log.
+   * far walls too, and the form must say so. `wall` is the thinnest wall at its points, null unmeasured. SolidCraft's refusal and an engine error are told apart in the log.
    */
-  async blockSteps(given: FeatureBlock, sketch: string | undefined, log: (line: string) => void, printer?: ToolPrinter): Promise<{ steps: Step[]; unmeasured: boolean }> {
+  async blockSteps(given: FeatureBlock, sketch: string | undefined, log: (line: string) => void, printer?: ToolPrinter): Promise<{ steps: Step[]; unmeasured: boolean; wall: number | null }> {
     // A logo on a round wall is embossed onto it with the profiles that are material (blocks.ts roundLogo).
     const block = given.block === 'logo' ? await roundLogo(given, (steps) => this.run(steps), (steps) => this.trial(steps)) : given.block === 'text' ? await roundText(given, (steps) => this.run(steps)) : given;
     let reach: (number | null)[] | undefined;
+    let walls: number[] = [];
     if (cutsThrough(block)) {
       try {
         const tried = await this.trial(await this.inComponentOf(block.body, throughTrial(block)));
         const measured = tried?.findLast((result) => Array.isArray((result as { bodies?: unknown } | undefined)?.bodies));
         reach = measured ? throughReach(block, measured) : undefined;
+        walls = measured ? throughWall(block, measured).filter((wall) => wall !== null) : [];
         if (!tried) log(`Warning: ${block.block} on ${block.body}: SolidCraft refused the trial of its reach; it goes through all of the body`);
         else if (!reach?.every((value) => value !== null)) log(`Warning: ${block.block} on ${block.body}: no wall of the body at a point (within 0.05 mm); it goes through all of the body there`);
       } catch (cause) {
@@ -559,12 +622,12 @@ export class ActionService {
       }
     }
     const steps = await this.inComponentOf(block.body, stepsOf(block, sketch, reach, printer));
-    return { steps, unmeasured: cutsThrough(block) && !reach?.every((value) => value !== null) };
+    return { steps, unmeasured: cutsThrough(block) && !reach?.every((value) => value !== null), wall: walls.length > 0 ? Math.min(...walls) : null };
   }
 
   async apply(action: DesignAction): Promise<void> {
     // The first alternative SolidCraft builds; a refused one is rolled back (applySteps), the last refusal is thrown.
-    const [last, ...earlier] = alternativesOf(action).reverse();
+    const [last, ...earlier] = (await this.waysOf(action)).reverse();
     for (const steps of earlier.reverse()) {
       try {
         await this.applySteps(steps);

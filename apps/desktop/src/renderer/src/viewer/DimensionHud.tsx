@@ -1,4 +1,3 @@
-import { parseTagged3mf } from '@partbuddy/geometry';
 import { IconBolt, IconChevronDown, IconChevronUp, IconNote, IconSparkles, IconX } from '@tabler/icons-react';
 import { BlockPanel, blockFace, flatFace } from './BlockPanel';
 import { LogoPanel, logoTitleOf, useLogoSpot } from './LogoPanel';
@@ -13,8 +12,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton } from 'react-aria-components';
 import { create } from 'zustand';
-import { BufferAttribute, BufferGeometry, type Color } from 'three';
-import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 import type { DimensionProbeResult } from '../../../shared/contract';
 import { selectedStatus, useAssistant } from '../assistant/store';
@@ -22,7 +19,6 @@ import { commandKeysText, fieldKeysText } from '../commands/registry';
 import { onMac, platform } from '../platform';
 import { useStudio, type BodyModel, type Pick } from '../state/store';
 import { parseLength, stepLength } from './lengthInput';
-import { blendWeights, GHOST_OPACITY, PREVIEW_BLEND } from './blend';
 import { SelectionInfo } from './SelectionInfo';
 import { selectionName, selectionOf, selectionsOf } from './viewState';
 import { dimensionFor, handleOf } from './dimensionOf';
@@ -36,48 +32,14 @@ import { failureNotice } from '../ui/failure';
 /** Quiet time after typing before PartBuddy tries the value in SolidCraft. */
 const PROBE_DELAY_MS = 250;
 
-export function Ghost({ preview, color }: { preview: Uint8Array; color: Color }) {
-  const opacity = blendWeights(PREVIEW_BLEND).after * GHOST_OPACITY;
-  const geometry = useMemo(() => {
-    try {
-      const mesh = parseTagged3mf(preview);
-      const built = new BufferGeometry();
-      built.setAttribute('position', new BufferAttribute(Float32Array.from(mesh.positions), 3));
-      built.setIndex(new BufferAttribute(mesh.indices, 1));
-      // The preview's mesh shares corners across edges; plain vertex normals would smear every sharp
-      // edge (raised text looked melted). Creased normals keep edges sharp and curves smooth.
-      const creased = toCreasedNormals(built, Math.PI / 6);
-      built.dispose();
-      return creased;
-    } catch {
-      return null;
-    }
-  }, [preview]);
-  useEffect(() => () => geometry?.dispose(), [geometry]);
-  if (!geometry) return null;
-  return (
-    <mesh geometry={geometry} raycast={() => null} renderOrder={3} name="dimension preview">
-      {/* Pulled toward the camera: faces it shares with the part would flicker in stripes against them. */}
-      <meshStandardMaterial color={color} transparent opacity={opacity} depthWrite={false} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-4} />
-    </mesh>
-  );
-}
-
 const round = (value: number) => Math.round(value * 1000) / 1000;
-
-
-/** The ghost of what the selection dock tries, drawn in the 3D view (UI upgrade step 11). */
-export function SelectionGhost({ color }: { color: Color }) {
-  const ghost = useStudio((s) => s.selectionGhost);
-  return ghost ? <Ghost preview={ghost} color={color} /> : null;
-}
 
 /**
  * The selection dock (M1b, docked in UI upgrade step 11): at the bottom of the view instead of on
  * the part, what is selected with its measures, the dimension field (one edge or cylinder),
  * actions with a preview (fillet, chamfer, extrude, hole, shell), a note, the distance and angle
  * between two selections, and a text field that sends any wish about the selection to the
- * assistant. The part stays visible; the ghost of a tried value shows on it.
+ * assistant. A tried value shows in the view in the part's place.
  */
 /** The dock's frame, also the move fields' (MoveHandle). */
 export const dockClass =
@@ -184,6 +146,12 @@ function HudCard({ bodies, selection, picks, column }: { bodies: BodyModel[]; se
   const [probe, setProbe] = useState<{ value: number; result: DimensionProbeResult } | null>(null);
   // The ghost of an open action, which takes the place of the dimension preview.
   const [actionGhost, setActionGhost] = useState<Uint8Array | null>(null);
+  // The body the action uses up (a tool joined or cut away), which the preview stands for too.
+  const [usedUp, setUsedUp] = useState<string | null>(null);
+  const onGhost = useCallback((preview: Uint8Array | null, used: string | null = null) => {
+    setActionGhost(preview);
+    setUsedUp(used);
+  }, []);
   const [dimensioned, setDimensioned] = useState(true);
   const [wish, setWish] = useState('');
   const [folded, setFolded] = useState(readFolded);
@@ -260,11 +228,13 @@ function HudCard({ bodies, selection, picks, column }: { bodies: BodyModel[]; se
     };
   }, [dimension, option, value, busy]);
   const optionGhost = option && choiceGhost?.value === value && choiceGhost.parameter === option.parameter ? choiceGhost.preview : null;
-  const ghost = actionGhost ?? (!dimensioned ? null : result?.mode === 'direct' ? result.preview : optionGhost);
+  // While the next value is tried the last preview stays: the part as it was would flash up between two values of a drag.
+  const shown = result ?? (changed ? probe?.result : null);
+  const ghost = actionGhost ?? (!dimensioned ? null : shown?.mode === 'direct' ? shown.preview : optionGhost);
   const setSelectionGhost = useStudio((s) => s.setSelectionGhost);
   useEffect(() => {
-    setSelectionGhost(ghost);
-  }, [ghost, setSelectionGhost]);
+    setSelectionGhost(ghost, ghost ? usedUp : null);
+  }, [ghost, usedUp, setSelectionGhost]);
   useEffect(
     () => () => {
       setSelectionGhost(null);
@@ -411,7 +381,7 @@ function HudCard({ bodies, selection, picks, column }: { bodies: BodyModel[]; se
         picks={picks}
         busy={busy}
         assistantReady={assistantReady}
-        onGhost={setActionGhost}
+        onGhost={onGhost}
         onAsk={ask}
         onKeep={keep}
         onDimension={setDimensioned}
@@ -480,7 +450,7 @@ function HudCard({ bodies, selection, picks, column }: { bodies: BodyModel[]; se
           {/* What the pick allows, in three groups (decided 2026-11-09): change it, add to it, print on it. */}
           {logo === null && actionsFor(bodies, picks).length > 0 ? (
             <DockGroup title={t('hud.group.change')}>
-              <ActionPanel bodies={bodies} picks={picks} busy={busy} onGhost={setActionGhost} />
+              <ActionPanel bodies={bodies} picks={picks} busy={busy} onGhost={onGhost} />
             </DockGroup>
           ) : null}
           {logo === null && blockFace(bodies, picks) ? (
@@ -488,7 +458,7 @@ function HudCard({ bodies, selection, picks, column }: { bodies: BodyModel[]; se
               <DockGroup title={t('hud.group.add')}>
                 {/* A standard part goes into a picked hole wall, the offer that fits it best, so it leads; PartPanel shows only there (it was behind the flat-face test, UI 2027 A0c). */}
                 <PartPanel bodies={bodies} picks={picks} busy={busy} />
-                <BlockPanel bodies={bodies} picks={picks} busy={busy} onGhost={setActionGhost} />
+                <BlockPanel bodies={bodies} picks={picks} busy={busy} onGhost={onGhost} />
               </DockGroup>
               {flatFace(bodies, picks) ? (
                 <DockGroup title={t('hud.group.print')}>
@@ -499,7 +469,7 @@ function HudCard({ bodies, selection, picks, column }: { bodies: BodyModel[]; se
           ) : null}
         </div>
       </div>
-      {logo ? <LogoPanel key={`${logo.logo}|${logo.origin.join()}|${String(logo.angle)}|${logo.box.join()}|${String(logo.depth?.value)}`} spot={logo} busy={busy} onGhost={setActionGhost} /> : null}
+      {logo ? <LogoPanel key={`${logo.logo}|${logo.origin.join()}|${String(logo.angle)}|${logo.box.join()}|${String(logo.depth?.value)}`} spot={logo} busy={busy} onGhost={onGhost} /> : null}
       {dimensionStatus}
       {/* One field for what should happen here: done now by the assistant, or kept as a note on the spot. */}
       <div className="flex flex-col gap-1" data-testid="hud-wish">

@@ -389,6 +389,16 @@ describe('a cut through goes through the wall at its point alone (audit W2, T4, 
     expect(built('solid.extrude').at(-1)).toMatchObject({ distance: '-1.5 mm' });
   });
 
+  it("sinks no screw's head in a wall it goes through, and says how thick it must be", async () => {
+    const thin = box();
+    const cap = await thin.tools.callTool('partbuddy_block', { block: 'screwHole', ...side });
+    expect(String(cap.content[0]?.text)).toContain('Not built: wall 2: the part is too thin there to sink the head of an M3 cap screw: that takes 3.8 mm; give head none, or countersunk (from M3)');
+    expect(thin.built('solid.hole')).toEqual([]);
+    const thick = box({ wall: 4 });
+    await thick.tools.callTool('partbuddy_block', { block: 'screwHole', ...side });
+    expect(thick.built('solid.hole')).toEqual([expect.objectContaining({ type: 'counterbore', depth: '5 mm' })]);
+  });
+
   it('notices when the trial cannot drill: then the hole goes through all and the answer says that it was not measured', async () => {
     // The copy left on the body, as before the review of PR #365: the hole of the trial fails.
     const { tools, built } = box({ aside: false });

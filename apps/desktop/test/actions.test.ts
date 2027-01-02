@@ -9,10 +9,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ActionService, alternativesOf, assemblySheetSteps, clearanceOf, commandOf, copiesOf, copyName, occurrenceOf, missedPart, offsetHolesOf, paperTemplateSteps, screwBlockedOf, screwReachSteps, sheetNotes } from '../src/main/solidcraft/actions';
 import type { ControlRequester } from '../src/main/solidcraft/mirror';
 import { actionPlan, actionPrint, actionsFor, bedOf, downEdges, openingsDepth, openingsWeb, repeatStart, startSize, wallBehind, wallNote, wayVector, type ActionPrint } from '../src/renderer/src/viewer/actionKinds';
-import { acrossView, dimensionFor, draggedValue, gripShift, handleOf } from '../src/renderer/src/viewer/dimensionOf';
+import { acrossView, clearOf, dimensionFor, draggedValue, gripShift, handleOf, movedOnFace, turnedOnFace } from '../src/renderer/src/viewer/dimensionOf';
 import type { BodyModel, Pick } from '../src/renderer/src/state/store';
 import { refusalKind } from '../src/renderer/src/viewer/refusal';
-import { designActionSchema } from '../src/shared/contract';
+import { designActionSchema, type DesignAction } from '../src/shared/contract';
 import { rootGrowth, type FeatureBlock } from '../src/shared/blocks';
 
 const dirs: string[] = [];
@@ -20,7 +20,7 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-function engine(refuse?: string) {
+function engine(refuse?: string, sketch?: object) {
   const calls: { command: string; params: Record<string, unknown> }[][] = [];
   const requester: ControlRequester = {
     request: <T>(_method: string, params: Record<string, unknown> = {}) => {
@@ -30,6 +30,10 @@ function engine(refuse?: string) {
       for (const [index, step] of commands.entries()) {
         if (step.command === refuse) return Promise.resolve({ completed: index, results, failed: { index, command: step.command, error: 'radius too large' } } as T);
         if (step.command === 'file.export') writeFileSync(String(step.params.path), 'ghost');
+        if (step.command === 'sketch.inspect' && sketch && step.params.sketch === undefined) {
+          results.push(sketch);
+          continue;
+        }
         if (step.command === 'sketch.inspect') return Promise.resolve({ completed: index, results, failed: { index, command: step.command, error: 'no sketch' } } as T);
         results.push(step.command === 'inspect.measure' ? { distance_mm: 40, angle_deg: 180 } : step.command === 'inspect.value_at' ? { at: [0, -20, 15], normal: [0, -1, 0], thickness_mm: 2.4 } : {});
       }
@@ -42,6 +46,29 @@ function engine(refuse?: string) {
 }
 
 describe('actions at the selection (M1b-2)', () => {
+  it('shows the pieces a cut takes off too, and the part alone when a later step used them up', async () => {
+    const trial = (gone: boolean) => {
+      const exported: unknown[] = [];
+      const requester: ControlRequester = {
+        request: <T>(_method: string, params: Record<string, unknown> = {}) => {
+          const steps = params.commands as { command: string; params: Record<string, unknown> }[];
+          const out = steps[1]?.params ?? {};
+          exported.push(out.bodies);
+          if (gone && exported.length > 1) return Promise.resolve({ completed: 1, results: [{}], failed: { index: 1, command: 'file.export', error: 'no such body' } } as T);
+          writeFileSync(String(out.path), String(exported.length));
+          return Promise.resolve({ completed: 2, results: [{ created_bodies: ['Part (1)'] }, {}], failed: { index: 2, command: 'sketch.inspect', error: 'no sketch' } } as T);
+        },
+      };
+      const cache = mkdtempSync(join(tmpdir(), 'partbuddy-actions-'));
+      dirs.push(cache);
+      return { exported, answer: new ActionService(() => requester, cache).previewSteps([{ command: 'solid.extrude', params: {} }], 'Part') };
+    };
+    const split = trial(false);
+    expect(await split.answer).toEqual({ ok: true, preview: new Uint8Array(Buffer.from('2')) });
+    expect(split.exported).toEqual([['Part'], ['Part', 'Part (1)']]);
+    expect(await trial(true).answer).toEqual({ ok: true, preview: new Uint8Array(Buffer.from('1')) });
+  });
+
   it('maps each action to one SolidCraft command with points and mm, on the picked body alone (audit G6)', () => {
     // The parameter each command takes for its body, measured with SolidCraft 0.40.1 on two boxes that share an edge and a face.
     expect(commandOf({ action: 'fillet', body: 'B', points: [[40, 0, 5]], size: 2 })).toEqual({ command: 'solid.fillet', params: { edges: [[40, 0, 5]], radius: '2 mm', body: 'B' } });
@@ -83,12 +110,12 @@ describe('actions at the selection (M1b-2)', () => {
     expect(alternativesOf({ action: 'extrude', body: 'B', points: [[20, 10, 10]], size: -3 })[0]?.[0]?.params).toEqual({ faces: [[20, 10, 10]], distance: '-3 mm', body: 'B' });
     expect(alternativesOf({ action: 'mirror', body: 'B', points: [[0, 0, 0]] })).toHaveLength(1);
     // A pattern of openings: a sketch on the face, which takes its outline, then the cells as deep as the wall.
-    const grid = alternativesOf({ action: 'voronoi', body: 'Kiste', points: [[0, -20, 15]], size: 8, depth: 2.01, web: 1.6, rim: 3, anchor: [0, -20, 10], seed: 4 });
+    const grid = alternativesOf({ action: 'openings', shape: 'voronoi', whole: true, body: 'Kiste', points: [[0, -20, 15]], size: 8, depth: 2.01, web: 1.6, rim: 3, anchor: [0, -20, 10], seed: 4 });
     expect(grid.map((steps) => steps.map((step) => step.command))).toEqual([['sketch.create', 'sketch.finish', 'solid.cell_grid']]);
     expect(grid[0]?.[0]?.params).toEqual({ plane: { face: [0, -20, 15] } });
     expect(grid[0]?.[2]?.params).toEqual({ shape: 'voronoi', size: '8 mm', web: '1.6 mm', depth: '2.01 mm', direction: 'negative', clip: 'whole', margin: '3 mm', anchor: [0, -20, 10], seed: 4, targets: ['Kiste'] });
     // SolidCraft refuses a seed on any other shape.
-    expect(commandOf({ action: 'honeycomb', body: 'B', points: [[0, 0, 0]], size: 5, depth: 3, web: 1.2, rim: 4, anchor: [1, 2, 3] }).params).toEqual({ shape: 'hexagon', size: '5 mm', web: '1.2 mm', depth: '3 mm', direction: 'negative', clip: 'whole', margin: '4 mm', anchor: [1, 2, 3], targets: ['B'] });
+    expect(commandOf({ action: 'openings', shape: 'hexagon', whole: true, body: 'B', points: [[0, 0, 0]], size: 5, depth: 3, web: 1.2, rim: 4, anchor: [1, 2, 3], seed: 0 }).params).toEqual({ shape: 'hexagon', size: '5 mm', web: '1.2 mm', depth: '3 mm', direction: 'negative', clip: 'whole', margin: '4 mm', anchor: [1, 2, 3], targets: ['B'] });
     expect(commandOf({ action: 'extrude', body: 'B', points: [[20, 10, 10]], size: 2 }).params).toMatchObject({ distance: '2 mm', operation: 'join', targets: ['B'] });
     expect(commandOf({ action: 'hole', body: 'B', points: [[20, 10, 10]], size: 4, depth: 6 })).toEqual({ command: 'solid.hole', params: { position: [20, 10, 10], diameter: '4 mm', depth: '6 mm', targets: ['B'] } });
     expect(commandOf({ action: 'shell', body: 'B', points: [[20, 10, 10]], size: 1.6 })).toEqual({ command: 'solid.shell', params: { faces: [[20, 10, 10]], thickness: '1.6 mm', body: 'B' } });
@@ -102,6 +129,71 @@ describe('actions at the selection (M1b-2)', () => {
     const refused = engine('solid.fillet');
     expect(await refused.service.preview({ action: 'fillet', body: 'B', points: [[0, 0, 0]], size: 50 })).toEqual({ ok: false, error: 'radius too large' });
     await expect(refused.service.apply({ action: 'fillet', body: 'B', points: [[0, 0, 0]], size: 50 })).rejects.toThrow(/radius too large/);
+  });
+
+  it('cuts a pattern to an even rim: the outline read on trial, drawn again inside, the first one left as construction', async () => {
+    // The side wall x = 40, seen along its own axes: the picked point goes to the sketch as [y, z] from the sketch's origin.
+    const line = (id: string, start_at: number[], end_at: number[]) => ({ id, type: 'line', start_at, end_at });
+    const sketch = { id: 1, world_plane: { origin: [40, 0, 10], x_dir: [0, 1, 0], y_dir: [0, 0, 1] }, curves: [line('l1', [0, 0], [30, 0]), line('l2', [30, 0], [0, 30]), line('c3', [0, 30], [0, 0])] };
+    const action: DesignAction = { action: 'openings', shape: 'hexagon', whole: false, body: 'B', points: [[40, 7, 15]], size: 8, depth: 3.01, web: 1.6, rim: 3, anchor: [40, 10, 20], seed: 0 };
+    const built = ['sketch.create', 'sketch.offset', 'sketch.construction', 'sketch.finish', 'solid.cell_grid'];
+    const { service, calls } = engine(undefined, sketch);
+    expect((await service.preview(action)).ok).toBe(true);
+    expect(calls.map((steps) => steps.map((step) => step.command))).toEqual([
+      ['component.list'],
+      ['sketch.create', 'sketch.inspect', 'sketch.inspect'],
+      [...built, 'file.export', 'sketch.inspect'],
+    ]);
+    expect(calls[2]?.[1]?.params).toEqual({ curves: ['l1', 'l2', 'c3'], distance: '3 mm', side: [7, 5] });
+    expect(calls[2]?.[2]?.params).toEqual({ curves: ['l1', 'l2', 'c3'], value: true });
+    // SolidCraft takes a margin with whole cells only.
+    expect(calls[2]?.[4]?.params).toEqual({ shape: 'hexagon', size: '8 mm', web: '1.6 mm', depth: '3.01 mm', direction: 'negative', clip: 'free', anchor: [40, 10, 20], targets: ['B'], profiles: [{ point: [expect.any(Number), expect.any(Number)] }] });
+    await service.apply(action);
+    expect(calls[5]?.map((step) => step.command)).toEqual(built);
+    // A rim the face has no room for, and a face without an outline: said as such, never built with another rim.
+    const narrow = await engine('sketch.offset', sketch).service.preview(action);
+    expect(!narrow.ok && refusalKind(narrow.error)).toBe('noRim');
+    const bare = engine(undefined, { ...sketch, curves: [] });
+    await expect(bare.service.apply(action)).rejects.toThrow(/no even rim/);
+    expect(bare.calls).toHaveLength(2);
+    // A face SolidCraft makes no sketch on: its own words, not a word about the rim.
+    await expect(engine('sketch.create', sketch).service.preview(action)).rejects.toThrow(/radius too large/);
+  });
+
+  it('builds a pattern in the component of its body, and says when it cut nothing', async () => {
+    const calls: string[][] = [];
+    const requester: ControlRequester = {
+      request: <T>(_method: string, params: Record<string, unknown> = {}) => {
+        const commands = params.commands as { command: string; params: Record<string, unknown> }[];
+        calls.push(commands.map((step) => step.command));
+        const listing = { components: [{ id: 0, parent: null, bodies: [], occurrences: [] }, { id: 4, parent: 0, bodies: ['Lid'], occurrences: [{ id: 5, name: 'Lid:1' }] }] };
+        return Promise.resolve({ completed: commands.length, results: commands[0]?.command === 'component.list' ? [listing] : commands.map(() => ({})) } as T);
+      },
+    };
+    await new ActionService(() => requester, tmpdir()).apply({ action: 'openings', shape: 'circle', whole: true, body: 'Lid', points: [[3, 25, 3]], size: 8, depth: 3.01, web: 1.6, rim: 4, anchor: [40, 25, 3], seed: 0 });
+    expect(calls).toEqual([['component.list'], ['component.activate', 'sketch.create', 'sketch.finish', 'solid.cell_grid', 'component.activate']]);
+    expect(missedPart([{ command: 'solid.cell_grid', params: {} }], [{ warning: 'the cut removes no material' }])).toBe('the cut removes no material');
+  });
+
+  it('names a part of the face once, also where SolidCraft sees two points of it as one', async () => {
+    // A hole across the plate leaves two parts; this engine says they hang together (SolidCraft 0.79.0's words).
+    const at: [number, number][] = [[0, 0], [80, 0], [80, 50], [0, 50]];
+    const sketch = { id: 1, world_plane: { origin: [0, 0, 3], x_dir: [1, 0, 0], y_dir: [0, 1, 0] }, curves: [...at.map((start_at, i) => ({ id: `l${String(i)}`, type: 'line', start_at, end_at: at[(i + 1) % 4] })), { id: 'c1', type: 'circle', center_at: [40, 25], radius: 22 }] };
+    const built: unknown[][] = [];
+    const requester: ControlRequester = {
+      request: <T>(_method: string, params: Record<string, unknown> = {}) => {
+        const commands = params.commands as { command: string; params: Record<string, unknown> }[];
+        const fails = (index: number, error: string) => Promise.resolve({ completed: index, results: [{}, sketch], failed: { index, command: commands[index]?.command ?? '', error } } as T);
+        const grid = commands.findIndex((step) => step.command === 'solid.cell_grid');
+        const points = (commands[grid]?.params.profiles ?? []) as unknown[];
+        if (points.length > 1) return fails(grid, 'two profile points pick the same profile (0) in Sketch1');
+        if (commands.at(-1)?.command === 'sketch.inspect') return fails(commands.length - 1, 'no sketch');
+        if (grid >= 0) built.push(points);
+        return Promise.resolve({ completed: commands.length, results: [] } as T);
+      },
+    };
+    await new ActionService(() => requester, tmpdir()).apply({ action: 'openings', shape: 'hexagon', whole: false, body: 'P', points: [[3, 25, 3]], size: 8, depth: 3.01, web: 1.6, rim: 4, anchor: [40, 25, 3], seed: 0 });
+    expect(built).toEqual([[{ point: [expect.any(Number), expect.any(Number)] }]]);
   });
 
   it('measures distance and angle between two selections', async () => {
@@ -650,6 +742,34 @@ describe('the drag arrow of the dimension field', () => {
     expect(gripShift({ x: 110, y: 100 }, { x: 0, y: 0 }, ring, 24)).toEqual({ x: 0, y: 0 });
   });
 
+  it('keeps the grips of a form clear of each other and of a small drawing', () => {
+    // On its foot with room around it, else on along its own way until every other one is 42 px off.
+    expect(clearOf({ x: 100, y: 100 }, { x: 1, y: 0 }, [{ x: 0, y: 0 }])).toEqual({ x: 100, y: 100 });
+    expect(clearOf({ x: 10, y: 0 }, { x: 3, y: 0 }, [{ x: 0, y: 0 }]).x).toBeCloseTo(42);
+    const spot = clearOf({ x: 10, y: 5 }, { x: 1, y: 1 }, [{ x: 0, y: 0 }, { x: 45, y: 40 }]);
+    for (const other of [{ x: 0, y: 0 }, { x: 45, y: 40 }]) expect(Math.hypot(spot.x - other.x, spot.y - other.y)).toBeGreaterThan(41.9);
+  });
+
+  it('takes a free pull over a face apart into across and up', () => {
+    // A face seen at a slant: 1 mm across lands 2 px right and 1 down, 1 mm up lands 3 px up.
+    const [across, up] = [{ x: 2, y: 1 }, { x: 0, y: -3 }];
+    expect(movedOnFace([1, 2], across, up, { x: 10, y: 5 - 12 }, false)).toEqual([6, 6]);
+    expect(movedOnFace([0, 0], across, up, { x: 1, y: 0.5 }, true)).toEqual([0.5, 0]);
+    // Pulled up only, the way across keeps what was typed.
+    expect(movedOnFace([2.5, 0], across, up, { x: 0, y: -12 }, false)).toEqual([2.5, 4]);
+    // Edge-on both lie on one line: no way to tell them apart.
+    expect(movedOnFace([0, 0], across, { x: 4, y: 2 }, { x: 10, y: 0 }, false)).toBeNull();
+  });
+
+  it('turns by the way the pointer goes round the middle, also on a face seen at a slant', () => {
+    // 1 mm across lands 2 px right, 1 mm up lands 1 px up: 45° on the face is a flat slope on screen.
+    const [across, up] = [{ x: 2, y: 0 }, { x: 0, y: -1 }];
+    expect(turnedOnFace(0, across, up, { x: 20, y: 0 }, { x: 20, y: -10 }, false)).toBe(45);
+    expect(turnedOnFace(170, across, up, { x: 20, y: 0 }, { x: 0, y: -10 }, false)).toBe(-100);
+    expect(turnedOnFace(0, across, up, { x: 20, y: 0 }, { x: 20, y: -3 }, true)).toBe(16.7);
+    expect(turnedOnFace(0, across, { x: 4, y: 0 }, { x: 10, y: 0 }, { x: 0, y: 10 }, false)).toBeNull();
+  });
+
   it('keeps a moved grip in the view: the other way past the outline, else against the edge', () => {
     const ring = Array.from({ length: 8 }, (_, i) => ({ x: 30 + 10 * Math.cos((i * Math.PI) / 4), y: 100 + 10 * Math.sin((i * Math.PI) / 4) }));
     const view = { width: 400, height: 300 };
@@ -806,7 +926,7 @@ describe('a function block from the form: a cut through goes through the wall at
 
   it('measures the reach on trial and builds that deep', async () => {
     const { service, logged, log } = form('pieces');
-    expect(await service.blockSteps(hole, undefined, log)).toEqual({ steps: [{ command: 'solid.hole', params: { position: [0, 20, 15], diameter: '3.55 mm', depth: '3 mm', type: 'countersink', cs_diameter: '4.55 mm', cs_angle: '90 deg', targets: ['Dose'] } }], unmeasured: false });
+    expect(await service.blockSteps(hole, undefined, log)).toEqual({ steps: [{ command: 'solid.hole', params: { position: [0, 20, 15], diameter: '3.55 mm', depth: '3 mm', type: 'countersink', cs_diameter: '4.55 mm', cs_angle: '90 deg', targets: ['Dose'] } }], unmeasured: false, wall: 2 });
     expect(logged).toEqual([]);
   });
 

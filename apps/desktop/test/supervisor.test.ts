@@ -771,6 +771,21 @@ describe('SolidCraft supervisor', () => {
     await vi.waitFor(() => expect(supervisor.status().state).toBe('connected'), { timeout: 15000 });
   }, 20000);
 
+  it('says how thick a wall must be to sink a screw head in it, before SolidCraft refuses the hole', async () => {
+    const { supervisor, revisions, controlDir } = setup();
+    const fake = await startFake(controlDir);
+    fake.answers['component.list'] = () => ({ components: [{ id: 0, parent: null, bodies: ['CableClip'], occurrences: [] }] });
+    for (const command of ['solid.box', 'solid.combine', 'solid.move', 'solid.hole']) fake.answers[command] = () => ({});
+    // What the hole takes out of a wall 3 mm thick.
+    fake.answers['inspect.measure'] = () => ({ bodies: [{ name: 'PartBuddy through', bbox: { min: [7.725, 7.725, 7], max: [12.275, 12.275, 10] }, center_of_mass: [10, 10, 8.5] }] });
+    supervisor.start();
+    await vi.waitFor(() => expect(revisions).toHaveLength(1), { timeout: 5000 });
+    const hole = { block: 'screwHole', body: 'CableClip', point: [10, 10, 10], size: 'M3', head: 'cap', fit: 'normal' } satisfies FeatureBlock;
+    const refused = await supervisor.previewBlock(hole);
+    expect(refused).toMatchObject({ ok: false });
+    expect('error' in refused ? refused.error : '').toContain('"reason":"headWall","size":"M3","least":3.8');
+  }, 20000);
+
   it("tries a form snap fit's root radius, shows it, builds it only where kept, and says when it stays sharp (second review of BC-17, S2/S4)", async () => {
     const { supervisor, revisions, controlDir } = setup();
     const fake = await startFake(controlDir);

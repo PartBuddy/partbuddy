@@ -6,7 +6,7 @@
  * everything stays editable because printers, nuts and inserts differ.
  */
 
-import { logoBase, TEXT_PREFIX, uniqueLogoName } from './drawingPlacement';
+import { logoBase, rotatedPlane, TEXT_PREFIX, uniqueLogoName } from './drawingPlacement';
 import { drawingPieces, drawingSize, drawingSvg, naturalWidth, parseDrawing, shapesOverlap, shapesSvg, type DrawingProblem, type Shape } from './svgDrawing';
 
 import { minimumWall, thinnestLine } from '@partbuddy/geometry';
@@ -45,7 +45,7 @@ export type FeatureBlock =
    */
   | { block: 'snapFit'; body: string; point: Point; normal: Point; size: BlockSize; length: number; thickness: number; width: number; catchDepth: number; catchLength: number; hook: HookDirection }
   /** A logo from an SVG file, engraved or built up, centred on the point; `name` is the file's name. */
-  | { block: 'logo'; body: string; point: Point; normal: Point; size: BlockSize; name: string; svg: string; width: number; depth: number; mode: 'emboss' | 'deboss'; colours?: boolean | undefined; centre?: boolean | undefined; profiles?: number[] | undefined };
+  | { block: 'logo'; body: string; point: Point; normal: Point; size: BlockSize; name: string; svg: string; width: number; depth: number; /** Turned counter-clockwise on the face about its middle, degrees. */ angle?: number | undefined; mode: 'emboss' | 'deboss'; colours?: boolean | undefined; centre?: boolean | undefined; profiles?: number[] | undefined };
 
 
 /** The catch's direction in the face: along the sketch plane's x or y, either way. */
@@ -437,9 +437,10 @@ const ASIDE = 30000;
 export function throughTrial(block: FeatureBlock): Step[] {
   // A modelled thread is not needed to find the walls (and one on trial breaks the same thread built after it, blockTool.ts).
   // A nut trap's wall is found by its hole alone from the face: a pocket deeper than the wall left its hole on no face
-  // and failed the trial (audit N-bloecke-6).
+  // and failed the trial (audit N-bloecke-6). A screw's head room is left out too: its bridge layers need a floor, so in a
+  // wall thinner than the head the trial was refused and the wall stayed unknown (SolidCraft 0.79.0).
   const plain: FeatureBlock =
-    block.block === 'tappedHole' ? { ...block, modeled: false } : block.block === 'nutTrap' ? { block: 'screwHole', body: block.body, point: block.point, size: block.size, head: 'none', fit: 'normal' } : block;
+    block.block === 'tappedHole' ? { ...block, modeled: false } : block.block === 'screwHole' ? { ...block, head: 'none' } : block.block === 'nutTrap' ? { block: 'screwHole', body: block.body, point: block.point, size: block.size, head: 'none', fit: 'normal' } : block;
   return [
     // A copy of the body under a name of PartBuddy's: all of it within 10 m of the origin.
     { command: 'solid.box', params: { length: 20000, width: 20000, height: 20000, corner: [-10000, -10000, -10000], operation: 'new', body_name: THROUGH } },
@@ -466,13 +467,27 @@ export function throughReach(block: FeatureBlock, measured: unknown): (number | 
   return throughSpans(block, measured).map((span) => span && Math.ceil((span.exit + Math.min(PAST, Math.max(0, span.next - span.exit) / 2)) * 100 - 1e-6) / 100);
 }
 
-/** How thick the wall is at each point of a block, along the way its cut goes, in mm, as {@link throughReach} finds it; null where no piece holds the point. */
+/**
+ * How thick the wall is at each point of a block, along the way its cut goes, in mm; null where no piece holds the point.
+ * In a skew wall the piece's box reaches further than the wall by the rim of the round hole, which is taken off again.
+ * shortcut: a slot has no one radius, so its skew wall still reads too thick; measure along the axis when that matters.
+ */
 export function throughWall(block: FeatureBlock, measured: unknown): (number | null)[] {
-  return throughSpans(block, measured).map((span) => span && Math.round(span.exit * 1000) / 1000);
+  const radius = parseFloat(String(throughTrial(block).find((step) => step.command === 'solid.hole')?.params.diameter)) / 2;
+  return throughSpans(block, measured).map((span, i) => {
+    if (!span) return null;
+    const point = [block.point, ...('more' in block ? (block.more ?? []) : [])][i] ?? block.point;
+    // Along the coordinate axis nearest to the cut's: the far rim of the hole lies there, whatever its near end is like.
+    const k = span.axis.reduce((best, value, j) => (Math.abs(value) > Math.abs(span.axis[best] ?? 0) ? j : best), 0);
+    const along = Math.abs(span.axis[k] ?? 1);
+    const far = Math.abs((((span.axis[k] ?? 0) > 0 ? span.piece.max : span.piece.min)[k] ?? 0) - (point[k] ?? 0));
+    const thick = Number.isFinite(radius) ? (far - radius * Math.sqrt(Math.max(0, 1 - along * along))) / along : span.exit;
+    return Math.round(thick * 1000) / 1000;
+  });
 }
 
 /** Where the cut at each point leaves the wall it entered, and where it would enter the next, in mm from the point. */
-function throughSpans(block: FeatureBlock, measured: unknown): ({ exit: number; next: number } | null)[] {
+function throughSpans(block: FeatureBlock, measured: unknown): ({ exit: number; next: number; axis: number[]; piece: { min: Point; max: Point } } | null)[] {
   const vector = (value: unknown) => (Array.isArray(value) && value.length === 3 && value.every((entry) => typeof entry === 'number' && Number.isFinite(entry)) ? (value as Point) : null);
   const bodies = ((measured ?? {}) as { bodies?: { name?: unknown; bbox?: { min?: unknown; max?: unknown }; center_of_mass?: unknown }[] }).bodies ?? [];
   const pieces = bodies.flatMap((body) => {
@@ -500,7 +515,7 @@ function throughSpans(block: FeatureBlock, measured: unknown): ({ exit: number; 
     };
     const exit = span(first)?.[1] ?? 0;
     const next = Math.min(...pieces.flatMap((piece) => (piece === first ? [] : [span(piece)])).flatMap((range) => (range && range[1] > exit ? [range[0]] : [])));
-    return { exit, next };
+    return { exit, next, axis, piece: first };
   });
 }
 
@@ -555,7 +570,7 @@ function colourSteps(block: LogoBlock, sketch: string): Step[] {
   if (!read.ok) return [];
   const size = drawingSize(read.drawing);
   const height = (size.height / (size.width || 1)) * block.width;
-  const plane = planeAt(block.point, block.normal);
+  const plane = logoPlane(block);
   const inlay = block.mode === 'deboss';
   const steps: Step[] = layers.flatMap((layer, i) => [
     { command: 'sketch.create', params: { plane, project_edges: false, name: i === 0 ? sketch : `${sketch} #${String(i + 1)}` } },
@@ -608,10 +623,11 @@ export function logoFrom(text: string): { svg: string; width: number | null; bac
   return { svg: drawingSvg(result.drawing, width ?? 100), width, backgrounds: result.drawing.skipped.backgrounds };
 }
 
-/** A logo `width` mm wide and as high as its drawing asks, brought down to nine tenths of a face it is too large for (mm). */
-export function widthOnFace(width: number, drawing: { width: number; height: number }, face: readonly [number, number]): number {
+/** A logo `width` mm wide and as high as its drawing asks, turned by `angle` degrees, brought down to nine tenths of a face it is too large for (mm). */
+export function widthOnFace(width: number, drawing: { width: number; height: number }, face: readonly [number, number], angle = 0): number {
   const height = (width * drawing.height) / (drawing.width || 1);
-  const scale = Math.min(face[0] / width, face[1] / (height || 1));
+  const [c, s] = [Math.abs(Math.cos((angle * Math.PI) / 180)), Math.abs(Math.sin((angle * Math.PI) / 180))];
+  const scale = Math.min(face[0] / (width * c + height * s), face[1] / (width * s + height * c || 1));
   return scale >= 1 || !(scale > 0) ? width : Math.max(0.1, Math.floor(width * scale * 9) / 10);
 }
 
@@ -628,6 +644,7 @@ export type BlockLimit = { key: string; value: number; nozzle: number } & (
   | { reason: 'nutFlats' | 'nutHeight'; size: string; least: number; standard: number }
   | { reason: 'nutCorners'; size: string; most: number }
   | { reason: 'printedThread'; size: string; from: number }
+  | { reason: 'headWall'; size: string; least: number }
   | { reason: 'strain'; strain: number; most: number; least: number; material: string; known: boolean; name: string; fibre: boolean }
 );
 
@@ -705,6 +722,16 @@ export function blockLimit(block: FeatureBlock, printer: ToolPrinter): BlockLimi
   return thin ? { key: thin[0], value: thin[1] as number, nozzle, reason: 'layer', least: printer.layer } : null;
 }
 
+/**
+ * A cap screw's hole in a wall its counterbore goes through: the head would have no floor to hold on, and under that
+ * floor two bridge layers must lie ({@link stepOf}). `wall` is the thinnest of the block's points, as measured on trial.
+ */
+export function headLimit(block: FeatureBlock, wall: number | null, printer: ToolPrinter): BlockLimit | null {
+  if (block.block !== 'screwHole' || block.head !== 'cap' || wall === null) return null;
+  const least = round(headRoom(block.size, 'cap').depth + 2 * printer.layer);
+  return wall < least - 1e-9 ? { key: 'wall', value: round(wall), nozzle: printer.nozzle, reason: 'headWall', size: block.size, least } : null;
+}
+
 /** A {@link BlockLimit} in English, for the assistant: the size, why it does not print, and what to give. */
 export function limitSaid(limit: BlockLimit): string {
   const on = `on a ${String(limit.nozzle)} mm nozzle`;
@@ -733,6 +760,8 @@ export function limitSaid(limit: BlockLimit): string {
         return `an ${limit.size} nut is ${String(limit.least)} mm high and would stand out of the pocket; the standard is ${String(limit.standard)}`;
       case 'strain':
         return `the arm bends ${String(limit.strain)} % at its root as the catch snaps in, more than the ${String(limit.most)} % PartBuddy allows printed ${limit.material}${limit.fibre ? ` (fibre-filled: ${String(FIBRE_SHARE)} % of what PLA takes, its own choice, as fibres lower what a plastic takes)` : limit.known ? '' : " (no allowed strain is known for it: PLA's, the lowest PartBuddy knows)"}; make it at least ${String(limit.least)} mm long, or thinner, or the catch shallower`;
+      case 'headWall':
+        return `the part is too thin there to sink the head of an ${limit.size} cap screw: that takes ${String(limit.least)} mm; give head none, or countersunk (from M3)`;
       case 'printedThread':
         return `modeled: a printed ${limit.size} thread strips; give modeled false to drill it for tapping after printing, use insertSeat (a heat-set insert), or a thread from M${String(limit.from)}`;
     }
@@ -789,10 +818,13 @@ export function wallOnto(point: Point, normal: Point, faces: unknown): { point: 
   return null;
 }
 
+/** The plane a logo is drawn in: level on the face, then turned by its angle. */
+const logoPlane = (block: LogoBlock) => rotatedPlane(planeAt(block.point, block.normal), block.angle ?? 0);
+
 /** A logo's sketch: a plane at its point and the drawing centred in it. */
 function logoSketchSteps(block: LogoBlock, sketch: string | undefined): Step[] {
   return [
-    { command: 'sketch.create', params: { plane: planeAt(block.point, block.normal), project_edges: false, name: sketch ?? uniqueLogoName(block.name, []) } },
+    { command: 'sketch.create', params: { plane: logoPlane(block), project_edges: false, name: sketch ?? uniqueLogoName(block.name, []) } },
     { command: 'sketch.insert_svg', params: { text: block.svg, at: [0, 0], width: block.width, align: 'center' } },
   ];
 }

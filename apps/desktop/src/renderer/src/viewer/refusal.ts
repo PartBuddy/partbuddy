@@ -1,13 +1,15 @@
 import type { TFunction } from 'i18next';
 
 import { PRINT_LIMIT, type BlockLimit } from '../../../shared/blocks';
+import { NO_EVEN_RIM } from '../../../shared/contract';
 
 /** Kinds of SolidCraft refusals that have a sentence of their own; `limit` is PartBuddy's own: a size that does not print. */
-export type RefusalKind = 'limit' | 'check' | 'offFace' | 'shell' | 'fillet' | 'chamfer' | 'boolean' | 'needs070' | 'noFeature' | 'copyOutside' | 'needs073' | 'noSplit' | 'noCell' | 'manyCells' | 'other';
+export type RefusalKind = 'limit' | 'check' | 'offFace' | 'shell' | 'fillet' | 'chamfer' | 'boolean' | 'needs070' | 'noFeature' | 'copyOutside' | 'needs073' | 'noSplit' | 'noCell' | 'noRim' | 'manyCells' | 'other';
 
 /** Which known kind a raw SolidCraft error is (audit B-01); the raw text stays available as details. */
 export function refusalKind(raw: string): RefusalKind {
   if (raw.startsWith(PRINT_LIMIT)) return 'limit';
+  if (raw.includes(NO_EVEN_RIM)) return 'noRim';
   const text = raw.toLowerCase();
   // The kernel's own check of a finished shape; its report quotes values such as "offset=", which is no wall thickness.
   if (/check refuses the result|failed tests:/.test(text)) return 'check';

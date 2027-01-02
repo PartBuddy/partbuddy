@@ -79,7 +79,7 @@ export function FieldMessage({ error, hint, testId, id, className = '' }: { erro
     );
   }
   return hint ? (
-    <Text slot="description" className={`basis-full text-xs text-text-subtle ${className}`}>
+    <Text slot="description" id={id} className={`basis-full text-xs text-text-subtle ${className}`}>
       {hint}
     </Text>
   ) : null;

@@ -13,7 +13,6 @@ import { sendToAssistant } from '../assistant/send';
 import { platform } from '../platform';
 import { useStudio, type ModelState, type Pick } from '../state/store';
 import { DimensionLines } from './DimensionLines';
-import { Ghost } from './DimensionHud';
 import { layoutLabels, type LabelBox } from './labelLayout';
 import { parseLength, stepLength } from './lengthInput';
 import { keeps } from './section';
@@ -134,6 +133,8 @@ export function MarkField({ mark, onGhost, onClose, bare = false }: { mark: Dime
     }, PROBE_DELAY_MS);
     return () => {
       clearTimeout(timer);
+      // An answer still on its way would put a preview in the part's place after the field is closed.
+      latest.current += 1;
     };
   }, [changed, direct, busy, parameter, value, mark.body, onGhost]);
 
@@ -386,11 +387,10 @@ function useLabelLayout(marks: readonly DimensionMark[], meshes: MeshList, plane
 }
 
 /** Dimension lines and labels in the 3D view; a label opens its field (M2b-3, ADR 0020). */
-export function DimensionMarks({ color, ghostColor, meshes, planes }: { color: Color; ghostColor: Color; meshes: MeshList; planes: readonly Plane[] }) {
+export function DimensionMarks({ color, meshes, planes }: { color: Color; meshes: MeshList; planes: readonly Plane[] }) {
   const marks = useStudio((s) => s.marks);
   const openMark = useStudio((s) => s.openMark);
   const setOpenMark = useStudio((s) => s.setOpenMark);
-  const ghost = useStudio((s) => s.markGhost);
   const setGhost = useStudio((s) => s.setMarkGhost);
   useEffect(() => {
     // A closed field leaves no ghost behind.
@@ -410,7 +410,6 @@ export function DimensionMarks({ color, ghostColor, meshes, planes }: { color: C
   if (!attached) return null;
   return (
     <group name="dimensions">
-      {ghost && openMark !== null ? <Ghost preview={ghost} color={ghostColor} /> : null}
       {marks.map((mark) => {
         const g = mark.geometry;
         if (!g) return null;

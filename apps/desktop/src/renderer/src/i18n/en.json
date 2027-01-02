@@ -1039,6 +1039,28 @@
       "lip": "Lip or groove"
     },
     "openings": {
+      "title": "Pattern of openings",
+      "shape": "Shape of the cells",
+      "shapes": {
+        "hexagon": "Hexes",
+        "voronoi": "Voronoi",
+        "square": "Squares",
+        "triangle": "Triangles",
+        "circle": "Circles"
+      },
+      "edge": "Cells at the edge",
+      "cut": "Cut to fit",
+      "whole": "Whole only",
+      "drag": {
+        "size": "Drag to change the cell size",
+        "web": "Drag to change the wall between cells",
+        "rim": "Drag to change the distance to the edge"
+      },
+      "caption": {
+        "size": "Cell {value, number} mm",
+        "web": "Wall {value, number} mm",
+        "rim": "Edge {value, number} mm"
+      },
       "web": "Wall between cells",
       "rim": "Distance to the edge",
       "depth": "Depth",
@@ -1061,7 +1083,7 @@
       "extrude": "Pulls the face out; a negative distance cuts in",
       "hole": "Drills a round hole into the face",
       "shell": "Hollows the body out; the picked face stays open",
-      "honeycomb": "Cuts honeycomb openings through the wall behind the picked face, with a rim all round",
+      "honeycomb": "Cuts honeycomb, square, triangular or round openings through the wall behind the picked face, with a rim all round",
       "voronoi": "Cuts irregular Voronoi openings through the wall behind the picked face, with a rim all round",
       "mirror": "Mirrors the body about the plane of the picked face and joins the two: draw one half, get the whole",
       "mirrorCopy": "Adds the body's mirror image as a part of its own, 5 mm beside the picked face: the left one to a right one",
@@ -1090,6 +1112,7 @@
       "needs073": "This needs SolidCraft 0.73 or newer.",
       "noSplit": "The second body does not split the first – move it so it reaches into it or goes through it.",
       "noCell": "No whole cell fits this face – use smaller cells or less distance to the edge.",
+      "noRim": "This face takes no even rim like this – use less distance to the edge, or “Whole only” cells.",
       "manyCells": "That would be over 1000 cells, more than SolidCraft cuts at once – use larger cells.",
       "other": "SolidCraft cannot build it like this – try another value.",
       "details": "Details"
@@ -2840,8 +2863,6 @@
     "pitchAcross": "Spacing across",
     "pitchUp": "Spacing up",
     "position": "Position from the face middle",
-    "dragAcross": "Drag moves the block across (Alt: tenths)",
-    "dragUp": "Drag moves the block up (Alt: tenths)",
     "tiles": {
       "logo": "Logo / SVG",
       "text": "Text",
@@ -2864,7 +2885,7 @@
     "textModes": {
       "deboss": "Engraved",
       "emboss": "Embossed",
-      "inlay": "Flush in colour"
+      "inlay": "In colour"
     },
     "bold": "Bold",
     "flats": "Across flats",
@@ -2897,8 +2918,6 @@
     "rootSmall": "SolidCraft rounds the arm's root only {applied, number} mm of {wanted, number} mm here, as the face ends close to it.",
     "rootTooSmall": "SolidCraft rounds the arm's root only {applied, number} mm here, under the {least, number} mm a root needs at the least: move it away from the face's edge.",
     "strainUnknown": "About {strain} % strain when it snaps in; no value is known for {material}, so {fallback}'s applies, and PartBuddy allows {most, number} % so the arm holds printed standing too (about {often, number} % when it snaps often)",
-    "logoChoose": "Choose SVG file …",
-    "logoOther": "Other file …",
     "logoWaiting": "Choose an SVG file for the logo",
     "logoProblems": {
       "tooBig": "The file is larger than 512 KB – a logo is usually much smaller; an embedded picture cannot be built.",
@@ -2945,7 +2964,6 @@
       "logo": "An SVG file centred on the point, as wide as given. Areas and lines are built; turn text into paths first (Inkscape: Path › Object to Path)."
     },
     "logoShrunk": "The file says {width} mm wide – too large for this face, so it was made smaller and put on the face’s middle.",
-    "logoCentre": "On the middle of the face",
     "logoColours": "{count, plural, one {In its own colour (multi-colour print)} other {A body per colour (# colours, multi-colour print)}}",
     "logoInlaid": "{count, plural, one {# colour} other {# colours}}, each with its own filament",
     "logoMost": "Number of colours (filaments)",
@@ -2974,13 +2992,24 @@
       "screw": "A slot {value, number} mm wide does not let an {size} screw ({thread, number} mm) pass: the standard is {standard, number} mm.",
       "nutFlats": "An {size} nut is {least, number} mm across its flats and does not go into {value, number} mm: the standard pocket is {standard, number} mm.",
       "nutCorners": "An {size} nut is {most, number} mm across its corners and would turn in a pocket {value, number} mm wide: give less than that.",
+      "headWall": "The part is {value, number} mm thick there. Sinking the head of an {size} cap screw takes at least {least, number} mm: leave out the room for the head, or choose a countersunk head (from M3) or a smaller screw if there is one.",
       "nutHeight": "An {size} nut is {least, number} mm high and would stand out of a pocket {value, number} mm deep: the standard is {standard, number} mm.",
       "strain": "The arm bends {strain, number} % at its root as the catch snaps in, more than the {most, number} % PartBuddy allows printed {material}: make it at least {least, number} mm long, or thinner, or the catch shallower."
     },
     "strokeUnchecked": "The strokes of this font were not checked: PartBuddy knows them for Arial and its built-in font alone.",
     "fontsLoading": "Loading fonts …",
     "fontNone": "No font matches.",
-    "modeledHint": "Prints from about M5; smaller ones are better tapped."
+    "modeledHint": "Prints from about M5; smaller ones are better tapped.",
+    "middle": "Centre",
+    "move": "Move",
+    "dragMove": "Drag to move it on the face (Alt: tenths)",
+    "dragWidth": "Drag to change the width (Alt: tenths)",
+    "widthNow": "Width {width, number} mm",
+    "dragTurn": "Drag to turn it about its middle (Alt: tenths)",
+    "turnNow": "{angle, number}°",
+    "logoChange": "Change …",
+    "logoPick": "File …",
+    "logoMore": "More"
   },
   "assembly": {
     "title": "Assembly",
@@ -3701,6 +3730,7 @@
     "min": "Value must be at least {min}",
     "max": "Value must be at most {max}",
     "length": "Enter a length above 0",
+    "angle": "Enter an angle from −360 to 360",
     "text": "Enter a text"
   },
   "commandSearch": {

@@ -1,7 +1,7 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 
-import { parseLength, stepLength } from '../src/renderer/src/viewer/lengthInput';
+import { parseAngle, parseLength, stepLength } from '../src/renderer/src/viewer/lengthInput';
 import { nearSegments, nearVertices, pickFrustum, PICK_PIXELS, segmentCandidates, vertexCandidates, type Project } from '../src/renderer/src/viewer/picking';
 
 // Looking down -Z: 1 mm is 10 px, x to the right, y down the screen.
@@ -113,6 +113,11 @@ describe('picking through the BVH', () => {
 });
 
 describe('length typed into the dimension field', () => {
+  it('reads an angle with its sign and refuses more than half a turn', () => {
+    expect(['-12,5', '−90 °', '45°', '0', '180', '270', '-270', '360'].map(parseAngle)).toEqual([-12.5, -90, 45, 0, 180, -90, 90, 0]);
+    expect(['361', '-361', '-', '', '10 mm', '1-'].map(parseAngle)).toEqual(Array(6).fill(Number.NaN));
+  });
+
   it('reads a point or a comma and refuses anything else', () => {
     expect(parseLength('32')).toBe(32);
     expect(parseLength('12,5')).toBe(12.5);
