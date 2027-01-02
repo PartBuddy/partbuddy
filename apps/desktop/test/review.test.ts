@@ -260,8 +260,10 @@ describe('the review before "done"', () => {
     await call('execute', box);
     await call(REVIEW_TOOL);
     // Reviewed, but the check still has findings: back to work them off, with their ids.
+    expect(review.again).toBe(false);
     const first = review.due();
     expect(first).toBe(findingsPrompt(open));
+    expect(review.again).toBe(true);
     expect(first).toContain('- id "overhang/warn: Lid": warning: 40 mm² lean more than 45°');
     expect(events.at(-1)).toMatchObject({ type: 'review', outcome: 'findings' });
     // One fixed: progress, so once more; the second round's changes need no review of their own.

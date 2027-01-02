@@ -148,6 +148,11 @@ export class Review implements TurnReview {
     this.lastOpen = null;
   }
 
+  /** The model works on after a send-back, without a new word from the user. */
+  get again(): boolean {
+    return this.sentBack;
+  }
+
   tools(upstream: UpstreamTools): UpstreamTools {
     return {
       instructions: () => upstream.instructions(),

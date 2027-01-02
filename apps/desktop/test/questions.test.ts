@@ -14,12 +14,12 @@ import { agentEventSchema, agentMessageSchema, storedChatItemSchema, type AgentE
 import { measuredSizes, roundAnswers, roundMessage, type Round } from '../src/renderer/src/assistant/round';
 import { reduce, type ConversationItem } from '../src/renderer/src/assistant/store';
 
-function setup() {
+function setup(sentBack = () => false) {
   const events: AgentEvent[] = [];
   const questions = new Questions((event) => {
     agentEventSchema.parse(event);
     events.push(event);
-  });
+  }, undefined, undefined, undefined, sentBack);
   const callTool = vi.fn((): Promise<ToolResult> => Promise.resolve({ content: [{ type: 'text', text: 'ok' }] }));
   const upstream: UpstreamTools = { instructions: () => undefined, listTools: () => Promise.resolve([]), callTool };
   return { events, questions, callTool, tools: questions.tools(upstream) };
@@ -140,6 +140,34 @@ describe('questions and plans (M2a)', () => {
     expect(note).toContain('already set tiefe = 8.2 mm: do not set it again');
     expect(note).toContain('could not set höhe = 150 mm (höhe is not a plain length parameter)');
     expect(questions.measured({ question: 'question-1', choice: 'answered', sizes })).toEqual([]);
+  });
+
+  it('knows in the pass for the check what the user answered, a size left empty too, and does not ask it again', async () => {
+    let back = false;
+    const { events, questions, tools } = setup(() => back);
+    expect(questions.known()).toBe('');
+    // As in the real run: the first sheet names no parameter, the second words the label anew.
+    const shaft = { label: 'Shaft diameter', how: 'Caliper across the thin shaft, at half its length' };
+    const again = { ...shaft, label: 'Diameter of the thin shaft', parameter: 'shaft_d' };
+    const length = { label: 'Shaft length', how: 'From the tip to the shoulder', parameter: 'shaft_l' };
+    const ask = (...measures: object[]) => tools.callTool(ASK_TOOL, { questions: [{ question: 'Your pin?', measures }] });
+    await ask(shaft);
+    questions.answer({ question: 'question-1', choice: 'answered' }, [], 'Shaft diameter not measured');
+    expect(questions.known()).toContain('to "Your pin?" they said "Shaft diameter not measured"');
+    back = true;
+    const shown = events.length;
+    const refused = await ask(again, length);
+    expect(refused.isError).toBe(true);
+    expect(refused.content[0]?.text).toContain('already answered "Diameter of the thin shaft" in');
+    expect(questions.open).toBeNull();
+    expect(events).toHaveLength(shown);
+    // A size not asked yet may be asked, and after the user's next message any size again.
+    expect((await ask(length)).isError).toBeUndefined();
+    questions.answer({ question: 'question-3', choice: 'answered' }, [], 'Shaft length not measured');
+    back = false;
+    expect((await ask(again)).isError).toBeUndefined();
+    questions.clear();
+    expect(questions.known()).toBe('');
   });
 
   it('refuses a sheet that would set an angle or one parameter twice', async () => {

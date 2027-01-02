@@ -284,6 +284,13 @@ function measuredNote(sizes: readonly MeasuredSize[]): string {
   ].join('');
 }
 
+type MeasureAsked = Pick<z.infer<typeof measureInput>, 'label' | 'how' | 'parameter'>;
+/** The same size again: the first sheet often names no parameter and the next words the label anew, but `how` allows no other size. */
+const sameMeasure = (a: MeasureAsked, b: MeasureAsked): boolean => {
+  const same = (x?: string, y?: string) => x !== undefined && x.toLowerCase() === y?.toLowerCase();
+  return same(a.parameter, b.parameter) || same(a.label, b.label) || same(a.how, b.how);
+};
+
 export class Questions {
   private pending: AgentQuestion | null = null;
   private sequence = 0;
@@ -295,6 +302,8 @@ export class Questions {
   private misplaced = false;
   /** A question whose places are still looked for: the user has not seen it yet. */
   private looking: AgentQuestion | null = null;
+  /** The rounds the user answered in this conversation, a size left empty included: the check's pass takes them as given. */
+  private answered: { asked: string; said: string; measures: MeasureAsked[] }[] = [];
   /** The `partbuddy_standard` topics read in this conversation. */
   private readonly read = new Set<string>();
 
@@ -306,6 +315,8 @@ export class Questions {
     private readonly planFirst: boolean = process.env.PARTBUDDY_PLAN_FIRST !== '0',
     /** Finds where on the model sizes are taken, in the order asked; `miss` says why there is no sure place. */
     private readonly find: (wishes: PlaceWishOf[]) => Promise<(MeasurePlaceOn | { miss: string })[]> = () => Promise.reject(new Error('no view')),
+    /** PartBuddy sent the model back in this turn (review.ts): the user wrote nothing since the last answer. */
+    private readonly sentBack: () => boolean = () => false,
   ) {}
 
   /** The open question or plan, if any. */
@@ -377,9 +388,10 @@ export class Questions {
 
   /**
    * The note for the user's next message, which answers the open question or plan; a button press
-   * names the choice, typed text is the answer itself. Closes the question. `sizes`: what became of the `measured` ones.
+   * names the choice, typed text is the answer itself. Closes the question. `sizes`: what became of the `measured` ones,
+   * `said`: the message itself.
    */
-  answer(answer?: MessageAnswer, sizes: readonly MeasuredSize[] = []): string | null {
+  answer(answer?: MessageAnswer, sizes: readonly MeasuredSize[] = [], said = ''): string | null {
     // The turn that answered the plan is over: this message frees the design again.
     this.hold = null;
     const question = this.pending;
@@ -397,11 +409,19 @@ export class Questions {
       return `[PartBuddy: the user wants the plan changed, as this message says. Show the changed plan with ${PLAN_TOOL} before you build; PartBuddy refuses changes in this turn.]`;
     }
     const asked = question.questions.map((entry) => `"${entry.question}"`).join(', ');
+    this.answered.push({ asked, said: said.slice(0, 1000), measures: question.questions.flatMap((entry) => ('measures' in entry ? entry.measures : [])) });
     if (choice === 'answered') {
       const sheet = question.questions.some((entry) => 'measures' in entry) ? ' A size without a number was not measured, and the user cannot do it now: never guess it. Take it from a scan or the maker\'s data and say that it is not measured, or build what does not depend on it; ask again only when nothing can be built without it. One just off a usual size (7.94, so 8 mm?) is a question too before you build on it, never rounded on your own.' : '';
       return `[PartBuddy: the user answered your questions ${asked} on the card; the message has one line per question.${sheet}${measuredNote(sizes)}]`;
     }
     return `[PartBuddy: this message answers your questions ${asked}.]`;
+  }
+
+  /** What the user already said, for the finding that sizes are only assumed; empty before the first answer. */
+  known(): string {
+    if (this.answered.length === 0) return '';
+    const rounds = this.answered.map(({ asked, said }) => `to ${asked} they said ${JSON.stringify(said)}`).join('; ');
+    return ` The user has answered already: ${rounds}. Take that as given, a size they did not measure too: never ask for it again now, ask only for a size not asked yet, and tell the user in one line what stays assumed.`;
   }
 
   /** The user stopped the turn: a question not shown yet does not come after it. */
@@ -415,6 +435,7 @@ export class Questions {
     this.hold = null;
     this.approved = false;
     this.misplaced = false;
+    this.answered = [];
     this.read.clear();
   }
 
@@ -427,6 +448,14 @@ export class Questions {
       // A model that still sends one question without the round around it gets a round of one.
       const parsed = askInput.safeParse(typeof args.question === 'string' && !('questions' in args) ? { questions: [args] } : args);
       if (!parsed.success) return refusal(`Invalid ${ASK_TOOL} input: ${parsed.error.issues.map((issue) => issue.message).join('; ')}`.slice(0, 500));
+      const known = this.answered.flatMap((round) => round.measures);
+      const again = this.sentBack() ? parsed.data.questions.flatMap((entry) => entry.measures ?? []).filter((measure) => known.some((one) => sameMeasure(one, measure))) : [];
+      if (again.length > 0) {
+        return refusal(
+          `Not shown: the user has already answered ${again.map((measure) => `"${measure.label}"`).join(', ')} in this conversation, and a size left empty is an answer too. ` +
+            'Leave it out: ask only for sizes not asked yet, or end your turn and say in one line what stays assumed. If you mean another size, name it and how to measure it so that it cannot be taken for that one.',
+        );
+      }
       const questions = parsed.data.questions.map((entry) => ({
         ...(entry.header ? { header: entry.header } : {}),
         question: entry.question,
