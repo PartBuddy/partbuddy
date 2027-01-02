@@ -1,0 +1,44 @@
+name: Caches
+
+# Pull requests can read only the caches of main and their own. This fills those of main: the Git LFS
+# fixtures (.github/actions/fixtures) and the pnpm store. GitHub drops a cache after seven days without use.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - pnpm-lock.yaml
+      - "**/fixtures/**"
+      - .github/actions/fixtures/**
+      - .github/workflows/caches.yml
+  schedule:
+    - cron: "23 4 * * 1,4"
+
+permissions:
+  contents: read
+
+jobs:
+  fill:
+    name: Fill the caches of main
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fetch the test fixtures
+        uses: ./.github/actions/fixtures # zizmor: ignore[self-repository]
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile

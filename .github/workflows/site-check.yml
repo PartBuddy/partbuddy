@@ -13,14 +13,12 @@ permissions:
 jobs:
   check:
     name: English and German site content match
-    runs-on: [self-hosted, partbuddy]
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The self-hosted runner shares one workspace between workflows (ADR 0022).
-          lfs: true
           persist-credentials: false
 
       - name: Set up Node.js

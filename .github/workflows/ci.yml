@@ -14,7 +14,7 @@ jobs:
   # Pull requests run only the checks their change can affect (tools/ci/changes.sh); skipped jobs show as such.
   changes:
     name: What the change touches
-    runs-on: [self-hosted, partbuddy]
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       code: ${{ steps.paths.outputs.code }}
@@ -24,9 +24,6 @@ jobs:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The self-hosted runner shares one workspace between workflows; a checkout without LFS
-          # would leave pointer files that a later checkout with LFS does not replace (ADR 0022).
-          lfs: true
           # The merge commit and its first parent, the base branch: their difference is what the merge brings.
           fetch-depth: 2
           persist-credentials: false
@@ -40,26 +37,25 @@ jobs:
     name: Lint, typecheck, test, build
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: [self-hosted, partbuddy]
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          lfs: true
           persist-credentials: false
+
+      - name: Fetch the test fixtures
+        uses: ./.github/actions/fixtures # zizmor: ignore[self-repository]
 
       - name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          # Per runner instance: the default ~/setup-pnpm is shared by the parallel instances on
-          # the self-hosted runner, and concurrent installs there break each other (ADR 0022).
-          dest: ${{ runner.tool_cache }}/setup-pnpm
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
+          cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -90,33 +86,28 @@ jobs:
     name: Click dummy flows (Playwright)
     needs: changes
     if: needs.changes.outputs.clickdummy == 'true'
-    runs-on: [self-hosted, partbuddy]
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          lfs: true
           persist-credentials: false
 
       - name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          # Per runner instance: the default ~/setup-pnpm is shared by the parallel instances on
-          # the self-hosted runner, and concurrent installs there break each other (ADR 0022).
-          dest: ${{ runner.tool_cache }}/setup-pnpm
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
+          cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # System libraries come with the runner (tools/runner/provision.sh); the browser is cached there.
       - name: Install Chromium
-        run: pnpm --filter @partbuddy/clickdummy exec playwright install chromium
+        run: pnpm --filter @partbuddy/clickdummy exec playwright install --with-deps chromium
 
       - name: Run flows, console and accessibility checks
         run: pnpm --filter @partbuddy/clickdummy exec playwright test --project=flows
@@ -125,38 +116,32 @@ jobs:
     name: Desktop app flows (Playwright Electron)
     needs: changes
     if: needs.changes.outputs.desktop == 'true'
-    # Two shards, about 4 to 5 minutes instead of 12 on one worker. Playwright cuts by test count, and the long
-    # joint and view flows fall into shard 1 (about 8 of the 12 minutes), so it gets a second worker. Three apps
-    # at once leave headroom on the one server all four runners share: six, beside a contract run and other
-    # tests, timed out even the click dummy and the unit tests (pull request 376).
-    # shortcut: the split fits the order of app.spec.ts in November 2026; check it when one shard runs much longer.
-    # Each shard starts its own apps, so one red shard does not stop the other.
+    # Playwright cuts by test count. Every shard has its own machine with four cores; software rendering of one app
+    # fills them, so each shard runs one test at a time and more shards, not more workers, make it faster.
+    # Each shard starts its own apps, so one red shard does not stop the others.
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { shard: 1, workers: 2 }
-          - { shard: 2, workers: 1 }
-    runs-on: [self-hosted, partbuddy]
+        shard: [1, 2, 3, 4]
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          lfs: true
           persist-credentials: false
+
+      - name: Fetch the test fixtures
+        uses: ./.github/actions/fixtures # zizmor: ignore[self-repository]
 
       - name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          # Per runner instance: the default ~/setup-pnpm is shared by the parallel instances on
-          # the self-hosted runner, and concurrent installs there break each other (ADR 0022).
-          dest: ${{ runner.tool_cache }}/setup-pnpm
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
+          cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -165,16 +150,21 @@ jobs:
       - name: Download Electron
         run: node apps/desktop/node_modules/electron/install.js
 
-      # System libraries and xvfb come with the runner (tools/runner/provision.sh). The WSL kernel
-      # has no AppArmor, so Chromium's sandbox works without relaxing anything.
+      - name: Install system libraries for Chromium
+        run: pnpm --filter @partbuddy/desktop exec playwright install-deps chromium
+
+      # Ubuntu 24.04 blocks unprivileged user namespaces, which Chromium's sandbox needs. The
+      # renderer sandbox stays on; only this runner setting is relaxed.
+      - name: Allow the Chromium sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
       - name: Build the app
         run: pnpm --filter @partbuddy/desktop build
 
       - name: Run flows against the fake SolidCraft, bridge and accessibility checks
-        run: xvfb-run --auto-servernum pnpm --filter @partbuddy/desktop exec playwright test --project=app --shard="$SHARD/2" --workers="$WORKERS"
+        run: xvfb-run --auto-servernum pnpm --filter @partbuddy/desktop exec playwright test --project=app --shard="$SHARD/4"
         env:
           SHARD: ${{ matrix.shard }}
-          WORKERS: ${{ matrix.workers }}
 
       # Screenshots, traces and error contexts of the failed flows, to read the cause of a flaky test without a rerun.
       - name: Keep the results of failed flows
