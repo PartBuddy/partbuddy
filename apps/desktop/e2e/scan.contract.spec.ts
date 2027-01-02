@@ -636,6 +636,19 @@ test('a pocket is cut for a scan and its room measured, one step to undo; that i
     await undo();
     await expect(page.getByTestId('structure-body')).toHaveCount(1);
 
+    // Refused, the cut leaves no hull as a body, and a body hidden at the same time stays hidden (between its steps: supervisor.test.ts).
+    const refused = page.evaluate(async (stl) => {
+      const { scans, design } = (globalThis as unknown as { partbuddy: { scans: { pocket(body: string, stl: Uint8Array): Promise<{ ok: boolean; reason?: string }> }; design: { visibility(command: object): Promise<void> } } }).partbuddy;
+      const [cut] = await Promise.all([scans.pocket('Missing', new Uint8Array(stl)), design.visibility({ bodies: ['Holder'], sketches: [], visible: false })]);
+      return cut;
+    }, [...writeStl(drilledBlock([10, 10, 5], 2, 32))]);
+    expect(await refused).toMatchObject({ ok: false, reason: 'refused' });
+    await expect(page.getByTestId('structure-body')).toHaveAttribute('data-visible', 'false');
+    await expect(page.getByTestId('structure-body')).toHaveCount(1);
+    await undo();
+    await expect(page.getByTestId('structure-body')).toHaveAttribute('data-visible', 'true');
+    await expect(page.getByTestId('structure-body')).toHaveCount(1);
+
     // The assistant reads the same scan by its tool, and cuts the same pocket.
     const say = async (text: string) => {
       // In a window as small as the runner's the project's tab took the assistant's place.

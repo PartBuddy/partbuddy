@@ -917,28 +917,30 @@ export class SolidCraftSupervisor {
     const engine = this.engine;
     const folder = join(this.options.cacheDir, `pocket-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`);
     await mkdir(folder, { recursive: true });
-    const file = join(folder, `${name}.stl`);
+    // SolidCraft names the body after the file, so the whole pocket is one batch: refused, it is taken back whole, and
+    // nothing the user does meanwhile (hiding a body) comes between its steps. The names are read anew: the mirror may
+    // not know a hull an undo brought back, and the cut would take that one.
+    const { bodies } = await this.requester().request<{ bodies: { name: string }[] }>('document.inspect', {}, 30_000);
+    const tool = freeBodyName(name, bodies.map((entry) => entry.name));
+    const file = join(folder, `${tool}.stl`);
     const until = Date.now() + limit;
-    const batch = (commands: { command: string; params: Record<string, unknown> }[], rollback: boolean) =>
-      this.requester().request<BatchResult>('engine.batch', { commands, rollback, allow_paths: [this.options.cacheDir] }, Math.max(1000, until - Date.now()));
     try {
       await writeFile(file, stl);
-      const inserted = await batch([insertCommand('mesh', file)], false);
-      const [tool] = createdBodies(inserted.results[0]);
-      if (inserted.failed || !tool) throw new Error(inserted.failed?.error ?? 'the hull made no body');
-      const cut = await batch(
-        [
-          { command: 'mesh.convert', params: { body: tool, tolerance: MESH_TOLERANCE } },
-          { command: 'solid.combine', params: { target: body, tools: [tool], operation: 'cut', keep_tools: false } },
-        ],
-        true,
+      const cut = await this.requester().request<BatchResult>(
+        'engine.batch',
+        {
+          commands: [
+            insertCommand('mesh', file),
+            { command: 'mesh.convert', params: { body: tool, tolerance: MESH_TOLERANCE } },
+            { command: 'solid.combine', params: { target: body, tools: [tool], operation: 'cut', keep_tools: false } },
+          ],
+          rollback: true,
+          allow_paths: [this.options.cacheDir],
+        },
+        limit,
       );
-      if (cut.failed) {
-        await this.requester().request('engine.batch', { commands: [{ command: 'edit.undo', params: {} }], rollback: false }, 60_000).catch(() => undefined);
-        await this.engine?.changed();
-        throw new Error(cut.failed.error);
-      }
       await this.engine?.changed();
+      if (cut.failed) throw new Error(cut.failed.error);
       return (await this.history()).revision;
     } catch (error) {
       if (Date.now() < until) throw error;
