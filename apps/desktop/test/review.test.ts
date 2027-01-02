@@ -315,6 +315,7 @@ describe('the review before "done"', () => {
     await running.call(REVIEW_TOOL);
     expect(running.review.due()).toBe(findingsPrompt(null));
     expect(findingsPrompt(null)).toContain('partbuddy_view');
+    for (const some of [null, open]) expect(findingsPrompt(some, ' The user has answered already')).toContain('The user has answered already');
     // Rollwagen, 11.12.2026: the foot recesses were removed to clear an overhang finding.
     expect(findingsPrompt(open)).toContain('Never take away a feature');
   });

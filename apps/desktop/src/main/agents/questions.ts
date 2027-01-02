@@ -284,12 +284,13 @@ function measuredNote(sizes: readonly MeasuredSize[]): string {
   ].join('');
 }
 
-type MeasureAsked = Pick<z.infer<typeof measureInput>, 'label' | 'how' | 'parameter'>;
-/** The same size again: the first sheet often names no parameter and the next words the label anew, but `how` allows no other size. */
-const sameMeasure = (a: MeasureAsked, b: MeasureAsked): boolean => {
-  const same = (x?: string, y?: string) => x !== undefined && x.toLowerCase() === y?.toLowerCase();
-  return same(a.parameter, b.parameter) || same(a.label, b.label) || same(a.how, b.how);
-};
+type MeasureAsked = Pick<z.infer<typeof measureInput>, 'label' | 'how' | 'parameter'> & { question: string; of?: string | undefined };
+const same = (a?: string, b?: string) => a !== undefined && a.toLowerCase() === b?.toLowerCase();
+/** The same size again: the next sheet often words it anew or names a parameter only then, but about the same thing. */
+const sameMeasure = (a: MeasureAsked, b: MeasureAsked): boolean =>
+  a.parameter !== undefined && b.parameter !== undefined ? same(a.parameter, b.parameter) : (same(a.label, b.label) || same(a.how, b.how)) && (same(a.question, b.question) || same(a.of, b.of));
+const measuresOf = (questions: z.infer<typeof askInput>['questions']): MeasureAsked[] =>
+  questions.flatMap(({ question, measures }) => (measures ?? []).map(({ label, how, parameter, place }) => ({ label, how, parameter, question, of: place?.of })));
 
 export class Questions {
   private pending: AgentQuestion | null = null;
@@ -305,7 +306,9 @@ export class Questions {
   /** A question whose places are still looked for: the user has not seen it yet. */
   private looking: AgentQuestion | null = null;
   /** The rounds the user answered in this conversation, a size left empty included: the check's pass takes them as given. */
-  private answered: { asked: string; said: string; measures: MeasureAsked[] }[] = [];
+  private answered: { asked: string[]; said: string; measures: MeasureAsked[] }[] = [];
+  /** The sizes of the open round, with the thing each is on. */
+  private asking: MeasureAsked[] = [];
   /** The `partbuddy_standard` topics read in this conversation. */
   private readonly read = new Set<string>();
 
@@ -396,6 +399,9 @@ export class Questions {
   answer(answer?: MessageAnswer, sizes: readonly MeasuredSize[] = [], said = ''): string | null {
     // The turn that answered the plan is over: this message frees the design again.
     this.hold = null;
+    // A refused sheet that never came again is over with its turn.
+    this.misplaced = false;
+    this.sure = [];
     const question = this.pending;
     if (!question) return null;
     this.pending = null;
@@ -411,7 +417,7 @@ export class Questions {
       return `[PartBuddy: the user wants the plan changed, as this message says. Show the changed plan with ${PLAN_TOOL} before you build; PartBuddy refuses changes in this turn.]`;
     }
     const asked = question.questions.map((entry) => `"${entry.question}"`).join(', ');
-    this.answered.push({ asked, said: said.slice(0, 1000), measures: question.questions.flatMap((entry) => ('measures' in entry ? entry.measures : [])) });
+    this.answered.push({ asked: question.questions.map((entry) => entry.question), said: said.slice(0, 1000), measures: this.asking });
     if (choice === 'answered') {
       const sheet = question.questions.some((entry) => 'measures' in entry) ? ' A size without a number was not measured, and the user cannot do it now: never guess it. Take it from a scan or the maker\'s data and say that it is not measured, or build what does not depend on it; ask again only when nothing can be built without it. One just off a usual size (7.94, so 8 mm?) is a question too before you build on it, never rounded on your own.' : '';
       return `[PartBuddy: the user answered your questions ${asked} on the card; the message has one line per question.${sheet}${measuredNote(sizes)}]`;
@@ -419,11 +425,11 @@ export class Questions {
     return `[PartBuddy: this message answers your questions ${asked}.]`;
   }
 
-  /** What the user already said, for the finding that sizes are only assumed; empty before the first answer. */
+  /** What the user already said, for the message that sends the model back; empty before the first answer. */
   known(): string {
     if (this.answered.length === 0) return '';
-    const rounds = this.answered.map(({ asked, said }) => `to ${asked} they said ${JSON.stringify(said)}`).join('; ');
-    return ` The user has answered already: ${rounds}. Take that as given, a size they did not measure too: never ask for it again now, ask only for a size not asked yet, and tell the user in one line what stays assumed.`;
+    const rounds = this.answered.map(({ asked, said }) => `to ${asked.map((one) => `"${one}"`).join(', ')} they said ${JSON.stringify(said)}`).join('; ');
+    return ` The user has answered already: ${rounds}. Take that as given, a size they did not measure too: never ask for it again now, ask only what was not asked yet, and tell the user in one line what stays assumed.`;
   }
 
   /** The user stopped the turn: a question not shown yet does not come after it. */
@@ -451,12 +457,17 @@ export class Questions {
       // A model that still sends one question without the round around it gets a round of one.
       const parsed = askInput.safeParse(typeof args.question === 'string' && !('questions' in args) ? { questions: [args] } : args);
       if (!parsed.success) return refusal(`Invalid ${ASK_TOOL} input: ${parsed.error.issues.map((issue) => issue.message).join('; ')}`.slice(0, 500));
-      const known = this.answered.flatMap((round) => round.measures);
-      const again = this.sentBack() ? parsed.data.questions.flatMap((entry) => entry.measures ?? []).filter((measure) => known.some((one) => sameMeasure(one, measure))) : [];
+      const measures = measuresOf(parsed.data.questions);
+      const again = this.sentBack()
+        ? [
+            ...measures.filter((measure) => this.answered.some((round) => round.measures.some((one) => sameMeasure(one, measure)))).map(({ label }) => label),
+            ...parsed.data.questions.filter(({ question, options }) => options && this.answered.some(({ asked }) => asked.some((one) => same(one, question)))).map(({ question }) => question),
+          ]
+        : [];
       if (again.length > 0) {
         return refusal(
-          `Not shown: the user has already answered ${again.map((measure) => `"${measure.label}"`).join(', ')} in this conversation, and a size left empty is an answer too. ` +
-            'Leave it out: ask only for sizes not asked yet, or end your turn and say in one line what stays assumed. If you mean another size, name it and how to measure it so that it cannot be taken for that one.',
+          `Not shown: the user has already answered ${again.map((one) => `"${one}"`).join(', ')} in this conversation, and a size left empty is an answer too. ` +
+            'Leave it out: ask only what was not asked yet, or end your turn and say in one line what stays assumed. If you mean another size, name it, what it is on and how to measure it so that it cannot be taken for that one.',
         );
       }
       const questions = parsed.data.questions.map((entry) => ({
@@ -476,8 +487,11 @@ export class Questions {
       const asked: AgentQuestion = { id, kind: 'ask', questions };
       // Open already while the places are looked for, so nothing sent along with the question builds past it.
       this.pending = asked;
+      this.asking = measures;
       const wished = parsed.data.questions.flatMap((entry, i) => (entry.measures ?? []).flatMap((measure, n) => {
-        const wish = measure.place ?? this.sure.find((one) => one.label === measure.label && one.how === measure.how)?.place;
+        // Worded alike twice, which of them is meant would be a guess.
+        const alike = (one: { label: string; how: string }) => one.label === measure.label && one.how === measure.how;
+        const wish = measure.place ?? (measures.filter(alike).length === 1 ? this.sure.find(alike)?.place : undefined);
         return wish ? [{ i, n, label: measure.label, how: measure.how, wish }] : [];
       }));
       if (wished.length > 0) {
@@ -492,7 +506,7 @@ export class Questions {
           this.misplaced = true;
           this.sure = wished.flatMap(({ label, how, wish }, k) => {
             const place = found?.[k];
-            return place && !('miss' in place) ? [{ label, how, place: wish }] : [];
+            return place && !('miss' in place) && measures.filter((one) => one.label === label && one.how === how).length === 1 ? [{ label, how, place: wish }] : [];
           });
           this.pending = null;
           return refusal(`Not shown yet: no sure place on the model for ${missed.join('; ')}. Call ${ASK_TOOL} again with the place put right, or without place for a size you do not know it of.${this.sure.length > 0 ? ' The other places were found: keep them.' : ''}`);

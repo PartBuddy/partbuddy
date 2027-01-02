@@ -170,6 +170,23 @@ describe('questions and plans (M2a)', () => {
     expect(questions.known()).toBe('');
   });
 
+  it('holds back in that pass only what was asked: the same size of another thing is a new question', async () => {
+    let back = false;
+    const { questions, tools } = setup(() => back);
+    const width = { label: 'Width', how: 'Caliper straight across' };
+    const options = [{ label: 'Clamp' }, { label: 'Screws' }];
+    const ask = async (question: string, entry: object) => (await tools.callTool(ASK_TOOL, { questions: [{ question, ...entry }] })).isError === true;
+    await tools.callTool(ASK_TOOL, { questions: [{ question: 'Your lid?', measures: [{ ...width, parameter: 'lid_w' }] }, { question: 'Your pin?', measures: [{ ...width, place: { of: 'Pin', axis: 'x' } }] }, { question: 'How is it fixed?', options }] });
+    questions.answer({ question: 'question-1', choice: 'answered' });
+    back = true;
+    // As in the real run: another question, a parameter only now, but the same thing measured the same way.
+    expect(await ask('Please measure again', { measures: [{ label: 'Pin width', how: width.how, parameter: 'pin_w', place: { of: 'Pin', axis: 'x' } }] })).toBe(true);
+    expect(await ask('How is it fixed?', { options })).toBe(true);
+    expect(await ask('Your lid?', { measures: [{ ...width, parameter: 'bolt_w' }] })).toBe(false);
+    questions.answer();
+    expect(await ask('Your box?', { measures: [width] })).toBe(false);
+  });
+
   it('refuses a sheet that would set an angle or one parameter twice', async () => {
     const size = { label: 'Depth', how: 'x', parameter: 'tiefe' };
     for (const measures of [[{ ...size, unit: '°' }], [size, { ...size, label: 'Width' }]]) {
@@ -445,6 +462,20 @@ describe('sizes with their place on the model', () => {
     expect((await tools.callTool(ASK_TOOL, sheet(null, null))).isError).toBeUndefined();
     const [entry] = shown()[0]?.questions ?? [];
     expect(entry && 'measures' in entry ? entry.measures.map((measure) => measure.place) : []).toEqual([undefined, found]);
+  });
+
+  it('a place found is not given to another size worded alike, nor kept past the turn', async () => {
+    const { questions, tools, shown } = withView((wishes) => Promise.resolve(wishes.map((wish) => ('axis' in wish ? found : { miss: 'off' }))));
+    const miss = { of: 'Scan 1', from: [0, 0, 0], to: [9, 0, 0] };
+    const twice = (...places: unknown[]) => ({ questions: places.map((one, i) => ({ question: `Thing ${String(i)}?`, measures: [{ label: 'Width', how: 'Across', ...(one ? { place: one } : {}) }] })) });
+    expect((await tools.callTool(ASK_TOOL, twice(place, miss))).isError).toBe(true);
+    await tools.callTool(ASK_TOOL, twice(null, null));
+    expect(JSON.stringify(shown()[0])).not.toContain('"place"');
+    questions.answer();
+    expect((await tools.callTool(ASK_TOOL, sheet(place, miss))).isError).toBe(true);
+    questions.answer();
+    await tools.callTool(ASK_TOOL, sheet(null, null));
+    expect(JSON.stringify(shown()[1])).not.toContain('"place"');
   });
 
   it('a view that does not answer holds no question back', async () => {

@@ -773,11 +773,11 @@ if (!app.requestSingleInstanceLock()) {
     const openFindings = () => {
       const current = printCheck;
       if (!current || mirrorBehind() || current.revision !== supervisor.currentRevision()?.revision || current.measuring) return null;
-      return current.findings.map((finding) => ({ id: findingId(finding), text: `${findingLine(finding, current.nozzle)}${finding.kind === 'assumed' ? questions.known() : ''}` }));
+      return current.findings.map((finding) => ({ id: findingId(finding), text: findingLine(finding, current.nozzle) }));
     };
     // The own loops drop the pictures of a tool's answer (loop.ts).
     const showsPictures = () => assistant?.conversation().route === 'claude-code';
-    const review: Review = new Review(log, () => showsPictures() && supervisor.headlessTools() !== null, undefined, emitEvent, checkHasFindings, openFindings, () => standing.finish());
+    const review: Review = new Review(log, () => showsPictures() && supervisor.headlessTools() !== null, undefined, emitEvent, checkHasFindings, openFindings, () => standing.finish(), () => questions.known());
     const steps = new WorkLog({
       history: () => supervisor.history(),
       travel: (command, count) => supervisor.travel(command, count),

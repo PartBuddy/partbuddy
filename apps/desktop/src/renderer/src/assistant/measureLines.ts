@@ -50,6 +50,7 @@ const WHY: Record<PlaceMiss['miss'], (off: string) => string> = {
   from: (off) => `"from" is ${off} off its surface`,
   to: (off) => `"to" is ${off} off its surface`,
   short: () => 'there is nothing to measure between the two places',
+  laid: () => 'it was moved or turned since it came in, and this names another size as it lies now than as it lay before; give from and to as it lies now',
   unsure: () => 'two walls are about as near to one of the places, so it is not clear which is meant',
 };
 

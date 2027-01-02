@@ -48,7 +48,7 @@ export const MAX_FINDING_ROUNDS = 2;
 export const SETTLE_WAIT_MS = 5000;
 
 /** The open findings, to be fixed or marked as not applicable in this turn; null while the check of the last change runs. */
-export function findingsPrompt(open: readonly OpenFinding[] | null): string {
+export function findingsPrompt(open: readonly OpenFinding[] | null, known = ''): string {
   const how =
     'fix each one you can. One you cannot fix, or that is so on purpose (the user asked for it, it does not matter for this part), ' +
     `mark with ${ACCEPT_TOOL}: its id and one short line why, in the user's language; it leaves the count and the user can take it back. ` +
@@ -57,9 +57,9 @@ export function findingsPrompt(open: readonly OpenFinding[] | null): string {
     'Never take away a feature to clear a finding (a recess, hole, mount or anything the user asked for): ' +
     'reshape it so it prints, for example a cone or chamfer instead of a flat overhang, or mark the finding. ' +
     'Then answer the user in one or two lines.';
-  if (open === null) return `[PartBuddy: the ready-to-print check of your last change is not finished. Call partbuddy_view for it; then, without waiting for the user, ${how}]`;
+  if (open === null) return `[PartBuddy: the ready-to-print check of your last change is not finished. Call partbuddy_view for it; then, without waiting for the user, ${how}${known}]`;
   return [
-    `[PartBuddy: the ready-to-print check still has ${String(open.length)} open ${open.length === 1 ? 'finding' : 'findings'}. Work through ${open.length === 1 ? 'it' : 'them'} now, the user does not have to ask: ${how}`,
+    `[PartBuddy: the ready-to-print check still has ${String(open.length)} open ${open.length === 1 ? 'finding' : 'findings'}. Work through ${open.length === 1 ? 'it' : 'them'} now, the user does not have to ask: ${how}${known}`,
     ...open.map((finding) => `- id ${JSON.stringify(finding.id)}: ${finding.text.replace(/^- /, '')}`),
   ].join('\n') + ']';
 }
@@ -136,6 +136,8 @@ export class Review implements TurnReview {
     private readonly open: () => readonly OpenFinding[] | null = () => [],
     /** What PartBuddy does itself once the turn is over (standing.ts). */
     readonly ended: () => Promise<void> = () => Promise.resolve(),
+    /** What the user has answered in this conversation (questions.ts), so the round does not ask it again. */
+    private readonly known: () => string = () => '',
   ) {}
 
   /** A new message from the user: what earlier turns changed no longer asks for a review. */
@@ -235,7 +237,7 @@ export class Review implements TurnReview {
     this.lastOpen = ids;
     this.sentBack = true;
     this.log(`the assistant is sent back for ${open ? String(open.length) : 'the'} open findings of the check (round ${String(this.findingRounds)})`);
-    return findingsPrompt(open);
+    return findingsPrompt(open, this.known());
   }
 
   private owed(): boolean {

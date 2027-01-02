@@ -931,6 +931,9 @@ test('a scanned thing is shown sitting in a stand without a pocket, goes along w
       await expect(page.getByTestId('question-card')).toHaveCount(cards + 1, { timeout: 30_000 });
       await expect(page.getByTestId('measure-ask-label')).toHaveCount(1);
       await expect(page.getByTestId('composer-stop')).toHaveCount(0, { timeout: 30_000 });
+      // It stands on the block's length, not on some other wall.
+      await page.getByTestId('measure-ask-input').fill('30');
+      await expect(page.getByTestId('measure-ask-own')).toContainText(/: (29\.9|30\.0|30\.1) mm$/);
       await page.screenshot({ path: test.info().outputPath(`sheet-${String(cards + 1)}.png`) });
       await page.getByTestId('question-card').last().getByRole('button', { name: 'Answer', exact: true }).click();
       await expect(page.getByText('Danke.')).toHaveCount(cards + 1, { timeout: 30_000 });
