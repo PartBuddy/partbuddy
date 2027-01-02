@@ -438,8 +438,11 @@ export class Questions {
   /**
    * The answered rounds of the saved chat that is shown again, after a restart or from the earlier ones: each with the
    * user's message after it. Only while none is known, as the window also loads the chat again while the app runs.
+   * The Go on its last plan holds on; a later plan that was changed or not answered needs its own.
    */
   restore(items: readonly StoredChatItem[]): void {
+    const plan = items.findLast((item) => item.kind === 'question' && item.question.kind === 'plan');
+    if (plan?.kind === 'question' && plan.choice === 'go') this.approved = true;
     if (this.answered.length > 0) return;
     let open: Extract<AgentQuestion, { kind: 'ask' }> | null = null;
     for (const item of items) {

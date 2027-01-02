@@ -12,7 +12,7 @@ import { CHANGING_TOOLS } from '../src/main/agents/workLog';
 import { STANDARD_TOPICS } from '../src/shared/standards';
 import { agentEventSchema, agentMessageSchema, storedChatItemSchema, type AgentEvent, type AgentQuestion } from '../src/shared/contract';
 import { measuredSizes, roundAnswers, roundMessage, type Round } from '../src/renderer/src/assistant/round';
-import { reduce, type ConversationItem } from '../src/renderer/src/assistant/store';
+import { fromStored, reduce, toStored, type ConversationItem } from '../src/renderer/src/assistant/store';
 
 function setup(sentBack = () => false) {
   const events: AgentEvent[] = [];
@@ -388,6 +388,31 @@ describe('the flow is held, not asked for (audit BC-18)', () => {
     // A new conversation starts over.
     questions.clear();
     expect(await build()).toEqual({ refused: true, text: PLAN_FIRST });
+  });
+
+  it('keeps the Go on the last plan of the saved chat after a restart, not on one changed or not answered', async () => {
+    const plan = (summary: string, choice: string | null) => storedChatItemSchema.parse({ kind: 'question', question: { id: 'question-1', kind: 'plan', summary, steps: ['Plate'] }, choice });
+    const user = storedChatItemSchema.parse({ kind: 'user', text: 'Go' });
+    const afterRestart = async (...items: ReturnType<typeof plan>[]) => {
+      const { questions, build } = flow({ bodies: 0 });
+      questions.restore(items);
+      expect(questions.planning).toBe((await build()).refused);
+      return !questions.planning;
+    };
+    expect(await afterRestart(plan('A lid', 'go'), user)).toBe(true);
+    expect(await afterRestart(plan('A lid', null), user, plan('A flat lid', 'go'), user)).toBe(true);
+    expect(await afterRestart(plan('A lid', 'go'), user, plan('A flat lid', null))).toBe(false);
+    expect(await afterRestart(plan('A lid', 'go'), user, plan('A flat lid', 'cancel'), user)).toBe(false);
+    expect(await afterRestart(user)).toBe(false);
+  });
+
+  it('leaves the Go of an earlier run as it was when a new question has its number', () => {
+    const plan: AgentQuestion = { id: 'question-1', kind: 'plan', summary: 'A lid', steps: ['Plate'] };
+    const ask: AgentQuestion = { id: 'question-1', kind: 'ask', questions: [{ question: 'Fillets?', options: [{ label: 'Yes' }, { label: 'No' }] }] };
+    let items = fromStored({ version: 1, savedAt: '2027-01-02T10:00:00Z', items: [{ kind: 'question', question: plan, choice: 'go' }] });
+    items = reduce(items, { type: 'question', question: ask });
+    items = reduce(items, { type: 'answered', id: 'question-1', choice: 'answered' });
+    expect(toStored(items).map((item) => item.kind === 'question' && item.choice)).toEqual(['go', 'answered']);
   });
 
   it('counts a design PartBuddy does not show yet as new, lets an unreadable view through, and can be turned off (R14)', async () => {

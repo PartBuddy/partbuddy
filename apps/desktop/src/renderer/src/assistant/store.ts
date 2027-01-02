@@ -137,7 +137,8 @@ export function reduce(items: ConversationItem[], event: AgentEvent): Conversati
       // The line closes the words before it: what the model writes after a send-back is a bubble of its own.
       return [...items.map((item) => (item.kind === 'assistant' && item.open ? { ...item, open: false } : item)), { kind: 'review', key, outcome: event.outcome, pictures: event.pictures, picturesFailed: event.picturesFailed }];
     case 'answered':
-      return items.map((item) => (item.kind === 'question' && item.question.id === event.id ? { ...item, answered: true, choice: event.choice } : item));
+      // The numbers start over with the app: an earlier run's question of the same number keeps its answer.
+      return items.map((item) => (item.kind === 'question' && !item.answered && item.question.id === event.id ? { ...item, answered: true, choice: event.choice } : item));
     case 'steps': {
       const states = new Map(event.states.map((entry) => [entry.id, entry.state]));
       // Steps of an earlier session keep what they were; this session's log does not know them.

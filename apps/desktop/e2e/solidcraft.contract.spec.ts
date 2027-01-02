@@ -822,6 +822,57 @@ test('a plan waits for Go: PartBuddy refuses building before the answer (M2a)', 
   }
 });
 
+test('a plan that got Go still holds after a restart while the part has no body', async () => {
+  test.setTimeout(120_000);
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-plan-'));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7897',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+    PARTBUDDY_PLAN_FIRST: '1',
+  };
+  const say = async (page: Page, text: string) => {
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill(text);
+    await page.getByRole('button', { name: 'Send' }).click();
+  };
+  try {
+    const first = await launchApp({ isolated: false, work, env });
+    try {
+      const { page } = first;
+      await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+      await say(page, 'Make a plan first');
+      await page.getByTestId('question-card').getByRole('button', { name: 'Build' }).click({ timeout: 30_000 });
+      await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
+      await turnEnded(page);
+      await expect(page.getByTestId('design-name')).toHaveText('Part', { timeout: 15_000 });
+      await page.getByTestId('undo').click();
+      await expect(page.getByTestId('mesh-summary')).toHaveCount(0, { timeout: 30_000 });
+      // The chat and the empty design are written a moment later.
+      await page.waitForTimeout(3000);
+    } finally {
+      await first.close();
+    }
+    const second = await launchApp({ isolated: false, work, env });
+    try {
+      const { page } = second;
+      await expect(page.getByTestId('design-name')).toHaveText('Part', { timeout: 30_000 });
+      await expect(page.getByTestId('earlier-session')).toBeVisible();
+      await expect(page.getByTestId('mesh-summary')).toHaveCount(0);
+      await say(page, 'Make a box');
+      await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
+    } finally {
+      await second.close();
+    }
+  } finally {
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
 test('a round of questions comes with the recommendation picked and answers in one message', async () => {
   test.setTimeout(120_000);
   const { mkdtempSync, rmSync } = await import('node:fs');
