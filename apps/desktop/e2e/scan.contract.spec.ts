@@ -860,6 +860,8 @@ test('a scan finds its pocket again when one answer turned and reshaped the hold
       await expect(page.getByTestId('mesh-summary')).toHaveText(faces, { timeout: 2000 });
     }).toPass({ timeout: 30_000 });
     expect(await list()).not.toContain('LOST');
+    // Known again, the warning is over.
+    await expect(page.getByText('no longer shows where it sits')).toHaveCount(0);
     expect(await lies()).toEqual(second);
 
     // Asked to put it into the finished pocket, the assistant says only roughly where: it sinks onto the pocket's floor, and nothing is built.

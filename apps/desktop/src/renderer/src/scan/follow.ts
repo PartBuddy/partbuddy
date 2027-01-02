@@ -5,7 +5,7 @@ import { Matrix4 } from 'three';
 import type { BodyMove, ScanAsk, ScanFollows } from '../../../shared/scan';
 import { selectedStatus, useAssistant } from '../assistant/store';
 import { platform } from '../platform';
-import { useStudio, type BodyModel, type ScanModel, type StudioState } from '../state/store';
+import { useStudio, type BodyModel, type Notice, type ScanModel, type StudioState } from '../state/store';
 import type { ScanAnswers } from '../workers/scan.worker';
 import { busy, leaveScanTools, marksOf, mirrored, shownWhen } from './actions';
 import { scanGeometry } from './prepare';
@@ -110,9 +110,9 @@ async function lay({ id, geometry }: ScanModel, place: Matrix4): Promise<void> {
   });
 }
 
-/** The design a scan's place was last looked for in, and the scans the user was told of. */
+/** The design a scan's place was last looked for in, and the scans the user was told of with what was shown. */
 const looked = new WeakMap<object, number>();
-const told = new Set<string>();
+const told = new Map<string, Notice>();
 
 /** The first scan no body tells the place of although bodies were turned: its pocket was cut before scans went along, or changed too much. */
 function adrift(): ScanModel | undefined {
@@ -184,16 +184,21 @@ async function find(scan: ScanModel): Promise<void> {
   }
 }
 
-/** Says once of each scan that its place is not known; while the assistant works its next step may put that right. */
+/** Says once of each scan that its place is not known, until it is again; while the assistant works its next step may put that right. */
 function tell(): void {
   const { scans, setNotice } = useStudio.getState();
-  if (running || selectedStatus(useAssistant.getState().state).state === 'busy') return;
+  if (running) return;
+  for (const [id, notice] of told) {
+    if (scans.some((scan) => scan.id === id && isLost(scan))) continue;
+    told.delete(id);
+    if (useStudio.getState().notice === notice) setNotice(null);
+  }
+  if (selectedStatus(useAssistant.getState().state).state === 'busy') return;
   for (const scan of scans) {
-    if (!isLost(scan)) told.delete(scan.id);
-    else if (!told.has(scan.id) && scan.geometry) {
-      told.add(scan.id);
-      setNotice({ tone: 'warning', text: i18n.t('scan.lost', { name: scan.name }) });
-    }
+    if (!isLost(scan) || told.has(scan.id) || !scan.geometry) continue;
+    const notice: Notice = { tone: 'warning', text: i18n.t('scan.lost', { name: scan.name }) };
+    told.set(scan.id, notice);
+    setNotice(notice);
   }
 }
 
