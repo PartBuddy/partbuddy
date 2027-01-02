@@ -1641,6 +1641,17 @@ test('a drawer insert is built round the outlines of two tools, its room measure
     await expect(room).toHaveAttribute('data-state', 'free');
     await expect(body).toHaveCount(1);
     await shot('both');
+
+    // The other scan selected while the insert is built: its room is said all the same, and not in the other one's panel.
+    await page.evaluate(() => (globalThis as unknown as { partbuddy: { design: { undo(): Promise<void> } } }).partbuddy.design.undo());
+    await expect(body).toHaveCount(0);
+    await scanTool(page, 'insert');
+    await page.getByTestId('scan-insert-outline').click();
+    await expect(plan).toBeVisible({ timeout: 60_000 });
+    await page.getByTestId('scan-insert-build').click();
+    await scan.nth(1).click();
+    await expect(page.getByTestId('notice')).toContainText(/^The pocket in ".+" has at least \d\.\d\d mm of room everywhere/, { timeout: 120_000 });
+    await expect(room).toHaveCount(0);
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });

@@ -79,6 +79,11 @@ const openProject = () => {
   return model.status === 'ready' ? model.documentId : null;
 };
 
+const revisionNow = () => {
+  const { model } = useStudio.getState();
+  return model.status === 'ready' ? model.revision : null;
+};
+
 /** Runs one piece of work on a scan at a time, `doing` says what (ScanReading.tsx); a failure shows as a notice, unless the project it belongs to is no longer open. */
 export async function work(t: TFunction, doing: ScanDoing, run: () => Promise<void>): Promise<void> {
   if (useStudio.getState().scanBusy) return;
@@ -569,12 +574,13 @@ export function attach(id: string, body: BodyModel): void {
 }
 
 /** Says the room the scan `id` has in `body`: in its panel, or as a notice when that was left meanwhile, or nobody would hear that the thing jams. */
-function sayRoom(id: string, body: string, { least, low, tight }: NonNullable<ScanAnswers['room']>, clearance: number, view: 'pocket' | 'insert', t: TFunction): void {
+function sayRoom(id: string, body: string, { least, low, tight }: NonNullable<ScanAnswers['room']>, clearance: number, revision: number | null, view: 'pocket' | 'insert', t: TFunction): void {
   const { treeSelection, scanGuide, model, setNotice } = useStudio.getState();
-  if (model.status !== 'ready') return;
+  // Undone or changed meanwhile: what was measured is gone.
+  if (model.status !== 'ready' || model.revision !== revision) return;
   const jams = tight.length > 0;
   if (treeSelection?.kind === 'scan' && treeSelection.id === id && scanGuide.open && scanGuide.tool === view)
-    useStudio.setState({ scanRoom: { ...(view === 'insert' ? { insert: true } : {}), revision: model.revision, least, low, clearance, tight: jams ? lit(tight) : null } });
+    useStudio.setState({ scanRoom: { ...(view === 'insert' ? { insert: true } : {}), revision, least, low, clearance, tight: jams ? lit(tight) : null } });
   else setNotice({ tone: jams ? 'warning' : 'info', text: t(`scan.pocket.meanwhile.${least < 0 ? 'collides' : jams ? 'tight' : 'free'}`, { body, least: Math.abs(least), low, wanted: clearance }) });
 }
 
@@ -594,10 +600,11 @@ export function cutPocket(id: string, body: string, t: TFunction): Promise<void>
     const now = await mirrored(body, cut.revision);
     const index = now?.model.geometry.index;
     if (!now || !index) return;
+    const revision = revisionNow();
     const room = await askScanWorker({ call: 'room', scan: id, positions: Float32Array.from(now.model.geometry.getAttribute('position').array), index: Uint32Array.from(index.array), clearance });
     if (room) attach(id, now);
     if (openProject() !== project) return;
-    if (room) sayRoom(id, body, room, clearance, 'pocket', t);
+    if (room) sayRoom(id, body, room, clearance, revision, 'pocket', t);
     else useStudio.getState().setNotice({ tone: 'info', text: t('scan.pocket.apart', { body }) });
   });
 }
@@ -641,6 +648,7 @@ export function buildInsert(id: string, t: TFunction): Promise<void> {
   return work(t, 'insert', async () => {
     const { scanInsert: insert } = useStudio.getState();
     if (!insert) return;
+    const project = openProject();
     const { corner, size, pockets, grips, offsets, gripDepth, height } = laidOut(insert);
     const { bottom, depth, room: wanted, tools } = insert;
     const made = await platform().scans.insert({ corner, size, bottom, height, depth, pockets, grips, gripDepth });
@@ -654,16 +662,16 @@ export function buildInsert(id: string, t: TFunction): Promise<void> {
     const now = await mirrored(made.body, made.revision);
     const index = now?.model.geometry.index;
     if (!now || !index) return;
+    const revision = revisionNow();
     const rooms: NonNullable<ScanAnswers['room']>[] = [];
     for (const [i, { scan }] of tools.entries()) {
       // Near the floor: the troughs are often less deep than the pocket, and only the outline is there.
       const found = await askScanWorker({ call: 'insertRoom', scan, positions: Float32Array.from(now.model.geometry.getAttribute('position').array), index: Uint32Array.from(index.array), at: bottom + depth * 0.1, offset: offsets[i] ?? [0, 0], room: wanted });
       if (found) rooms.push(found);
     }
-    const { treeSelection, model: after } = useStudio.getState();
-    if (treeSelection?.kind !== 'scan' || treeSelection.id !== id || after.status !== 'ready' || rooms.length === 0) return;
-    const tight = rooms.flatMap(({ tight: corners }) => [...corners]);
-    useStudio.setState({ scanRoom: { insert: true, revision: after.revision, least: Math.min(...rooms.map(({ least }) => least)), low: Math.min(...rooms.map(({ low }) => low)), clearance: wanted, tight: tight.length > 0 ? lit(Float32Array.from(tight)) : null } });
+    if (openProject() !== project || rooms.length === 0) return;
+    const tight = Float32Array.from(rooms.flatMap(({ tight: corners }) => [...corners]));
+    sayRoom(id, made.body, { least: Math.min(...rooms.map(({ least }) => least)), low: Math.min(...rooms.map(({ low }) => low)), tight }, wanted, revision, 'insert', t);
   });
 }
 
