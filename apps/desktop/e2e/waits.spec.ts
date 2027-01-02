@@ -20,6 +20,9 @@ test.afterEach(async () => {
   fake = null;
 });
 
+/** The words of a wait, with the hint of a long one behind them or not: a slow runner looks only after its five seconds. */
+const says = (text: string) => new RegExp(`^${text}( This can take a while\\.)?$`);
+
 /** Answers `channel` only once the returned function is called. */
 async function hold({ app }: LaunchedApp, channel: string, answer?: unknown): Promise<() => Promise<void>> {
   await app.evaluate(
@@ -46,7 +49,7 @@ test('opening a project is said on its tile and in the notice', async () => {
     await holdStatus(launched, { state: 'connected', engine: 'headless' });
     await tile.click();
     await expect(tile).toContainText('Opening …');
-    await expect(page.getByTestId('notice')).toHaveText('Opening the project …');
+    await expect(page.getByTestId('notice')).toHaveText(says('Opening the project …'));
     await expect(page.getByTestId('notice')).toHaveText('Opening the project … This can take a while.');
     await page.screenshot({ path: test.info().outputPath('opening.png') });
     await letGo();
@@ -69,7 +72,7 @@ test('changing the model is said until the assistant has it', async () => {
   const state = await page.evaluate(() => (globalThis as unknown as { partbuddy: { agent: { status: () => Promise<unknown> } } }).partbuddy.agent.status());
   const changed = await hold(launched, 'agent:choose-model', state);
   await model.click();
-  await expect(page.getByTestId('notice')).toHaveText('Setting up the assistant …');
+  await expect(page.getByTestId('notice')).toHaveText(says('Setting up the assistant …'));
   await changed();
   await expect(page.getByTestId('notice')).toHaveCount(0);
 });
@@ -91,7 +94,7 @@ test('a change to the part and a joint on its way are said until they are done',
   await page.keyboard.press('F2');
   await page.getByTestId('tree-rename').fill('Clip');
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('notice')).toHaveText('SolidCraft is working on the part …');
+  await expect(page.getByTestId('notice')).toHaveText(says('SolidCraft is working on the part …'));
   await page.screenshot({ path: test.info().outputPath('changing.png') });
   await changed();
   await expect(page.getByTestId('notice')).toHaveText('Done.');
@@ -136,7 +139,7 @@ test('an export is said only once its place is chosen, and not when cancelled', 
   let write = () => {};
   fake.held['file.export'] = new Promise<void>((resolve) => (write = resolve));
   await choose(join(controlDir, 'clip.stl'));
-  await expect(page.getByTestId('notice')).toHaveText('Exporting STL …');
+  await expect(page.getByTestId('notice')).toHaveText(says('Exporting STL …'));
   write();
   await expect(page.getByTestId('notice')).toContainText('clip.stl');
 });
@@ -162,7 +165,7 @@ test('a file to insert is waited for only once it is chosen', async () => {
   await page.waitForTimeout(1500);
   await expect(page.getByTestId('notice')).toHaveCount(0);
   await app.evaluate(() => (globalThis as unknown as { choose: () => void }).choose());
-  await expect(page.getByTestId('notice')).toHaveText('Importing the file …');
+  await expect(page.getByTestId('notice')).toHaveText(says('Importing the file …'));
   read();
   await expect(page.getByTestId('notice')).toContainText('bracket.step');
 });
