@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, SphereGeometry, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { describe, expect, it } from 'vitest';
 
@@ -30,6 +30,22 @@ describe('the distance to the nearest triangle', () => {
       expect([...found.at, found.triangle]).toEqual([...(wanted?.point.toArray() ?? []), wanted?.faceIndex]);
       expect(distance(p.x, p.y, p.z, away + 0.01)).toBe(away);
       expect(distance(p.x, p.y, p.z, away * 0.99)).toBe(Infinity);
+    }
+  });
+
+  it('names the same triangle as the search tree where several share the nearest corner or edge', () => {
+    const next = random(5);
+    const ball = new SphereGeometry(10, 24, 16);
+    const corners = ball.getAttribute('position').clone();
+    const tree = new MeshBVH(ball);
+    const distance = distanceIn(tree);
+    for (let i = 0; i < 3000; i += 1) {
+      // Every other place straight out from a corner, where all its triangles are equally near.
+      const p = i % 2 ? new Vector3().fromBufferAttribute(corners, i % corners.count).multiplyScalar(1 + next()) : new Vector3(next() * 40 - 20, next() * 40 - 20, next() * 40 - 20);
+      const wanted = tree.closestPointToPoint(p);
+      const found = { at: new Float64Array(3), triangle: -1 };
+      expect(distance(p.x, p.y, p.z, Infinity, found)).toBe(wanted?.distance);
+      expect([...found.at, found.triangle]).toEqual([...(wanted?.point.toArray() ?? []), wanted?.faceIndex]);
     }
   });
 });
