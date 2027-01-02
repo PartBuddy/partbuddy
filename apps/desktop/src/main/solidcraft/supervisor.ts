@@ -27,7 +27,7 @@ import { DimensionService, type DimensionTarget, type ProbeResult } from './dime
 import { featureMarks, pointExpressions, resolvePoints, sketchMarks, type RawFeature, type RawParameter, type RawSketch } from './dimensionMarks';
 import type { Dependents, DesignParameter, DimensionMark, LogoMoveRequest, LogoSpot } from '../../shared/contract';
 import { logoAt, planLogoMove } from './logoMove';
-import { rootFillet, snapRoot, blockBodies, colourLayers, planeAt, type FeatureBlock } from '../../shared/blocks';
+import { DEFAULT_PRINTER, headLimit, limitRefusal, rootFillet, snapRoot, blockBodies, colourLayers, planeAt, type FeatureBlock } from '../../shared/blocks';
 import type { ToolPrinter } from '../../shared/toolFit';
 import { centring, hostFace, movedPlane, TEXT_PREFIX, uniqueLogoName } from '../../shared/drawingPlacement';
 import { boxSize, createdBodies, insertCommand, statesNoUnit, surfacesBesideSolids, warningsOf, type InsertKind } from '../projects/importFile';
@@ -1294,7 +1294,10 @@ export class SolidCraftSupervisor {
   private async blockPreview(block: FeatureBlock, timed: <T>(what: string, work: () => Promise<T>) => Promise<T>, printer?: ToolPrinter): Promise<ActionPreview> {
     const placed = await timed('centre', () => this.centredBlock(block));
     const sketch = await timed('sketch name', () => this.sketchOf(placed));
-    const { steps, unmeasured } = await timed('steps', () => this.actions.blockSteps(placed, sketch, (line) => this.options.log(line), printer));
+    const { steps, unmeasured, wall } = await timed('steps', () => this.actions.blockSteps(placed, sketch, (line) => this.options.log(line), printer));
+    // Said with the thickness and the way out; SolidCraft's own refusal names neither.
+    const thin = headLimit(placed, wall, printer ?? DEFAULT_PRINTER);
+    if (thin) return { ok: false, error: limitRefusal(thin) };
     // A snap fit's root radius, tried on its own: the form says when it comes out smaller or not at all (review of BC-17 S4).
     const root = placed.block === 'snapFit' ? { applied: await timed('root', () => this.actions.rootOf(placed, steps)), wanted: snapRoot(placed) } : undefined;
     const preview = await timed('trial', () => this.actions.previewSteps(placed.block === 'snapFit' && root?.applied ? [...steps, ...rootFillet(placed)] : steps, blockBodies(placed)));

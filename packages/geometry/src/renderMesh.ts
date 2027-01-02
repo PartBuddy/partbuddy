@@ -29,7 +29,8 @@ export interface RenderMesh {
   openEdges: number;
 }
 
-export function buildRenderMesh(mesh: TaggedMesh, table: FaceTable): RenderMesh {
+/** `seam` names the pairs of faces with no edge drawn between them: two pieces of one cylinder, as the table says. */
+export function buildRenderMesh(mesh: TaggedMesh, table: FaceTable, seam = pieceOfSameCylinder(table)): RenderMesh {
   const remap = new Map<number, number>();
   const positions: number[] = [];
   const vertexFaces: number[] = [];
@@ -50,11 +51,7 @@ export function buildRenderMesh(mesh: TaggedMesh, table: FaceTable): RenderMesh 
     index[i] = mapped;
   }
 
-  const { edges, openEdges } = deriveEdges(mesh, (a, b) => {
-    const fa = table.faces[a];
-    const fb = table.faces[b];
-    return fa !== undefined && fb !== undefined && sameCylinder(fa, fb);
-  });
+  const { edges, openEdges } = deriveEdges(mesh, seam);
   const total = edges.reduce((sum, edge) => sum + edge.segments.length, 0);
   const edgeSegments = new Float32Array(total);
   const edgeFaces = new Uint32Array(edges.length * 2);
@@ -85,6 +82,12 @@ export function buildRenderMesh(mesh: TaggedMesh, table: FaceTable): RenderMesh 
     openEdges,
   };
 }
+
+const pieceOfSameCylinder = (table: FaceTable) => (a: number, b: number): boolean => {
+  const fa = table.faces[a];
+  const fb = table.faces[b];
+  return fa !== undefined && fb !== undefined && sameCylinder(fa, fb);
+};
 
 /** The buffers of a render mesh, for `postMessage` transfer lists. */
 export function renderMeshTransferables(mesh: RenderMesh): ArrayBuffer[] {

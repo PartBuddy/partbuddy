@@ -73,7 +73,7 @@ export const TOOL_NOTES = [
     'in: build that hole again for the new size with `partbuddy_block`.',
   // Run headless with SolidCraft 0.58.0 on 2026-12-12: a 2 mm wall of a shelled box, hexagon and Voronoi, the body stayed closed.
   '- Patterns of openings (a honeycomb or Voronoi wall, a vent): sketch on the flat face with `sketch.create {plane: {face: [x, y, z] on it}}`, ' +
-    'which takes the face\'s outline (do not `sketch.project` it again), `sketch.finish`, then `solid.cell_grid {sketch, shape: hexagon or voronoi, ' +
+    'which takes the face\'s outline (do not `sketch.project` it again), `sketch.finish`, then `solid.cell_grid {sketch, shape: hexagon, voronoi, square, triangle or circle, ' +
     'size, web, depth: the wall thickness, direction: negative, clip: whole, margin: the rim, targets: [body]}`. `through_all` also cuts the ' +
     'opposite wall of a box. For printing: a web of 1.2 mm or more, a rim of 3 mm or more, and in a standing wall cells of at most about ' +
     '10 mm across, so their tops bridge. It cuts at most 1000 cells.',

@@ -1,8 +1,8 @@
-import { IconDots, IconNut, IconTypography, IconVectorBezier2 } from '@tabler/icons-react';
+import { IconChevronRight, IconDots, IconNut, IconTypography, IconVectorBezier2 } from '@tabler/icons-react';
 import type { TFunction } from 'i18next';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FileTrigger, ToggleButton } from 'react-aria-components';
+import { Button as AriaButton, Disclosure, DisclosurePanel, FileTrigger, ToggleButton } from 'react-aria-components';
 
 import { FIBRE_SHARE, ROOT_LEAST, snapLimit } from '../../../shared/mechanisms';
 import { BLOCK_KINDS, DEFAULT_PRINTER, blockLimit, defaultBlock, hasSize, limitRefusal, raisedBlock, strokesKnown, HOOK_DIRECTIONS, hookVector, logoFrom, needsNormal, sizesOf, snapStrain, textDepth, textStroke, widthOnFace, type BlockKind, type BlockSize, type FeatureBlock } from '../../../shared/blocks';
@@ -14,16 +14,17 @@ import { AdjustButton, DrawingEditor } from '../assistant/DrawingEditor';
 import { platform } from '../platform';
 import { CadIcon } from '../ui/CadIcon';
 import { useStudio, type BodyModel, type Pick } from '../state/store';
-import { Button } from '../ui/Button';
+import { Button, pressable } from '../ui/Button';
 import { Tip } from '../ui/Tooltip';
-import { parseLength } from './lengthInput';
+import { parseAngle, parseLength } from './lengthInput';
+import { LengthSlider } from './LengthSlider';
 import { useLivePreview } from './livePreview';
 import { useFacePosition } from './facePosition';
 import { ProbeStatus } from './ProbeStatus';
 import { useOneEditor } from './dockEditor';
 import { boldable as canBold, FontChoice, setFont, useFontFaces } from './FontChoice';
 import { fieldLabelClass, NumberField, TextField } from '../ui/Field';
-import { Checkbox, chipToggleClass, Select as Choice } from '../ui/Choice';
+import { Checkbox, chipToggleClass, SegmentedControl, Select as Choice } from '../ui/Choice';
 import { failureNotice } from '../ui/failure';
 import { columnFoot, columnForm } from './toolColumn';
 
@@ -46,6 +47,35 @@ function Length({ label, value, onChange, testId }: { label: string; value: numb
       unit={t('units.mmShort')}
       size="sm"
       error={wrong ? t('field.length') : null}
+      testId={testId}
+    />
+  );
+}
+
+/** A length, or an angle, on a slider with its field; a value set elsewhere (a grip, the file) shows in the field at once. */
+function SlidValue({ label, value, onChange, track, angle = false, testId }: { label: string; value: number; onChange: (value: number) => void; track: readonly [number, number, number]; angle?: boolean; testId: string }) {
+  const { t, i18n } = useTranslation();
+  const typed = (length: number) => length.toLocaleString(i18n.language, { useGrouping: false, maximumFractionDigits: 2 });
+  const read = angle ? parseAngle : parseLength;
+  const taken = (value: number) => Number.isFinite(value) && (angle || value > 0);
+  const [text, setText] = useState(typed(value));
+  const [seen, setSeen] = useState(value);
+  if (seen !== value) {
+    setSeen(value);
+    if (read(text) !== value) setText(typed(value));
+  }
+  return (
+    <LengthSlider
+      label={label}
+      text={text}
+      onChange={(next) => {
+        setText(next);
+        if (taken(read(next))) onChange(read(next));
+      }}
+      angle={angle}
+      typed={typed}
+      track={track}
+      word={taken(read(text)) ? {} : { error: t(angle ? 'field.angle' : 'field.length') }}
       testId={testId}
     />
   );
@@ -81,6 +111,9 @@ function Check({ label, hint, selected, onChange, testId, isDisabled, disabledRe
 }
 
 type Vec = [number, number, number];
+
+/** The widest logo the contract takes, mm (`blockSchema`). */
+const LOGO_WIDEST = 500;
 
 /** The holes that can be laid out as a row. */
 const ROW_KINDS = new Set<BlockKind>(['tappedHole', 'screwHole', 'insertSeat']);
@@ -189,8 +222,20 @@ export function BlockPanel({ bodies, picks, busy, onGhost, start, onClose }: { b
   const [status, setStatus] = useState<{ ok: boolean; error?: string; block?: FeatureBlock; unmeasured?: boolean; root?: { applied: number | null; wanted: number } } | null>(null);
   const [fileProblem, setFileProblem] = useState<DrawingProblem | 'unreadable' | null>(null);
   const at = face ? `${face.body}\u0000${face.point.join(',')}\u0000${face.normal.join(',')}` : null;
+  // A logo's drawing, as its file was read.
+  const logoSvg = spec.block === 'logo' ? spec.svg : '';
+  const logoDrawing = useMemo(() => {
+    const read = logoSvg ? parseDrawing(logoSvg) : null;
+    return read?.ok ? read.drawing : null;
+  }, [logoSvg]);
+  const drawn = logoDrawing ? drawingSize(logoDrawing) : null;
+  const changeLogo = (change: { width: number } | { angle: number }) => setBlock((current) => (current.block === 'logo' ? { ...current, ...change } : current));
+  const box =
+    spec.block === 'logo' && drawn
+      ? { width: spec.width, height: (spec.width * drawn.height) / drawn.width, angle: spec.angle ?? 0, onWidth: (width: number) => changeLogo({ width: Math.min(LOGO_WIDEST, width) }), onAngle: (angle: number) => changeLogo({ angle }) }
+      : undefined;
   // Where the block sits on its face, from the face's middle; at first where it was clicked.
-  const { place, centre, toMiddle, controls: position } = useFacePosition({ bodies, picks, active: open, busy, testId: 'block' });
+  const { place, centre, toMiddle, controls: position, axes } = useFacePosition({ bodies, picks, active: open, busy, testId: 'block', box, wall: round ? face : null });
   // A row of holes: how many across and up, and how far apart, laid out evenly around the position.
   const [row, setRow] = useState<{ count: [number, number]; pitch: [number, number] }>({ count: [1, 1], pitch: [10, 10] });
   const faces = useFontFaces();
@@ -215,12 +260,7 @@ export function BlockPanel({ bodies, picks, busy, onGhost, start, onClose }: { b
     return { ...spec, body, point: points[0] ?? middle, more: points.slice(1) } as FeatureBlock;
   }, [spec, at, centre, round, place, row]);
 
-  // The fills of a logo's drawing: with two or more it can be built a body per colour.
-  const logoSvg = spec.block === 'logo' ? spec.svg : '';
-  const logoDrawing = useMemo(() => {
-    const read = logoSvg ? parseDrawing(logoSvg) : null;
-    return read?.ok ? read.drawing : null;
-  }, [logoSvg]);
+  // Its fills: with two or more it can be built a body per colour.
   const fills = useMemo(() => (logoDrawing ? drawingColours(logoDrawing) : []), [logoDrawing]);
   // The drawing as the file has it, before its colours were brought down to fewer filaments.
   const [logoFull, setLogoFull] = useState<Drawing | null>(null);
@@ -232,8 +272,6 @@ export function BlockPanel({ bodies, picks, busy, onGhost, start, onClose }: { b
   const [adjusting, setAdjusting] = useState(false);
   // The width the file asks for, when the face is too small for it.
   const [tooWide, setTooWide] = useState<number | null>(null);
-  // The width field shows a width it was not typed (from the file, the detail warning) by starting afresh.
-  const [widened, setWidened] = useState(0);
   // A logo waits for its file.
   const waiting = block?.block === 'logo' && !block.svg;
 
@@ -278,11 +316,10 @@ export function BlockPanel({ bodies, picks, busy, onGhost, start, onClose }: { b
         setLogoFull(read.ok ? read.drawing : null);
         setBackdrop(logo.backgrounds > 0);
         // A file with a size in mm keeps it unless the face is too small: past its edges an engraving cuts nothing and a raised logo hangs in the air.
-        const fit = (width: number) => (place && read.ok ? widthOnFace(width, drawingSize(read.drawing), place.size) : width);
+        const fit = (width: number) => (place && read.ok ? widthOnFace(width, drawingSize(read.drawing), place.size, block.angle) : width);
         const shrunk = logo.width !== null && fit(logo.width) < logo.width;
         setTooWide(shrunk ? logo.width : null);
         if (shrunk) toMiddle();
-        setWidened((n) => n + 1);
         // The fields may have changed while the file was read.
         setBlock((current) => (current.block === 'logo' ? { ...current, svg: logo.svg, width: fit(logo.width ?? current.width), name: file.name.replace(/\.svg$/i, '').slice(0, 200) } : current));
       },
@@ -312,6 +349,38 @@ export function BlockPanel({ bodies, picks, busy, onGhost, start, onClose }: { b
         useStudio.getState().setNotice(failureNotice(error, t));
       });
   };
+  const colours =
+    block.block === 'logo' && fills.length > 0 ? (
+      <div className="flex w-full flex-col gap-1" data-testid="block-logo-colours">
+        <div className="flex items-center gap-2">
+          {inlaid ? (
+            <span className="text-sm">{t('blocks.logoInlaid', { count: fills.length })}</span>
+          ) : (
+            <Check label={t('blocks.logoColours', { count: fills.length })} selected={Boolean(block.colours)} onChange={(colours) => setBlock({ ...block, colours })} testId="block-colours" />
+          )}
+          <span className="flex gap-1" aria-hidden>
+            {fills.map((fill) => (
+              <span key={fill} className="size-3 rounded-sm border border-border-strong" style={{ background: fill }} />
+            ))}
+          </span>
+        </div>
+        {block.colours && fullDrawing && fullCount > 2 ? (
+          <Choice
+            label={t('blocks.logoMost')}
+            value={String(fills.length)}
+            items={Array.from({ length: fullCount - 1 }, (_, k) => String(fullCount - k)).map((id) => ({ id, label: id }))}
+            onChange={(id) => {
+              // The nearest colours merge, the larger area keeping its colour; back up from the file as it was.
+              const merged = mergedColours(fullDrawing, Number(id));
+              setLogoFull(fullDrawing);
+              setBlock({ ...block, svg: drawingSvg(merged, naturalWidth(merged) ?? 100) });
+            }}
+            testId="block-colours-most"
+          />
+        ) : null}
+        {block.colours ? <p className="text-xs text-text-muted">{t(`blocks.logoColoursHint.${block.mode}`)}</p> : null}
+      </div>
+    ) : null;
   const sizes = sizesOf(block.block, block.block === 'screwHole' ? block.head : 'none');
 
   return (
@@ -378,7 +447,8 @@ export function BlockPanel({ bodies, picks, busy, onGhost, start, onClose }: { b
               {hasSize(block.block) ? <Choice label={t('blocks.size')} value={block.size} items={sizes.map((id) => ({ id, label: id }))} onChange={(id) => size(id)} testId="block-size" /> : null}
             </div>
           )}
-          {position}
+          {block.block === 'logo' ? null : position}
+          {block.block === 'logo' ? null : axes}
           {place && ROW_KINDS.has(block.block) ? (
             <div className="flex flex-col gap-1" data-testid="block-row">
               <span className={fieldLabelClass}>{t('blocks.row')}</span>
@@ -490,34 +560,38 @@ export function BlockPanel({ bodies, picks, busy, onGhost, start, onClose }: { b
               />
             </div>
           ) : block.block === 'logo' ? (
-            <div className="grid grid-cols-2 gap-2" key={block.block} data-testid="block-logo">
-              <div className="col-span-2 flex min-w-0 items-center gap-2">
-                <FileTrigger acceptedFileTypes={['image/svg+xml', '.svg']} onSelect={chooseLogo}>
-                  <Button data-testid="block-logo-file">{t(block.svg ? 'blocks.logoOther' : 'blocks.logoChoose')}</Button>
-                </FileTrigger>
+            <div className="flex flex-col gap-3" key={block.block} data-testid="block-logo">
+              <div className="flex min-w-0 items-center gap-3 rounded-md border border-border p-2">
                 {block.svg ? (
-                  <span className="mr-auto truncate text-sm text-text" title={block.name} data-testid="block-logo-name">
-                    {block.name}
-                  </span>
-                ) : null}
-                {logoDrawing ? <AdjustButton onPress={() => setAdjusting(true)} testId="block-logo-adjust" /> : null}
+                  <>
+                    {/* On paper white in the dark look too: most logos are black. */}
+                    <img src={`data:image/svg+xml,${encodeURIComponent(block.svg)}`} alt="" className="size-control-xl shrink-0 rounded-sm bg-[var(--cs-brand-paper)] object-contain p-1" draggable={false} />
+                    <span className="min-w-0 flex-1 truncate text-sm text-text" title={block.name} data-testid="block-logo-name">
+                      {block.name}
+                    </span>
+                  </>
+                ) : (
+                  <span className="min-w-0 flex-1 text-xs text-text-muted">{t('blocks.hint.logo')}</span>
+                )}
+                <FileTrigger acceptedFileTypes={['image/svg+xml', '.svg']} onSelect={chooseLogo}>
+                  <Button size="sm" className="shrink-0" data-testid="block-logo-file">{t(block.svg ? 'blocks.logoChange' : 'blocks.logoPick')}</Button>
+                </FileTrigger>
               </div>
               {backdrop && block.svg ? (
-                <p className="col-span-2 text-xs text-text-muted" data-testid="block-logo-backdrop">
+                <p className="text-xs text-text-muted" data-testid="block-logo-backdrop">
                   {t('drawingDetail.backdrop')}
                 </p>
               ) : null}
               {tooWide !== null && block.svg ? (
-                <p className="col-span-2 text-xs text-text-muted" data-testid="block-logo-shrunk">
+                <p className="text-xs text-text-muted" data-testid="block-logo-shrunk">
                   {t('blocks.logoShrunk', { width: tooWide })}
                 </p>
               ) : null}
               {fileProblem ? (
-                <p className="col-span-2 text-xs text-danger" role="alert" data-testid="block-logo-problem">
+                <p className="text-xs text-danger" role="alert" data-testid="block-logo-problem">
                   {t(`blocks.logoProblems.${fileProblem}`)}
                 </p>
               ) : null}
-              {/* Flush in another colour: a pocket with the colour bodies in it (blocks.ts colourSteps). */}
               {adjusting && logoDrawing ? (
                 <DrawingEditor
                   drawing={logoDrawing}
@@ -531,64 +605,49 @@ export function BlockPanel({ bodies, picks, busy, onGhost, start, onClose }: { b
                     setBackdrop(false);
                     setTooWide(null);
                     setStatus(null);
-                    setWidened((n) => n + 1);
                     setBlock({ ...block, svg, width });
                   }}
                 />
               ) : null}
-              <Choice
-                label={t('blocks.textMode')}
-                value={inlaid ? 'inlay' : block.mode}
-                items={(['deboss', 'emboss', 'inlay'] as const).map((id) => ({ id, label: t(`blocks.textModes.${id}`) }))}
-                onChange={(id) => setBlock({ ...block, mode: id === 'emboss' ? 'emboss' : 'deboss', colours: id === 'inlay', depth: textDepth(printer) })}
-                testId="block-mode"
-              />
-              <Length key={inlaid ? 'inlay' : block.mode} label={t('blocks.depth')} value={block.depth} onChange={(depth) => setBlock({ ...block, depth })} testId="block-depth" />
-              <Length key={widened} label={t('blocks.width')} value={block.width} onChange={(width) => setBlock({ ...block, width })} testId="block-width" />
-              <div className="col-span-2">
-                <DrawingDetailNote
-                  drawing={logoDrawing}
-                  width={block.width}
-                  build={inlaid ? 'inlaid' : block.mode === 'deboss' ? 'engraved' : 'raised'}
-                  onWiden={(width) => {
-                    setBlock({ ...block, width });
-                    setWidened((n) => n + 1);
-                  }}
+              <div className="flex flex-col gap-1">
+                <span className={fieldLabelClass}>{t('blocks.textMode')}</span>
+                {/* In colour: a pocket with the colour bodies flush in it (blocks.ts colourSteps). */}
+                <SegmentedControl
+                  aria-label={t('blocks.textMode')}
+                  value={inlaid ? 'inlay' : block.mode}
+                  options={(['deboss', 'emboss', 'inlay'] as const).map((id) => ({ id, label: t(`blocks.textModes.${id}`), testId: `block-mode-${id}` }))}
+                  onChange={(id) => setBlock({ ...block, mode: id === 'emboss' ? 'emboss' : 'deboss', colours: id === 'inlay', depth: textDepth(printer) })}
+                  testId="block-mode"
                 />
               </div>
-              <div className="col-span-2 flex">
-                <Check label={t('blocks.logoCentre')} selected={Boolean(block.centre)} onChange={(centre) => setBlock({ ...block, centre })} testId="block-centre" />
-              </div>
-              {fills.length > 0 && (inlaid || block.mode === 'emboss') ? (
-                <div className="col-span-2 flex flex-col gap-1" data-testid="block-logo-colours">
-                  <div className="flex items-center gap-2">
-                    {inlaid ? (
-                      <span className="text-sm">{t('blocks.logoInlaid', { count: fills.length })}</span>
-                    ) : (
-                      <Check label={t('blocks.logoColours', { count: fills.length })} selected={Boolean(block.colours)} onChange={(colours) => setBlock({ ...block, colours })} testId="block-colours" />
-                    )}
-                    <span className="flex gap-1" aria-hidden>
-                      {fills.map((fill) => (
-                        <span key={fill} className="size-3 rounded-sm border border-border-strong" style={{ background: fill }} />
-                      ))}
-                    </span>
-                  </div>
-                  {block.colours && fullDrawing && fullCount > 2 ? (
-                    <Choice
-                      label={t('blocks.logoMost')}
-                      value={String(fills.length)}
-                      items={Array.from({ length: fullCount - 1 }, (_, k) => String(fullCount - k)).map((id) => ({ id, label: id }))}
-                      onChange={(id) => {
-                        // The nearest colours merge, the larger area keeping its colour; back up from the file as it was.
-                        const merged = mergedColours(fullDrawing, Number(id));
-                        setLogoFull(fullDrawing);
-                        setBlock({ ...block, svg: drawingSvg(merged, naturalWidth(merged) ?? 100) });
-                      }}
-                      testId="block-colours-most"
-                    />
-                  ) : null}
-                  {block.colours ? <p className="text-xs text-text-muted">{t(`blocks.logoColoursHint.${block.mode}`)}</p> : null}
-                </div>
+              {inlaid ? colours : null}
+              {/* As wide as the face; a wider one can still be typed, and is then refused in words. */}
+              <SlidValue label={t('blocks.width')} value={block.width} onChange={(width) => setBlock({ ...block, width })} track={[1, Math.min(LOGO_WIDEST, Math.max(10, Math.ceil(place?.size[0] ?? 100))), 0.5]} testId="block-width" />
+              <DrawingDetailNote
+                drawing={logoDrawing}
+                width={block.width}
+                build={inlaid ? 'inlaid' : block.mode === 'deboss' ? 'engraved' : 'raised'}
+                {...(place && logoDrawing ? { most: widthOnFace(LOGO_WIDEST, drawingSize(logoDrawing), place.size, block.angle) } : {})}
+                onWiden={(width) => setBlock({ ...block, width })}
+              />
+              <SlidValue key={block.mode} label={t(block.mode === 'emboss' ? 'blocks.height' : 'blocks.depth')} value={block.depth} onChange={(depth) => setBlock({ ...block, depth })} track={[Math.max(0.2, printer.layer), 4, 0.1]} testId="block-depth" />
+              <SlidValue label={t('logoMove.angle')} value={block.angle ?? 0} onChange={(angle) => setBlock({ ...block, angle })} track={[-180, 180, 1]} angle testId="block-angle" />
+              {/* A round wall has no place in numbers: the logo sits where it was clicked. */}
+              {position}
+              {axes || logoDrawing ? (
+                <Disclosure className="group border-t border-border pt-2" data-testid="block-logo-more">
+                  <AriaButton slot="trigger" className={`flex h-control-sm w-full items-center gap-2 rounded-sm text-sm text-text ${pressable}`} data-testid="block-logo-more-button">
+                    <IconChevronRight className="size-icon-sm shrink-0 transition-transform group-data-[expanded]:rotate-90 motion-reduce:transition-none" aria-hidden />
+                    {t('blocks.logoMore')}
+                  </AriaButton>
+                  <DisclosurePanel>
+                    <div className="flex flex-col items-start gap-3 pt-2">
+                      {logoDrawing ? <AdjustButton onPress={() => setAdjusting(true)} testId="block-logo-adjust" /> : null}
+                      {inlaid || block.mode !== 'emboss' ? null : colours}
+                      {axes}
+                    </div>
+                  </DisclosurePanel>
+                </Disclosure>
               ) : null}
             </div>
           ) : block.block === 'snapFit' ? (
@@ -618,7 +677,8 @@ export function BlockPanel({ bodies, picks, busy, onGhost, start, onClose }: { b
               {block.type === 'groove' ? <Length label={t('blocks.gap')} value={block.gap} onChange={(gap) => setBlock({ ...block, gap })} testId="block-gap" /> : null}
             </div>
           )}
-          <p className="text-xs text-text-subtle">{t(`blocks.hint.${block.block}`, { thread: THREAD_ALLOWANCE, shrink: holeRoom(3, printer.material), room: 2 * fitClearance('push', printer), din: (NUT_DIN_FLATS.M10 ?? 17) + 2 * fitClearance('push', printer), head: HEAD_ALLOWANCE.diameter, layer: printer.layer, depth: textDepth(printer), stroke: textStroke(printer) })}</p>
+          {/* A logo says it beside its file. */}
+          {block.block === 'logo' ? null : <p className="text-xs text-text-subtle">{t(`blocks.hint.${block.block}`, { thread: THREAD_ALLOWANCE, shrink: holeRoom(3, printer.material), room: 2 * fitClearance('push', printer), din: (NUT_DIN_FLATS.M10 ?? 17) + 2 * fitClearance('push', printer), head: HEAD_ALLOWANCE.diameter, layer: printer.layer, depth: textDepth(printer), stroke: textStroke(printer) })}</p>}
           <div className={start ? columnFoot : 'contents'}>
           {waiting ? (
             <p className="text-xs text-text-muted" role="status" data-testid="block-status">

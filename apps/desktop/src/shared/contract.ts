@@ -966,6 +966,12 @@ export const parameterProbeSchema = z.object({ parameter: parameterName, value: 
 
 /** Actions at the selection (M1b-2): points on the picked edges or faces and one size in mm. */
 const actionPoints = z.array(point3).min(1).max(50);
+/** The cells a pattern of openings is made of (`solid.cell_grid`). */
+export const OPENING_SHAPES = ['hexagon', 'voronoi', 'square', 'triangle', 'circle'] as const;
+/** How a refusal begins when the face takes no even rim; the form then points to whole cells. */
+export const NO_EVEN_RIM = 'no even rim on this face';
+export type OpeningShape = (typeof OPENING_SHAPES)[number];
+
 export const designActionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('fillet'), body: bodyName, points: actionPoints, size: length }).strict(),
   z.object({ action: z.literal('chamfer'), body: bodyName, points: actionPoints, size: length }).strict(),
@@ -974,10 +980,10 @@ export const designActionSchema = z.discriminatedUnion('action', [
     .strict(),
   z.object({ action: z.literal('hole'), body: bodyName, points: z.array(point3).length(1), size: length, depth: length.optional() }).strict(),
   z.object({ action: z.literal('shell'), body: bodyName, points: actionPoints, size: length }).strict(),
-  // Openings in a pattern cut into the picked flat face: cells `size` across and `web` apart, at least `rim` from the face's
-  // edges, `depth` deep, one cell's centre on `anchor`; `seed` picks the irregular pattern.
-  z.object({ action: z.literal('honeycomb'), body: bodyName, points: z.array(point3).length(1), size: length, depth: length, web: length, rim: length, anchor: point3 }).strict(),
-  z.object({ action: z.literal('voronoi'), body: bodyName, points: z.array(point3).length(1), size: length, depth: length, web: length, rim: length, anchor: point3, seed: z.number().int().min(0).max(1_000_000) }).strict(),
+  // Openings in a pattern cut into the picked flat face: cells `size` across and `web` apart, `rim` from the face's edges,
+  // `depth` deep, one cell's centre on `anchor`; `whole`: whole cells only, else cells cut to an even rim; `seed` picks the
+  // irregular pattern.
+  z.object({ action: z.literal('openings'), shape: z.enum(OPENING_SHAPES), body: bodyName, points: z.array(point3).length(1), size: length, depth: length, web: length, rim: length, whole: z.boolean(), anchor: point3, seed: z.number().int().min(0).max(1_000_000) }).strict(),
   // The body mirrored about the plane of the picked flat face and joined with its mirror image: one half becomes the whole.
   z.object({ action: z.literal('mirror'), body: bodyName, points: z.array(point3).length(1) }).strict(),
   // The opposite-hand part (2026-12-12): the body's mirror image as a body of its own, beside the picked face (`direction` out of it).
@@ -1116,6 +1122,8 @@ export const featureBlockSchema = z.discriminatedUnion('block', [
         }),
       width: blockLength,
       depth: blockLength,
+      // Counter-clockwise on the face about the logo's middle, degrees.
+      angle: finite.min(-360).max(360).optional(),
       mode: z.enum(['emboss', 'deboss']),
       // Each fill its own coloured body, for multi-colour printing.
       colours: z.boolean().optional(),

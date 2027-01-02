@@ -120,7 +120,7 @@ const heightMaterial = () =>
  * own. Drawn once per change of the bodies, not per frame: the camera does not matter to it. `size` is
  * the side of the shadow map in texels.
  */
-export function SoftShadow({ bodies, meshes, color, opacity, size }: { bodies: BodyModel[]; meshes: RefObject<(Mesh | null)[]>; color: Color; opacity: number; size: number }) {
+export function SoftShadow({ bodies, meshes, previews, color, opacity, size }: { bodies: BodyModel[]; meshes: RefObject<(Mesh | null)[]>; previews: RefObject<(Mesh | null)[]>; color: Color; opacity: number; size: number }) {
   const placement = usePlacement(bodies);
   const invalidate = useThree((state) => state.invalidate);
   const parts = useMemo(() => {
@@ -151,7 +151,7 @@ export function SoftShadow({ bodies, meshes, color, opacity, size }: { bodies: B
   useFrame(({ gl }) => {
     if (!dirty.current || !placement) return;
     dirty.current = false;
-    drawContactShadow(gl, parts, placement, meshes.current);
+    drawContactShadow(gl, parts, placement, [...meshes.current, ...previews.current]);
   });
 
   if (!placement) return null;
@@ -204,7 +204,8 @@ function drawContactShadow(gl: WebGLRenderer, parts: ShadowParts, placement: { c
   gl.setRenderTarget(targets[0]);
   gl.clear();
   for (const mesh of meshes) {
-    if (!mesh) continue;
+    // A body a preview stands for keeps its mesh for picking alone.
+    if (!mesh || mesh.userData.replaced) continue;
     const own = mesh.material;
     mesh.material = height;
     gl.render(mesh, camera);

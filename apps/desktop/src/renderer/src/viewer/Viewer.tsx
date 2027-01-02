@@ -11,7 +11,7 @@ import {
   PointMaterial,
 } from '@react-three/drei';
 import { advance, Canvas, createPortal, useFrame, useThree } from '@react-three/fiber';
-import { SKETCH_STYLE } from '@partbuddy/geometry';
+import { disposeViewerModel, SKETCH_STYLE } from '@partbuddy/geometry';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Box3, BufferAttribute, Color, DoubleSide, FrontSide, GreaterDepth, Group, Matrix4, Quaternion, Mesh, Object3D, OrthographicCamera as ThreeOrthographicCamera, type PerspectiveCamera as ThreePerspectiveCamera, Plane, PMREMGenerator, Raycaster, ShaderMaterial, Sphere, Vector2, Vector3, type WebGLProgramParametersWithUniforms } from 'three';
@@ -32,7 +32,7 @@ import { ScanMeshes, scanMeshes } from '../scan/ScanMeshes';
 import { currentDeviation, samePick, shownScans, treeBodies, useStudio, type BodyModel, type Capture, type DisplayMode, type Pick, type ScanModel } from '../state/store';
 import { Busy } from '../ui/Feedback';
 import { ConnectionNotice } from './ConnectionNotice';
-import { Ghost, SelectionDock, SelectionGhost } from './DimensionHud';
+import { SelectionDock } from './DimensionHud';
 import { DimensionArrow, LogoArrows } from './DimensionArrow';
 import { leaveFaceTool } from './FaceTools';
 import { frameDrawn } from './recording';
@@ -53,7 +53,7 @@ import { measureWall } from './wallAt';
 import { beforeTone } from './wallTint';
 import { SectionCut } from './SectionCut';
 import { LiveBar } from './LiveBar';
-import { blendWeights, PREVIEW_BLEND } from './blend';
+import { previewBodies, type PreviewBody } from './previewBody';
 import { nearSegments, nearVertices, PICK_PIXELS, pickFrustum, prebuildPickTrees, type Project } from './picking';
 import { useTokenColors, type ViewerColors } from './useTokenColors';
 import { StepPreviews } from './StepPreviews';
@@ -123,6 +123,9 @@ const scene = {
   // A tint that keeps the shading readable (audit B-22); the outline carries the selection. 0.25 read greyish beside the target picture (B3).
   // Mixed as CSS mixes and set back by the tone curve (`selectionFill`): mixed linearly it read grey-lavender (review of #718).
   selectionTint: 0.4,
+  // What a preview adds or cuts, a little stronger than the picked face it lies on, so a shallow logo still reads; at 0.75
+  // the walls of a pattern outshone its openings on the light ground.
+  freshTint: 0.5,
   // Parts outside the assembly step that plays move this far toward the background (audit B-22).
   dimmedTint: 0.35,
   // Hover and selection fade in and out over this long, at once under reduced motion (audit M-12).
@@ -176,10 +179,24 @@ const plainView = (s: { capture: unknown; presenting: unknown }) => s.capture !=
 /** The body meshes, for picking; filled by each body, indexed like the bodies. */
 type MeshList = RefObject<(Mesh | null)[]>;
 
-/** The ghost of a value typed into the parameter panel (UI upgrade step 6). */
-function ParameterGhost({ color }: { color: ViewerColors['selection'] }) {
-  const ghost = useStudio((s) => s.parameterGhost);
-  return ghost ? <Ghost preview={ghost} color={color} /> : null;
+/**
+ * The bodies as the value or change being tried would make them, and the names of the real ones they stand for (decided
+ * 2027-01-02): drawn over the solid part, the openings of a pattern showed its face instead of what lies behind it.
+ */
+function usePreview(bodies: BodyModel[], off: boolean): { previews: PreviewBody[]; replaced: string[] } {
+  const ghost = useStudio((s) => (off ? null : (s.selectionGhost ?? s.markGhost ?? s.parameterGhost)));
+  const usedUp = useStudio((s) => s.ghostUsesUp);
+  const picks = useStudio((s) => s.selections);
+  const hidden = useStudio((s) => s.viewHidden);
+  // A body hidden in the view stays hidden while a value of it is tried.
+  const previews = useMemo(() => (ghost ? previewBodies(ghost, bodies, picks).filter((body) => !hidden.includes(body.name)) : []), [ghost, bodies, picks, hidden]);
+  useEffect(
+    () => () => {
+      for (const body of previews) disposeViewerModel(body.model);
+    },
+    [previews],
+  );
+  return useMemo(() => ({ previews, replaced: previews.length > 0 ? [...previews.map((body) => body.name), ...(usedUp === null ? [] : [usedUp])] : [] }), [previews, usedUp]);
 }
 
 /**
@@ -219,6 +236,8 @@ function Body({
   printClasses,
   wallTints,
   hatch,
+  replaced = false,
+  preview,
 }: {
   index: number;
   body: BodyModel;
@@ -243,20 +262,23 @@ function Body({
   wallTints: Float32Array | null;
   /** How far apart the hatch lines of a cut lie (mm), the same for every body. */
   hatch: number;
+  /** A preview stands for it: not drawn, but still there for picking. */
+  replaced?: boolean;
+  /** Set for a body that is a preview itself; its `index` is then -1, which no pick or change names. */
+  preview?: PreviewBody;
 }) {
   // Only this body's hovered and selected faces: a hover elsewhere does not touch it. None in a picture or a presentation (B13).
   const hovered = useStudio((s) => (!plainView(s) && s.hover?.kind === 'face' && s.hover.body === index ? s.hover.face : -1));
-  const selectedFaces = useStudio((s) => (plainView(s) ? '' : s.selections.flatMap((pick) => (pick.kind === 'face' && pick.body === index ? [pick.face] : [])).join(',')));
+  const selectedFaces = useStudio((s) => (preview ? preview.picked.join(',') : plainView(s) ? '' : s.selections.flatMap((pick) => (pick.kind === 'face' && pick.body === index ? [pick.face] : [])).join(',')));
   const changes = useStudio((s) => s.changes);
   const stepHighlight = useStudio((s) => s.stepHighlight);
   const glow = useStudio((s) => s.changeGlow);
   // The structure tree or a frame picked this body as a whole.
   const picked = useStudio((s) => !plainView(s) && treeBodies(s.treeSelection).includes(body.name));
-  // With a ghost on screen, how much of the part as it is now shows.
-  const fade = useStudio((s) => (s.selectionGhost || s.parameterGhost || s.markGhost ? blendWeights(PREVIEW_BLEND).before : 1));
   const { model } = body;
   // A body with its own colour in SolidCraft (a colour of a logo) shows in it; the others in the theme's.
-  const own = useStudio((s) => (s.colourTrial?.bodies.includes(body.name) ? (s.colourTrial.colour ?? undefined) : s.model.status === 'ready' ? s.model.structure.bodies.find((entry) => entry.name === body.name)?.colour : undefined));
+  const given = useStudio((s) => (s.colourTrial?.bodies.includes(body.name) ? (s.colourTrial.colour ?? undefined) : s.model.status === 'ready' ? s.model.structure.bodies.find((entry) => entry.name === body.name)?.colour : undefined));
+  const own = preview?.fill ? `#${preview.fill}` : given;
   const invalidate = useThree((state) => state.invalidate);
   // The geometry whose colours are on screen; a new one is painted at once, not faded in from black.
   const painted = useRef<BodyModel['model'] | null>(null);
@@ -328,11 +350,13 @@ function Body({
     // was where the placed ones are pale anyway (Rollwagen, 12.12.2026).
     const whole = emphasis === 'misfit' ? base.clone().lerp(colors.misfit, 0.6) : null;
     const tinted = new Color();
+    // A colour body of a logo shows its own colour instead.
+    const fresh = preview && !preview.fill ? { faces: preview.fresh, color: selectionFill(base, colors.selection, scene.freshTint) } : null;
     // Set back by the tone curve, so lit faces show the legend's violet, not a paler one (`beforeTone`).
     const thinWall = beforeTone(colors.thinWall);
     for (let v = 0; v < model.vertexFaces.length; v += 1) {
       const face = model.vertexFaces[v] ?? -1;
-      let color = whole ?? base;
+      let color = whole ?? (fresh?.faces[face] ? fresh.color : base);
       // Printability (B12) over the body colour, under a change being shown.
       // A wall that does not print wins over an overhang, which prints with support; the fade above the minimum is a hint and
       // gives way to both, but shows over the bed, whose rim the outline marks anyway.
@@ -369,7 +393,7 @@ function Body({
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [model, index, base, colors, changes, stepHighlight, body.name, emphasis, glow, invalidate, printClasses, wallTints]);
+  }, [model, index, base, colors, changes, stepHighlight, body.name, emphasis, glow, invalidate, printClasses, wallTints, preview]);
   const edge = picked || plays ? colors.selection : colors.edge;
 
   const clipping = planes;
@@ -386,27 +410,25 @@ function Body({
           register(index, mesh);
         }}
         geometry={model.geometry}
-        userData={{ body: index }}
+        userData={{ body: index, replaced }}
       >
         {/* Wireframe keeps the faces for picking but does not draw them. Hidden edges draw a line drawing on flat
             paper, unlit (W6, target picture `darstellungsarten.webp`; shaded, it read as "shaded with edges"). */}
         {mode === 'hiddenEdges' ? (
           <meshBasicMaterial
-            key={`${mode}-${String(planes.length)}-${fade < 1 ? 'fade' : 'solid'}`}
+            key={`${mode}-${String(planes.length)}`}
             vertexColors
             onBeforeCompile={patch}
             polygonOffset
             polygonOffsetFactor={1}
             polygonOffsetUnits={1}
-            transparent={fade < 1}
-            opacity={fade}
-            depthWrite={fade > 0.5}
+            visible={!replaced}
             clippingPlanes={clipping}
             clipIntersection
           />
         ) : (
         <meshStandardMaterial
-          key={`${mode}-${String(planes.length)}-${fade < 1 ? 'fade' : 'solid'}`}
+          key={`${mode}-${String(planes.length)}`}
           vertexColors
           onBeforeCompile={patch}
           roughness={scene.roughness}
@@ -414,13 +436,13 @@ function Body({
           polygonOffset
           polygonOffsetFactor={1}
           polygonOffsetUnits={1}
-          visible={mode !== 'wireframe'}
+          visible={mode !== 'wireframe' && !replaced}
           // X-ray: both sides, which three draws as two passes (back, then front), so the faces blend in order
           // within a body; bodies are sorted by the centre of their bounds.
           side={mode === 'xray' ? DoubleSide : FrontSide}
-          transparent={mode === 'xray' || fade < 1}
-          opacity={(mode === 'xray' ? scene.xrayOpacity : 1) * fade}
-          depthWrite={mode !== 'xray' && fade > 0.5}
+          transparent={mode === 'xray'}
+          opacity={mode === 'xray' ? scene.xrayOpacity : 1}
+          depthWrite={mode !== 'xray'}
           clippingPlanes={clipping}
           // Several planes take away only the corner on the cut side of all of them (B10b).
           clipIntersection
@@ -428,7 +450,7 @@ function Body({
         )}
       </mesh>
       {/* The cut (B10): a hatched cap where the body is closed, its outline always; X-ray and wireframe show the outline only. */}
-      {fade > 0
+      {!replaced
         ? planes.map((plane, i) => (
             <SectionCut
               key={String(i)}
@@ -444,22 +466,22 @@ function Body({
             />
           ))
         : null}
-      {!cut && (mode === 'shadedEdges' || mode === 'hiddenEdges') && fade > 0 ? <Silhouette geometry={model.geometry} color={edge} opacity={fade} scale={picked || plays ? lineScale * 1.6 : Math.max(lineScale, SILHOUETTE_MIN_SCALE)} /> : null}
-      {mode === 'hiddenEdges' && fade > 0 ? <HiddenEdges geometry={model.edges} color={colors.hiddenEdge} plane={clipping} width={scene.edgeWidth * lineScale} /> : null}
+      {!cut && (mode === 'shadedEdges' || mode === 'hiddenEdges') && !replaced ? <Silhouette geometry={model.geometry} color={edge} opacity={1} scale={picked || plays ? lineScale * 1.6 : Math.max(lineScale, SILHOUETTE_MIN_SCALE)} /> : null}
+      {mode === 'hiddenEdges' && !replaced ? <HiddenEdges geometry={model.edges} color={colors.hiddenEdge} plane={clipping} width={scene.edgeWidth * lineScale} /> : null}
       {/* Faint edges are not drawn at all: at opacity 0 they still wrote depth and left stripes on far-out walls (Rollwagen, 11.12.2026). */}
-      {mode === 'shaded' || fade === 0 || (!picked && mode === 'shadedEdges' && fade * edgeLook.opacity < MIN_EDGE_OPACITY) ? null : mode === 'wireframe' ? (
-        <WireEdges geometry={model.edges} color={picked ? colors.selection : colors.wire} background={colors.background} width={(picked ? scene.selectedFaceOutline : scene.edgeWidth) * lineScale} opacity={fade} clipping={clipping} />
+      {mode === 'shaded' || replaced || (!picked && mode === 'shadedEdges' && edgeLook.opacity < MIN_EDGE_OPACITY) ? null : mode === 'wireframe' ? (
+        <WireEdges geometry={model.edges} color={picked ? colors.selection : colors.wire} background={colors.background} width={(picked ? scene.selectedFaceOutline : scene.edgeWidth) * lineScale} opacity={1} clipping={clipping} />
       ) : (
         <FatEdges
           geometry={model.edges}
           // The line drawing of hidden edges keeps its dark lines (darstellungsarten.webp).
           color={picked || mode === 'hiddenEdges' ? edge : colors.featureEdge}
           width={(picked ? scene.selectedFaceOutline : mode === 'hiddenEdges' ? scene.edgeWidth : scene.featureEdgeWidth) * lineScale * (picked || mode === 'hiddenEdges' ? 1 : edgeLook.width)}
-          opacity={picked || mode === 'hiddenEdges' ? fade : fade * edgeLook.opacity}
+          opacity={picked || mode === 'hiddenEdges' ? 1 : edgeLook.opacity}
           clipping={clipping}
         />
       )}
-      {printClasses && fade > 0 ? <BedOutline model={model} classes={printClasses} color={colors.bedContact} width={scene.selectedEdgeWidth * lineScale} clipping={clipping} /> : null}
+      {printClasses && !replaced ? <BedOutline model={model} classes={printClasses} color={colors.bedContact} width={scene.selectedEdgeWidth * lineScale} clipping={clipping} /> : null}
     </group>
   );
 }
@@ -698,18 +720,28 @@ function Highlight({ pick, bodies, color, hidden, selected }: { pick: Pick; bodi
   );
 }
 
-function Highlights({ bodies, colors, outline, hiddenFaces }: { bodies: BodyModel[]; colors: ViewerColors; outline: SelectionOutlineColors; hiddenFaces: boolean }) {
+function Highlights({ bodies, previews, colors, outline, hiddenFaces }: { bodies: BodyModel[]; previews: PreviewBody[]; colors: ViewerColors; outline: SelectionOutlineColors; hiddenFaces: boolean }) {
   const hover = useStudio((s) => s.hover);
   const selections = useStudio((s) => s.selections);
   const hidden = useMemo(() => colors.selection.clone().lerp(colors.body, scene.hiddenSelectionFade), [colors]);
+  // A picked face is outlined as the preview has it: the old outline ran on across what a tried hole cuts away.
+  const marked = useMemo(() => {
+    const faces = selections.filter((pick) => pick.kind === 'face');
+    const tried = previews.flatMap((body, i) => {
+      const pick = faces.find((face) => bodies[face.body]?.name === body.name);
+      return pick ? body.picked.map((face) => ({ pick: { ...pick, body: i, face }, on: previews })) : [];
+    });
+    const asItIs = selections.filter((pick) => pick.kind !== 'face' || !previews.some((body) => body.name === bodies[pick.body]?.name));
+    return [...asItIs.map((pick) => ({ pick, on: bodies })), ...tried];
+  }, [selections, previews, bodies]);
   return (
     <>
       {hover && !selections.some((pick) => samePick(pick, hover)) ? <Highlight pick={hover} bodies={bodies} color={colors.hover} selected={false} /> : null}
-      {selections.map((pick) => (
+      {marked.map(({ pick, on }) => (
         <Highlight
-          key={`${pick.kind}:${pick.body}:${pick.kind === 'face' ? pick.face : pick.kind === 'edge' ? pick.edge : pick.vertex}`}
+          key={`${on === bodies ? '' : 'preview '}${pick.kind}:${pick.body}:${pick.kind === 'face' ? pick.face : pick.kind === 'edge' ? pick.edge : pick.vertex}`}
           pick={pick}
-          bodies={bodies}
+          bodies={on}
           color={pick.kind === 'face' ? outline.seen : colors.selection}
           {...(pick.kind !== 'face' ? { hidden } : hiddenFaces ? { hidden: outline.hidden } : {})}
           selected
@@ -1681,10 +1713,13 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
   const capture = useStudio((s) => s.capture);
   const presenting = useStudio((s) => s.presenting !== null);
   const bare = moved || capture !== null || presenting;
+  const { previews, replaced } = usePreview(bodies, bare);
   const targets = useTargetPoses(bodies, steps, layout);
   // Bodies hidden in the view (B8) are not drawn, so neither picked, shadowed nor framed.
   const viewHidden = useStudio((s) => s.viewHidden);
   const shown = useMemo(() => bodies.filter((body) => !viewHidden.includes(body.name)), [bodies, viewHidden]);
+  // What stands on the floor and throws the shadow there: a preview instead of the body it stands for.
+  const standing = useMemo(() => [...shown.filter((body) => !replaced.includes(body.name)), ...previews], [shown, previews, replaced]);
   const printClasses = usePrintability(bodies);
   const wallTints = useWallTints(bodies, printClasses);
   const bed = useStudio((s) => s.print?.printer.bed ?? null);
@@ -1702,6 +1737,8 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
   const register = useCallback((index: number, mesh: Mesh | null) => {
     meshes.current[index] = mesh;
   }, []);
+  // The previews' meshes, for the shadow alone: nothing picks them.
+  const previewMeshes = useRef<(Mesh | null)[]>([]);
   const [lineScale, setLineScale] = useState(1);
   const [edgeLook, setEdgeLook] = useState<EdgeLook>({ opacity: 1, width: 1 });
   const scans = useStudio((s) => s.scans);
@@ -1756,7 +1793,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
       <OverheadLight bodies={shown} intensity={0.35} />
       {/* Not under a cut, an X-ray or a wireframe (it would show what is not drawn), nor under parts on the move. */}
       {moved || planes.length > 0 || profile.shadowMap === 0 || displayMode === 'xray' || displayMode === 'wireframe' ? null : (
-        <SoftShadow bodies={shown} meshes={meshes} color={colors.shadow} opacity={colors.background.getHSL({ h: 0, s: 0, l: 0 }).l < 0.3 ? 0.95 : 0.75} size={profile.shadowMap} />
+        <SoftShadow bodies={standing} meshes={meshes} previews={previewMeshes} color={colors.shadow} opacity={colors.background.getHSL({ h: 0, s: 0, l: 0 }).l < 0.3 ? 0.95 : 0.75} size={profile.shadowMap} />
       )}
       <directionalLight position={scene.fillLight} intensity={0.3} />
       {bodies.map((body, i) =>
@@ -1778,6 +1815,29 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
           // A picture larger than the view keeps the lines as wide as on screen (B13).
           lineScale={lineScale * shotScale(capture)}
           edgeLook={capture || (moved && !exploded) ? FULL_EDGES : edgeLook}
+          replaced={replaced.includes(body.name)}
+        />
+      ))}
+      {previews.map((body, i) => (
+        <Body
+          key={`preview ${String(i)}`}
+          index={-1}
+          body={body}
+          preview={body}
+          colors={colors}
+          register={(_, mesh) => {
+            previewMeshes.current[i] = mesh;
+          }}
+          registerGroup={() => undefined}
+          mode={displayMode}
+          planes={planes}
+          emphasis={null}
+          printClasses={null}
+          wallTints={null}
+          hatch={radius * scene.hatchPerRadius}
+          dimmed={false}
+          lineScale={lineScale}
+          edgeLook={edgeLook}
         />
       ))}
       {/* A scan has no place on the plate, in the exploded view or in the assembly. */}
@@ -1803,8 +1863,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
       {exploded ? <ExplodeCamera bodies={bodies} targets={targets} /> : null}
       {bare ? null : (
         <>
-          <Highlights bodies={bodies} colors={colors} outline={outline} hiddenFaces={profile.post !== null} />
-          <SelectionGhost color={colors.selection} />
+          <Highlights bodies={bodies} previews={previews} colors={colors} outline={outline} hiddenFaces={profile.post !== null} />
           <HiddenPick bodies={bodies} color={colors.selection} />
           <DimensionArrow />
           <LogoArrows />
@@ -1813,8 +1872,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
           <FindingMarks bodies={shown} />
           <MeasureLayer bodies={bodies} color={colors.selection} halo={colors.background} />
           <MeasureAsk bodies={shown} planes={planes} color={colors.dimension} halo={colors.background} active={colors.selection} />
-          <DimensionMarks color={colors.dimension} ghostColor={colors.selection} meshes={meshes} planes={planes} />
-          <ParameterGhost color={colors.selection} />
+          <DimensionMarks color={colors.dimension} meshes={meshes} planes={planes} />
           <Picker bodies={bodies} meshes={meshes} scanGroup={scanGroup} />
           <SelectionBarSync bodies={bodies} />
         </>

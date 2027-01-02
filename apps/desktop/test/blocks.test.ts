@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { BLOCK_KINDS, blockBodies, blockLimit, cutsThrough, defaultBlock, DEFAULT_PRINTER, hasSize, hookVector, limitSaid, logoFrom, materialProfiles, needsNormal, onRoundWall, planeAt, raisedBlock, roundLogo, roundText, wallOnto, sizesOf, snapStrain, stepsOf, textDepth, textStroke, throughReach, throughTrial, throughWall, widthOnFace, type FeatureBlock } from '../src/shared/blocks';
+import { BLOCK_KINDS, blockBodies, blockLimit, cutsThrough, defaultBlock, DEFAULT_PRINTER, hasSize, headLimit, hookVector, limitSaid, logoFrom, materialProfiles, needsNormal, onRoundWall, planeAt, raisedBlock, roundLogo, roundText, wallOnto, sizesOf, snapStrain, stepsOf, textDepth, textStroke, throughReach, throughTrial, throughWall, widthOnFace, type FeatureBlock } from '../src/shared/blocks';
 import { SNAP } from '../src/shared/mechanisms';
 import { ROOT_FIT, rootApplied, rootFillet, rootGrowth, rootOutcome, rootSteps } from '../src/shared/blocks';
 import { CLEARANCE, CLEARANCE_NORMAL, headRoom, pilotHole, printedThread } from '../src/shared/screwSizes';
@@ -55,6 +55,10 @@ describe('function blocks (F1)', () => {
       loose: { M2: 2.6, 'M2.5': 3.1, M3: 3.6, M4: 4.8, M5: 5.8, M6: 7, M8: 10, M10: 12 },
     });
     expect(CLEARANCE_NORMAL).toBe(CLEARANCE.normal);
+    // A wall the counterbore goes through holds no head: refused with what it takes, 3.4 mm and two bridge layers.
+    const cap = defaultBlock('screwHole', 'Body1', at, 'M3');
+    expect(headLimit(cap, 3, DEFAULT_PRINTER)).toEqual({ key: 'wall', value: 3, nozzle: 0.4, reason: 'headWall', size: 'M3', least: 3.8 });
+    expect([headLimit(cap, 3.8, DEFAULT_PRINTER), headLimit(cap, null, DEFAULT_PRINTER), headLimit({ ...cap, head: 'none' } as FeatureBlock, 3, DEFAULT_PRINTER)]).toEqual([null, null, null]);
     // Head room, one formula: dk + 2 × 0.6 for a counterbore, dk + 0.6 for a countersink down to its hole (audit T39, MV-20).
     expect(headRoom('M5', 'cap')).toEqual({ diameter: 9.7, depth: 5.4 });
     expect(headRoom('M3', 'countersunk')).toEqual({ diameter: 7.32, depth: 1.96 });
@@ -229,10 +233,15 @@ describe('function blocks (F1)', () => {
       // The wall itself, which a nut trap's pocket and engraved text must stop short of (audit N-bloecke-6).
       expect(throughWall(slot, measured)).toEqual([2]);
       expect(throughWall({ ...slot, point: [-0.1, 20, 15] }, measured)).toEqual([null]);
+      // A wall 3 mm thick turned by 45° (SolidCraft 0.79.0): the piece's box reaches 4.775 mm along the hole.
+      const skew = { bodies: [{ name: 'PartBuddy through', bbox: { min: [19.958, 17.725, -22.468], max: [24.943, 22.275, -17.483] }, center_of_mass: [22.32, 20, -20.106] }] };
+      expect(throughWall(defaultBlock('screwHole', 'Dose', [23.335, 20, -19.092], 'M3'), skew)[0]).toBeCloseTo(3, 2);
       // A nut trap is tried by its hole alone: its pocket, deeper than a thin wall, would leave the hole on no face.
       expect(throughTrial(defaultBlock('nutTrap', 'Dose', wall, 'M3', [-1, 0, 0])).filter((step) => step.command !== 'solid.box' && step.command !== 'solid.combine' && step.command !== 'solid.move' && step.command !== 'inspect.measure')).toEqual([
         { command: 'solid.hole', params: { position: wall, diameter: '3.55 mm', type: 'countersink', cs_diameter: '4.55 mm', cs_angle: '90 deg', targets: ['Dose'] } },
       ]);
+      // So is a screw hole: under its counterbore the bridge layers find no floor in a wall thinner than the head.
+      expect(throughTrial(defaultBlock('screwHole', 'Dose', wall, 'M3')).find((step) => step.command === 'solid.hole')?.params).toMatchObject({ type: 'countersink' });
       // A point a little off its face (rounded) still finds its wall; one further off finds none.
       expect(throughReach({ ...slot, point: [-0.04, 20, 15] }, measured)).toEqual([3.04]);
       expect(throughReach({ ...slot, point: [-0.1, 20, 15] }, measured)).toEqual([null]);
@@ -405,6 +414,8 @@ describe('function blocks (F1)', () => {
     expect(widthOnFace(20, { width: 100, height: 100 }, [120, 80])).toBe(20);
     // A face whose size is not known limits nothing.
     expect(widthOnFace(20, { width: 100, height: 100 }, [0, 0])).toBe(20);
+    // Turned a quarter, its width runs up the face.
+    expect(widthOnFace(200, { width: 200, height: 20 }, [120, 80], 90)).toBe(72);
   });
 
   it('builds a logo in colours: a coloured body per piece, later pieces cut from earlier ones, inlaid in a pocket', () => {
@@ -473,6 +484,15 @@ describe('a logo on a round wall (SolidCraft 0.49 solid.emboss on a cylinder)', 
   };
   const ring = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path fill-rule='evenodd' d='M50 5a45 45 0 1 0 0.001 0zM50 30a20 20 0 1 0 0.001 0z M50 42a8 8 0 1 0 0.001 0z'/></svg>";
   const logo: Extract<FeatureBlock, { block: 'logo' }> = { block: 'logo', body: 'Cup', point: [0, -20, 30], normal: [0, -1, 0], size: 'M3', name: 'Ring', svg: ring, width: 16, depth: 0.8, mode: 'deboss' };
+
+  it('is drawn turned about its middle, in one colour and in several', () => {
+    const planes = (block: FeatureBlock) => stepsOf(block).flatMap((step) => (step.command === 'sketch.create' ? [step.params.plane] : []));
+    // Seen from the front a quarter to the left: its across runs up, its up to the left.
+    const turned = { origin: [0, -20, 30], x_dir: [0, 0, 1], y_dir: [-1, 0, 0] };
+    expect(planes({ ...logo, angle: 90 })).toEqual([turned]);
+    expect(planes({ ...logo, angle: 90, colours: true })[0]).toEqual(turned);
+    expect(planes(logo)).toEqual([planeAt(logo.point, logo.normal)]);
+  });
 
   it('tells a round wall from a flat face and from no face', () => {
     expect(onRoundWall([0, -20, 30], faces)).toBe(true);

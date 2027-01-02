@@ -420,13 +420,16 @@ export interface SliderProps extends Omit<AriaSliderProps<number>, 'className' |
   hint?: ReactNode;
   /** An error for the whole row (the value typed beside it), below track and field. */
   error?: ReactNode;
+  errorTestId?: string;
+  /** The id of the hint or error, for the field's `aria-describedby`. */
+  messageId?: string;
   disabledReason?: string | undefined;
   className?: string;
   testId?: string;
 }
 
 /** A slider with its label, the value or a field beside it to type it exactly, and a hint below. */
-export function Slider({ label, output, ends, field, hint, error, disabledReason, className = '', testId, ...props }: SliderProps) {
+export function Slider({ label, output, ends, field, hint, error, errorTestId, messageId, disabledReason, className = '', testId, ...props }: SliderProps) {
   return (
     <FieldShell disabledReason={disabledReason} isDisabled={props.isDisabled} className={className}>
       <AriaSlider {...props} className="flex flex-col gap-hairline" data-testid={testId}>
@@ -450,7 +453,7 @@ export function Slider({ label, output, ends, field, hint, error, disabledReason
           </div>
         ) : null}
       </AriaSlider>
-      <FieldMessage error={error} hint={hint} />
+      <FieldMessage error={error} hint={hint} testId={errorTestId} {...(messageId ? { id: messageId } : {})} />
     </FieldShell>
   );
 }

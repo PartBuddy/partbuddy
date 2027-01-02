@@ -1,25 +1,27 @@
 import { useEffect, useRef, useState, type KeyboardEventHandler, type ReactNode } from 'react';
-import { IconAlertCircle, IconArrowBarToDown, IconDice5, IconHexagons, IconLayersLinked, IconPolygon } from '@tabler/icons-react';
+import { IconAlertCircle, IconArrowBarToDown, IconHexagons, IconLayersLinked, IconPolygon } from '@tabler/icons-react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { ToggleButton, ToggleButtonGroup } from 'react-aria-components';
 
-import type { DesignAction, MeasureItem, MeasureResult } from '../../../shared/contract';
+import type { DesignAction, MeasureItem, MeasureResult, OpeningShape } from '../../../shared/contract';
 import { platform } from '../platform';
 import { Button } from '../ui/Button';
 import { useStudio, type BodyModel, type Pick } from '../state/store';
 import { CadIcon } from '../ui/CadIcon';
-import { actionPlan, actionPrint, actionsFor, bedOf, downEdges, OPENINGS_RIM, openingsDepth, openingsWeb, REPEAT_WAYS, repeatStart, startSize, wallBehind, wallNote, wayVector, type ActionKind, type ActionNote, type RepeatWay } from './actionKinds';
+import { actionPlan, actionPrint, actionsFor, bedOf, downEdges, openingsDepth, openingsWeb, REPEAT_WAYS, repeatStart, startSize, wallBehind, wallNote, wayVector, type ActionKind, type ActionNote, type RepeatWay } from './actionKinds';
 import { useFacePosition } from './facePosition';
 import { parseLength } from './lengthInput';
 import { edgePoints, lineDirection, localMeasure, type MeasurePick } from './measure';
 import { ProbeStatus } from './ProbeStatus';
 import { useOneEditor } from './dockEditor';
 import { useLogoSpot } from './LogoPanel';
-import { fieldLabelClass, passKey, NumberField, TextField } from '../ui/Field';
-import { Checkbox, chipToggleClass, SegmentedControl, Select as Choice } from '../ui/Choice';
+import { passKey, NumberField, TextField } from '../ui/Field';
+import { Checkbox, chipToggleClass, Select as Choice } from '../ui/Choice';
 import { TextTip, Tip, tipTextClass } from '../ui/Tooltip';
 import { failureNotice, rawMessage } from '../ui/failure';
+import type { FieldWord } from './LengthSlider';
+import { OPENINGS, OpeningsFields } from './OpeningsFields';
 import { columnFoot, columnForm } from './toolColumn';
 
 const PREVIEW_DELAY_MS = 250;
@@ -55,15 +57,6 @@ const COUNTED: readonly ActionKind[] = ['patternLinear', 'patternCircular', 'rep
 /** The gap between copies in a row at first (mm, own choice): they print apart. */
 const PATTERN_GAP = 5;
 
-/** What a pattern of openings takes besides its cell size, as typed: `web` null follows the cell size, `deep` null goes all the way through. */
-interface Openings {
-  web: string | null;
-  rim: string;
-  deep: string | null;
-  seed: number;
-}
-const OPENINGS: Openings = { web: null, rim: String(OPENINGS_RIM), deep: null, seed: 0 };
-
 /** The picked flat face's outward normal, for a row of copies along it. */
 function faceNormal(bodies: BodyModel[], pick: Pick | undefined): [number, number, number] | null {
   const normal = pick?.kind === 'face' ? bodies[pick.body]?.model.table.faces[pick.face]?.planeNormal : undefined;
@@ -82,7 +75,7 @@ function extentAlong(body: BodyModel | undefined, direction: readonly number[]):
   return high > low ? high - low : 0;
 }
 
-function actionOf(kind: ActionKind, body: string, picks: Pick[], size: number, at: [number, number, number] | null, count: number, direction: [number, number, number] | null, tool = '', keep = false, openings: { depth: number; web: number; rim: number; seed: number; anchor: [number, number, number] } = { depth: 0, web: 0, rim: 0, seed: 0, anchor: [0, 0, 0] }, repeat: { way: RepeatWay; middle: [number, number, number] | null } = { way: '+X', middle: null }): DesignAction {
+function actionOf(kind: ActionKind, body: string, picks: Pick[], size: number, at: [number, number, number] | null, count: number, direction: [number, number, number] | null, tool = '', keep = false, openings: { shape: OpeningShape; depth: number; web: number; rim: number; whole: boolean; seed: number; anchor: [number, number, number] } = { shape: 'hexagon', depth: 0, web: 0, rim: 0, whole: true, seed: 0, anchor: [0, 0, 0] }, repeat: { way: RepeatWay; middle: [number, number, number] | null } = { way: '+X', middle: null }): DesignAction {
   const points = picks.map((pick) => pick.point);
   const [first] = points as [[number, number, number]];
   switch (kind) {
@@ -112,10 +105,8 @@ function actionOf(kind: ActionKind, body: string, picks: Pick[], size: number, a
     case 'alignFace':
       return { action: 'alignFace', body, tool, points: [first, points[1] ?? first], direction: direction ?? [0, 0, 1] };
     case 'honeycomb':
-    case 'voronoi': {
-      const { seed, ...grid } = openings;
-      return kind === 'voronoi' ? { action: kind, body, points: [first], size, ...grid, seed } : { action: kind, body, points: [first], size, ...grid };
-    }
+    case 'voronoi':
+      return { action: 'openings', body, points: [first], size, ...openings };
     default:
       return { action: kind, body, points, size };
   }
@@ -149,7 +140,7 @@ export function requestAction(kind: ActionKind): void {
  * it on trial for the ghost preview, Enter builds it for real, Escape closes it (M1b-2). With `start` it is that
  * change's form alone, in the tools' column.
  */
-export function ActionPanel({ bodies, picks, busy, onGhost, start, onClose }: { bodies: BodyModel[]; picks: Pick[]; busy: boolean; onGhost: (ghost: Uint8Array | null) => void; start?: ActionKind; onClose?: () => void }) {
+export function ActionPanel({ bodies, picks, busy, onGhost, start, onClose }: { bodies: BodyModel[]; picks: Pick[]; busy: boolean; onGhost: (ghost: Uint8Array | null, usedUp?: string | null) => void; start?: ActionKind; onClose?: () => void }) {
   const { t, i18n } = useTranslation();
   const setNotice = useStudio((s) => s.setNotice);
   const kinds = useActionKinds(bodies, picks);
@@ -182,7 +173,7 @@ export function ActionPanel({ bodies, picks, busy, onGhost, start, onClose }: { 
   // What SolidCraft builds: the hole drilled with the allowance, otherwise the size typed.
   const built = plan?.size ?? size;
   // A hole is placed on its face before it is drilled (Manuel 2026-11-09), like a block.
-  const { place, centre, controls: position } = useFacePosition({ bodies, picks, active: open === 'hole', busy, testId: 'hole' });
+  const { place, centre, controls: position, axes } = useFacePosition({ bodies, picks, active: open === 'hole', busy, testId: 'hole' });
   const mm3 = (value: number) => Math.round(value * 1000) / 1000;
   const at = open === 'hole' && centre ? (centre.map(mm3) as [number, number, number]) : null;
   // A pattern cuts through the wall behind the face; a body without a hit through its whole thickness along the face.
@@ -192,7 +183,7 @@ export function ActionPanel({ bodies, picks, busy, onGhost, start, onClose }: { 
   const [web, rim] = [parseLength(webText), parseLength(openings.rim)];
   const flat = direction !== null && Math.abs(direction.reduce((sum, value, i) => sum + value * (bed.down[i] ?? 0), 0)) >= Math.SQRT1_2;
   const cut = openingsDepth(openings.deep === null ? null : parseLength(openings.deep), behind, print.printer, flat);
-  const wallField = (value: number): { error?: string; hint?: ReactNode } => {
+  const wallField = (value: number): FieldWord => {
     if (!Number.isFinite(value)) return { error: t('hud.invalid') };
     const note = wallNote(value, print.printer);
     if (!note) return {};
@@ -205,8 +196,39 @@ export function ActionPanel({ bodies, picks, busy, onGhost, start, onClose }: { 
   const refused = refusal !== undefined || (patterned && (webField.error !== undefined || rimField.error !== undefined || !cut));
   // One cell's centre on the face's middle, so the rim is as wide on both sides.
   const middle = (picks[0]?.point ?? [0, 0, 0]).map((value, i) => mm3(value + (place ? place.middle[0] * (place.x[i] ?? 0) + place.middle[1] * (place.y[i] ?? 0) : 0))) as [number, number, number];
-  const action = open && body && valid && !refused ? actionOf(open, body, picks, built, at, count, direction, tool, keep, { depth: cut?.depth ?? 0, web, rim, seed: openings.seed, anchor: middle }, repeat) : null;
+  const action = open && body && valid && !refused ? actionOf(open, body, picks, built, at, count, direction, tool, keep, { shape: openings.shape, depth: cut?.depth ?? 0, web, rim, whole: openings.whole, seed: openings.seed, anchor: middle }, repeat) : null;
   const key = action ? JSON.stringify(action) : '';
+
+  // Three grips on the part while the pattern is set up (FM-3): cell and wall pulled outward either side, the rim in from the top.
+  const setHandles = useStudio((s) => s.setLogoHandles);
+  useEffect(() => {
+    if (!patterned || !place || busy || ![size, web, rim].every((value) => value > 0)) return;
+    const { x, y, size: [across, up] } = place;
+    const spot = (u: number, v: number) => middle.map((value, i) => value + u * (x[i] ?? 0) + v * (y[i] ?? 0)) as [number, number, number];
+    const turned = (way: readonly number[]) => way.map((value) => -value) as [number, number, number];
+    const grip = (id: 'size' | 'web' | 'rim', origin: [number, number, number], way: [number, number, number], value: number, step: number, change: (text: string) => void) => ({
+      origin,
+      direction: way,
+      perMm: 1,
+      step,
+      value,
+      label: t(`hud.openings.drag.${id}`),
+      caption: t(`hud.openings.caption.${id}`, { value }),
+      testId: `action-arrow-${id}`,
+      onDrag: (dragged: number) => change(String(dragged).replace('.', decimal)),
+    });
+    // shortcut: stood on the box round the face, the rim's grip can hang beside a face with a notch at its top; read the outline if that turns up.
+    setHandles([
+      grip('size', spot(-across / 6 - size, 0), turned(x), size, 0.5, setText),
+      grip('web', spot(across / 6 + web, 0), x, web, 0.1, (next) => setOpenings({ ...openings, web: next })),
+      grip('rim', spot(0, up / 2 - rim), turned(y), rim, 0.5, (next) => setOpenings({ ...openings, rim: next })),
+    ]);
+    return () => {
+      setHandles([]);
+    };
+    // middle follows place.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [patterned, place, busy, size, web, rim, openings, decimal, setHandles, t]);
 
   useEffect(() => {
     if (refused) {
@@ -214,7 +236,11 @@ export function ActionPanel({ bodies, picks, busy, onGhost, start, onClose }: { 
       onGhost(null);
       return;
     }
-    if (!action || busy) return;
+    if (!action || busy) {
+      // An emptied field: the preview of the value before goes.
+      if (open && !busy) onGhost(null);
+      return;
+    }
     // An answer still on its way when the values change or the form closes is dropped.
     let live = true;
     const timer = setTimeout(() => {
@@ -223,7 +249,7 @@ export function ActionPanel({ bodies, picks, busy, onGhost, start, onClose }: { 
         .then((result) => {
           if (!live) return;
           setState(result.ok ? { key, ok: true } : { key, ok: false, error: result.error });
-          onGhost(result.ok ? result.preview : null);
+          onGhost(result.ok ? result.preview : null, 'keep' in action && !action.keep ? action.tool : null);
         })
         .catch((error: unknown) => {
           if (!live) return;
@@ -249,7 +275,7 @@ export function ActionPanel({ bodies, picks, busy, onGhost, start, onClose }: { 
     const first = kind === 'repeat' ? startOf() : null;
     if (first) setRepeat({ way: first.row, middle: null });
     if (!kind) onClose?.();
-    setOpenings({ ...OPENINGS });
+    setOpenings({ ...OPENINGS, shape: kind === 'voronoi' ? 'voronoi' : 'hexagon' });
     setOpen(kind);
     setState(null);
     onGhost(null);
@@ -336,6 +362,7 @@ export function ActionPanel({ bodies, picks, busy, onGhost, start, onClose }: { 
       )}
       {busy ? <p className="text-xs text-text-muted" data-testid="hud-actions-wait">{t('reasons.assistantWorking')}</p> : null}
       {open === 'hole' ? position : null}
+      {open === 'hole' ? axes : null}
       {open === 'repeat' ? (
         <div className="grid grid-cols-2 gap-2">
           <Choice
@@ -376,10 +403,10 @@ export function ActionPanel({ bodies, picks, busy, onGhost, start, onClose }: { 
           <div className={start ? columnFoot : 'contents'}>
           <ProbeStatus state={!current ? 'probing' : current.ok ? 'ready' : 'refused'} error={current?.error} testId="action-status" />
           <div className="flex gap-2">
-            <Button variant="primary" size="sm" isDisabled={busy || !current?.ok} disabledReason={busy ? t('reasons.assistantWorking') : undefined} onPress={apply} className="flex-1" data-testid="action-apply">
+            <Button variant="primary" size={start ? 'md' : 'sm'} isDisabled={busy || !current?.ok} disabledReason={busy ? t('reasons.assistantWorking') : undefined} onPress={apply} className="flex-1" data-testid="action-apply">
               {t('hud.apply')}
             </Button>
-            <Button size="sm" onPress={() => choose(null)} data-testid="action-cancel">
+            <Button size={start ? 'md' : 'sm'} onPress={() => choose(null)} data-testid="action-cancel">
               {t('hud.cancel')}
             </Button>
           </div>
@@ -387,53 +414,31 @@ export function ActionPanel({ bodies, picks, busy, onGhost, start, onClose }: { 
         </div>
       ) : open ? (
         <div className={start ? columnForm : 'flex flex-col gap-1'} data-testid="action-field">
-          <div className={patterned ? 'grid grid-cols-2 items-start gap-2' : 'contents'}>
-            <TextField label={t(`hud.size.${open}`)} value={text} onChange={setText} autoFocus inputTestId="action-size" {...lengthField} />
-            {open === 'voronoi' ? (
-              <Button isDisabled={busy} disabledReason={t('reasons.assistantWorking')} onPress={() => setOpenings({ ...openings, seed: openings.seed + 1 })} className="self-end" data-testid="action-reroll">
-                <IconDice5 className="size-icon-sm" aria-hidden />
-                {t('hud.openings.reroll')}
-              </Button>
-            ) : null}
-            {patterned ? (
-              <>
-                <TextField label={t('hud.openings.web')} value={webText} onChange={(next) => setOpenings({ ...openings, web: next })} {...webField} {...lengthField} className="col-start-1" inputTestId="action-web" errorTestId="action-web-error" />
-                <TextField label={t('hud.openings.rim')} value={openings.rim} onChange={(next) => setOpenings({ ...openings, rim: next })} {...rimField} {...lengthField} inputTestId="action-rim" errorTestId="action-rim-error" />
-              </>
-            ) : null}
-          </div>
           {patterned ? (
-            <>
-              <span className={fieldLabelClass}>{t('hud.openings.depth')}</span>
-              <div className="flex items-start gap-2">
-                <SegmentedControl
-                  aria-label={t('hud.openings.depth')}
-                  value={openings.deep === null ? 'through' : 'deep'}
-                  options={[
-                    { id: 'through', label: t('hud.openings.through'), testId: 'action-through' },
-                    { id: 'deep', label: t('hud.openings.deep'), testId: 'action-deep' },
-                  ]}
-                  size="md"
-                  onChange={(id) => setOpenings({ ...openings, deep: id === 'deep' ? String(Math.max(print.printer.layer, Math.round(behind * 5) / 10)).replace('.', decimal) : null })}
-                  isDisabled={busy}
-                  disabledReason={t('reasons.assistantWorking')}
-                />
-                {openings.deep !== null ? (
-                  <TextField
-                    aria-label={t('hud.openings.depth')}
-                    value={openings.deep}
-                    onChange={(next) => setOpenings({ ...openings, deep: next })}
-                    error={cut ? undefined : t('field.range', { min: `${number.format(print.printer.layer)} mm`, max: `${number.format(behind)} mm` })}
-                    hint={cut?.skin ? <span className="text-warning">{t('hud.openings.skin', { left: number.format(cut.skin.left), least: number.format(cut.skin.least) })}</span> : undefined}
-                    {...lengthField}
-                    className="flex-1"
-                    inputTestId="action-depth"
-                    errorTestId="action-depth-error"
-                  />
-                ) : null}
-              </div>
-            </>
-          ) : null}
+            <OpeningsFields
+              size={text}
+              onSize={setText}
+              webText={webText}
+              openings={openings}
+              onChange={setOpenings}
+              words={{
+                web: webField,
+                rim: rimField,
+                depth: cut
+                  ? cut.skin
+                    ? { hint: <span className="text-warning">{t('hud.openings.skin', { left: number.format(cut.skin.left), least: number.format(cut.skin.least) })}</span> }
+                    : {}
+                  : { error: t('field.range', { min: `${number.format(print.printer.layer)} mm`, max: `${number.format(behind)} mm` }) },
+              }}
+              startDepth={Math.max(print.printer.layer, Math.round(behind * 5) / 10)}
+              decimal={decimal}
+              isDisabled={busy}
+              disabledReason={t('reasons.assistantWorking')}
+              onKeyDown={fieldKeys}
+            />
+          ) : (
+            <TextField label={t(`hud.size.${open}`)} value={text} onChange={setText} autoFocus inputTestId="action-size" {...lengthField} />
+          )}
           <div className={start ? columnFoot : 'contents'}>
           {refusal ? (
             <p className="flex items-start gap-1 text-xs text-danger" role="status" data-testid="action-status" data-ok="false">
@@ -459,7 +464,7 @@ export function ActionPanel({ bodies, picks, busy, onGhost, start, onClose }: { 
           <div className="flex gap-2">
             <Button
               variant="primary"
-              size="sm"
+              size={start ? 'md' : 'sm'}
               isDisabled={busy || !action || !current?.ok}
               disabledReason={busy ? t('reasons.assistantWorking') : undefined}
               onPress={apply}
@@ -468,7 +473,7 @@ export function ActionPanel({ bodies, picks, busy, onGhost, start, onClose }: { 
             >
               {t('hud.apply')}
             </Button>
-            <Button size="sm" onPress={() => choose(null)} data-testid="action-cancel">
+            <Button size={start ? 'md' : 'sm'} onPress={() => choose(null)} data-testid="action-cancel">
               {t('hud.cancel')}
             </Button>
           </div>

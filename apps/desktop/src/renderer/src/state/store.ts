@@ -10,6 +10,15 @@ export type DraggedDimension = DimensionHandle & {
   /** What dragging does, and the arrow's test id, where the logo's own do not fit (a block's arrows). */
   label?: string;
   testId?: string;
+  /** What it sets and the value now, shown beside it, on the left with `captionLeft`. */
+  caption?: string;
+  captionLeft?: boolean;
+  /** Pulled round `about` instead of along a line: `direction` and `up` span the face, the value is in degrees, counter-clockwise. */
+  turn?: { about: [number, number, number]; up: [number, number, number] };
+  /** The middle of what it changes: the grip keeps clear of it on screen, however small that is. */
+  from?: [number, number, number];
+  /** Pulled freely over the face, across (`direction`) and up at once, instead of along one line. */
+  move?: { up: [number, number, number]; value: [number, number]; onMove: (to: [number, number]) => void };
 };
 import type { FindingBox, Freeform, InsertWish, PrintCheck, PutBackBox, Restoration, ScanCheck, ScanDeviation, ScanFace, ScanFit, ScanPart, ScanShell, ScanSketch, ToolOutline, ViewerModel } from '@partbuddy/geometry';
 import type { BufferGeometry, Matrix4 } from 'three';
@@ -493,7 +502,9 @@ export interface StudioState {
   setExportConfirm: (target: ExportTarget | null) => void;
   /** The ghost of a value or action typed into the selection dock (UI upgrade step 11). */
   selectionGhost: Uint8Array | null;
-  setSelectionGhost: (ghost: Uint8Array | null) => void;
+  /** The body that action uses up, which the ghost stands for beside the ones it shows. */
+  ghostUsesUp: string | null;
+  setSelectionGhost: (ghost: Uint8Array | null, usedUp?: string | null) => void;
   /** The drag arrow of the dock's dimension field: the value it starts from, and what a drag tells the dock. */
   dimensionHandle: DraggedDimension | null;
   setDimensionHandle: (handle: DraggedDimension | null) => void;
@@ -603,6 +614,9 @@ const MAX_SELECTIONS = 20;
 
 /** The moving-parts panel closed: nothing plays, and the parts stand where the mirror has them. */
 const JOINTS_CLOSED = { jointsOpen: false, jointPlay: null, jointPreview: null };
+
+/** A preview stands in the part's place, so one made for an older state of the design must not outlive it. */
+const NO_PREVIEW = { selectionGhost: null, ghostUsesUp: null, markGhost: null, parameterGhost: null };
 
 export const useStudio = create<StudioState>()((set, get) => ({
   connection: { state: 'searching', owned: false, mirror: 'idle' },
@@ -802,8 +816,9 @@ export const useStudio = create<StudioState>()((set, get) => ({
     set({ exportConfirm });
   },
   selectionGhost: null,
-  setSelectionGhost: (selectionGhost) => {
-    set({ selectionGhost });
+  ghostUsesUp: null,
+  setSelectionGhost: (selectionGhost, ghostUsesUp = null) => {
+    set({ selectionGhost, ghostUsesUp });
   },
   logoHandles: [],
   setLogoHandles: (logoHandles) => {
@@ -876,7 +891,7 @@ export const useStudio = create<StudioState>()((set, get) => ({
   },
   setModel: (model) => {
     // Face indices change on every rebuild (ADR 0004), so a selection does not survive one.
-    set((state) => ({ model, colourTrial: trialAfter(state.colourTrial, state.model, model), hover: null, selection: null, selections: [], ...(sameDesign(model) ? withoutWalls(state.measurements) : { viewHidden: [], measurePoints: [], measurements: [] }) }));
+    set((state) => ({ model, ...NO_PREVIEW, colourTrial: trialAfter(state.colourTrial, state.model, model), hover: null, selection: null, selections: [], ...(sameDesign(model) ? withoutWalls(state.measurements) : { viewHidden: [], measurePoints: [], measurements: [] }) }));
   },
   showRevision: (model, changes, named, latency) => {
     // The save that names a design and changes nothing on it (B2) keeps what the user selected;
@@ -884,7 +899,7 @@ export const useStudio = create<StudioState>()((set, get) => ({
     const hidden = sameDesign(model) ? (named ? {} : withoutWalls(useStudio.getState().measurements)) : { viewHidden: [], measurePoints: [], measurements: [] };
     set((state) => {
       const colourTrial = trialAfter(state.colourTrial, state.model, model);
-      return named ? { model, latency, colourTrial, ...hidden } : { model, changes, colourTrial, latency, hover: null, selection: null, selections: [], ...hidden };
+      return named ? { model, latency, colourTrial, ...hidden } : { model, ...NO_PREVIEW, changes, colourTrial, latency, hover: null, selection: null, selections: [], ...hidden };
     });
   },
   markGhost: null,

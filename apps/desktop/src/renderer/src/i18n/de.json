@@ -984,7 +984,7 @@
       "mirrorCopy": "Gespiegelte Kopie",
       "patternLinear": "Lineares Muster",
       "patternCircular": "Kreismuster",
-      "repeat": "Merkmal wiederholen",
+      "repeat": "Wiederholen",
       "layFlat": "Aufs Bett legen",
       "combineJoin": "Vereinen",
       "combineCut": "Abziehen",
@@ -1039,6 +1039,28 @@
       "lip": "Lippe oder Nut"
     },
     "openings": {
+      "title": "Durchbruchmuster",
+      "shape": "Form der Zellen",
+      "shapes": {
+        "hexagon": "Waben",
+        "voronoi": "Voronoi",
+        "square": "Quadrate",
+        "triangle": "Dreiecke",
+        "circle": "Kreise"
+      },
+      "edge": "Zellen am Rand",
+      "cut": "Anschneiden",
+      "whole": "Nur ganze",
+      "drag": {
+        "size": "Ziehen ändert die Zellgröße",
+        "web": "Ziehen ändert den Steg zwischen den Zellen",
+        "rim": "Ziehen ändert den Abstand zum Rand"
+      },
+      "caption": {
+        "size": "Zelle {value, number} mm",
+        "web": "Steg {value, number} mm",
+        "rim": "Rand {value, number} mm"
+      },
       "web": "Steg zwischen den Zellen",
       "rim": "Abstand zum Rand",
       "depth": "Tiefe",
@@ -1061,7 +1083,7 @@
       "extrude": "Zieht die Fläche heraus; ein negativer Abstand schneidet hinein",
       "hole": "Bohrt ein rundes Loch in die Fläche",
       "shell": "Höhlt den Körper aus; die gewählte Fläche bleibt offen",
-      "honeycomb": "Schneidet Waben durch die Wand hinter der gewählten Fläche, mit Rand rundum",
+      "honeycomb": "Schneidet Waben, Quadrate, Dreiecke oder Kreise durch die Wand hinter der gewählten Fläche, mit Rand rundum",
       "voronoi": "Schneidet unregelmäßige Voronoi-Durchbrüche durch die Wand hinter der gewählten Fläche, mit Rand rundum",
       "mirror": "Spiegelt den Körper an der Ebene der gewählten Fläche und vereint beide: eine Hälfte zeichnen, das Ganze bekommen",
       "mirrorCopy": "Legt das Spiegelbild des Körpers als eigenes Teil 5 mm neben die gewählte Fläche: zum rechten Teil das linke",
@@ -1090,6 +1112,7 @@
       "needs073": "Dafür braucht es SolidCraft 0.73 oder neuer.",
       "noSplit": "Der zweite Körper teilt den ersten nicht – schieb ihn so, dass er in ihn hineinragt oder ihn durchdringt.",
       "noCell": "In diese Fläche passt so keine ganze Zelle – nimm kleinere Zellen oder weniger Abstand zum Rand.",
+      "noRim": "Ein gleichmäßiger Rand geht an dieser Fläche so nicht – nimm weniger Abstand zum Rand oder „Nur ganze“ Zellen.",
       "manyCells": "Das wären über 1000 Zellen, mehr schneidet SolidCraft nicht auf einmal – nimm größere Zellen.",
       "other": "SolidCraft kann das so nicht bauen – probier einen anderen Wert.",
       "details": "Details"
@@ -2839,9 +2862,7 @@
     "countUp": "Anzahl hoch",
     "pitchAcross": "Abstand quer",
     "pitchUp": "Abstand hoch",
-    "position": "Position ab Flächenmitte",
-    "dragAcross": "Ziehen verschiebt den Baustein quer (Alt: Zehntel)",
-    "dragUp": "Ziehen verschiebt den Baustein hoch (Alt: Zehntel)",
+    "position": "Lage ab Flächenmitte",
     "tiles": {
       "logo": "Logo / SVG",
       "text": "Text",
@@ -2860,11 +2881,11 @@
     "apply": "Übernehmen",
     "text": "Text",
     "textHeight": "Schrifthöhe",
-    "textMode": "Prägung",
+    "textMode": "Ausführung",
     "textModes": {
       "deboss": "Vertieft",
       "emboss": "Erhaben",
-      "inlay": "Bündig in Farbe"
+      "inlay": "In Farbe"
     },
     "bold": "Fett",
     "flats": "Schlüsselweite",
@@ -2897,8 +2918,6 @@
     "rootSmall": "SolidCraft rundet die Wurzel des Arms hier nur mit {applied, number} statt {wanted, number} mm, weil die Fläche nahe daneben endet.",
     "rootTooSmall": "SolidCraft rundet die Wurzel des Arms hier nur mit {applied, number} mm, unter den {least, number} mm, die eine Wurzel mindestens braucht: weiter vom Rand der Fläche weg setzen.",
     "strainUnknown": "Etwa {strain} % Dehnung beim Einrasten; für {material} ist kein Wert bekannt, deshalb gilt der von {fallback}, und PartBuddy lässt {most, number} % zu, damit der Arm auch stehend gedruckt hält (bei häufigem Einrasten etwa {often, number} %)",
-    "logoChoose": "SVG-Datei wählen …",
-    "logoOther": "Andere Datei …",
     "logoWaiting": "Wähle eine SVG-Datei für das Logo",
     "logoProblems": {
       "tooBig": "Die Datei ist größer als 512 KB – ein Logo ist meist viel kleiner; ein eingebettetes Bild lässt sich nicht bauen.",
@@ -2945,7 +2964,6 @@
       "logo": "Eine SVG-Datei mittig am Punkt, so breit wie angegeben. Gebaut werden Flächen und Linien; Text vorher in Pfade umwandeln (Inkscape: Pfad › Objekt in Pfad)."
     },
     "logoShrunk": "Laut Datei {width} mm breit – zu groß für diese Fläche, deshalb verkleinert und auf die Flächenmitte gesetzt.",
-    "logoCentre": "Auf die Flächenmitte",
     "logoColours": "{count, plural, one {In eigener Farbe (Mehrfarbdruck)} other {Je Farbe ein Körper (# Farben, Mehrfarbdruck)}}",
     "logoInlaid": "{count, plural, one {# Farbe} other {# Farben}} mit je eigenem Filament",
     "logoMost": "Anzahl Farben (Filamente)",
@@ -2974,13 +2992,24 @@
       "screw": "Ein Langloch mit {value, number} mm Breite lässt keine {size}-Schraube ({thread, number} mm) durch: Standard sind {standard, number} mm.",
       "nutFlats": "Eine {size}-Mutter ist {least, number} mm breit über die Flächen und passt nicht in {value, number} mm: die Standardtasche hat {standard, number} mm.",
       "nutCorners": "Eine {size}-Mutter ist {most, number} mm breit über die Ecken und würde sich in einer Tasche mit {value, number} mm drehen: weniger angeben.",
+      "headWall": "Das Teil ist dort {value, number} mm dick. Um den Kopf einer {size}-Zylinderschraube zu versenken, braucht es mindestens {least, number} mm: Lass den Platz für den Kopf weg, nimm den Senkkopf (ab M3) oder eine kleinere Schraube, wenn es eine gibt.",
       "nutHeight": "Eine {size}-Mutter ist {least, number} mm hoch und stünde aus einer Tasche mit {value, number} mm Tiefe heraus: Standard sind {standard, number} mm.",
       "strain": "Der Arm dehnt sich beim Einrasten an der Wurzel um {strain, number} %, mehr als die {most, number} %, die PartBuddy gedrucktem {material} zugesteht: mindestens {least, number} mm lang machen, dünner oder die Nase flacher."
     },
     "strokeUnchecked": "Die Striche dieser Schrift sind nicht geprüft: PartBuddy kennt sie nur für Arial und die eingebaute Schrift.",
     "fontsLoading": "Schriften werden geladen …",
     "fontNone": "Keine Schrift passt.",
-    "modeledHint": "Druckbar etwa ab M5; kleinere besser nachschneiden."
+    "modeledHint": "Druckbar etwa ab M5; kleinere besser nachschneiden.",
+    "middle": "Mitte",
+    "move": "Verschieben",
+    "dragMove": "Ziehen verschiebt auf der Fläche (Alt: Zehntel)",
+    "dragWidth": "Ziehen ändert die Breite (Alt: Zehntel)",
+    "widthNow": "Breite {width, number} mm",
+    "dragTurn": "Ziehen dreht um die Mitte (Alt: Zehntel)",
+    "turnNow": "{angle, number}°",
+    "logoChange": "Ändern …",
+    "logoPick": "Datei …",
+    "logoMore": "Mehr"
   },
   "assembly": {
     "title": "Montage",
@@ -3701,6 +3730,7 @@
     "min": "Wert muss mindestens {min} sein",
     "max": "Wert darf höchstens {max} sein",
     "length": "Eine Länge über 0 eingeben",
+    "angle": "Einen Winkel von −360 bis 360 eingeben",
     "text": "Text eingeben"
   },
   "commandSearch": {

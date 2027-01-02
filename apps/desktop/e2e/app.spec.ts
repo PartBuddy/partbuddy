@@ -12,7 +12,7 @@ import { FakeSolidCraft } from '../test/fakeSolidCraft';
 import { forceRenderError } from './crash';
 import { countViewportPixels } from './pixels';
 import { scanTool } from './scanTools';
-import { cameraOf, cameraSettled, openFaceTool, watchWebGl } from './view';
+import { cameraOf, cameraSettled, drawnBodies, openFaceTool, watchWebGl } from './view';
 import { holdStatus, launchApp, lookAgain, projectTab, showAssistant, type LaunchedApp } from './launch';
 
 /**
@@ -2268,6 +2268,72 @@ async function pickFlatFace(page: Page): Promise<{ x: number; y: number }> {
   if (!found.at) throw new Error('no flat face');
   return found.at;
 }
+
+test('a pattern of openings is set by shape, slider, field and the grips on the part', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('1 body');
+  await pickFlatFace(page);
+  await page.getByTestId('action-honeycomb').click();
+  const size = page.getByTestId('action-size');
+  await expect(size).toHaveValue('8');
+  // The arrow keys move a slider, and its field follows.
+  const slider = page.getByTestId('action-size-slider').getByRole('slider');
+  await slider.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(size).toHaveValue('8.5');
+  await expect(slider).toBeFocused();
+  // A length beyond the track stays as typed.
+  await size.fill('45');
+  await expect(size).toHaveValue('45');
+  await size.fill('8');
+  // Each grip pulled along its line changes its own value.
+  for (const id of ['size', 'web', 'rim']) {
+    const field = page.getByTestId(`action-${id}`);
+    const before = await field.inputValue();
+    const grip = page.getByTestId(`action-arrow-${id}`);
+    await expect(grip).toBeVisible();
+    // The grip follows a typed value and turns to its line a few frames later: taken before that, the pull meets nothing.
+    const standing = async () => ({ box: await grip.boundingBox(), turn: Number(/rotate\((-?[\d.e-]+)rad\)/.exec((await grip.locator('div').first().getAttribute('style')) ?? '')?.[1] ?? Number.NaN) });
+    let { box, turn } = await standing();
+    await expect(async () => {
+      const last = { box, turn };
+      await page.waitForTimeout(100);
+      ({ box, turn } = await standing());
+      expect({ box, turn }).toEqual(last);
+      expect(box).not.toBeNull();
+      expect(turn).not.toBeNaN();
+    }).toPass({ timeout: 10_000 });
+    if (!box) throw new Error(`no grip for ${id}`);
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    for (let i = 1; i <= 8; i += 1) await page.mouse.move(x + Math.cos(turn) * 5 * i, y + Math.sin(turn) * 5 * i);
+    await page.mouse.up();
+    expect(Number(await field.inputValue()), `${id} pulled outward`).toBeGreaterThan(Number(before));
+  }
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: test.info().outputPath(`openings-grips-${scheme}.png`) });
+  }
+  // The irregular pattern alone can be shuffled; the grips go with the form.
+  await page.getByTestId('action-shape-voronoi').click();
+  await expect(page.getByTestId('action-reroll')).toBeVisible();
+  // The fake builds no sketch, so its trial is answered with the part itself (real openings: the contract tests).
+  const tried = readFileSync(join(__dirname, '../../../packages/geometry/fixtures/cable-clip.3mf')).toString('base64');
+  await app.app.evaluate(({ ipcMain }, file) => {
+    ipcMain.removeHandler('design:preview-action');
+    ipcMain.handle('design:preview-action', () => ({ ok: true, preview: new Uint8Array(Buffer.from(file, 'base64')) }));
+  }, tried);
+  await page.getByTestId('action-shape-circle').click();
+  await expect(page.getByTestId('action-reroll')).toHaveCount(0);
+  // The preview stands in the part's place, so its openings are open; without it the part is back.
+  await expect.poll(() => drawnBodies(page), { timeout: 15_000 }).toEqual({ real: 0, previews: 1 });
+  await page.getByTestId('action-cancel').click();
+  await expect(page.getByTestId('action-arrow-rim')).toHaveCount(0);
+  await expect.poll(() => drawnBodies(page)).toEqual({ real: 1, previews: 0 });
+});
 
 test('a right click opens the menu of what it hits, a right drag still pans, the keys open it too (UI 2027, B6)', async () => {
   const { app } = await connectedApp();

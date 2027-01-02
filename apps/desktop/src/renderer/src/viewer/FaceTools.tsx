@@ -105,7 +105,7 @@ function moveAmongTools(event: KeyboardEvent<HTMLElement>): void {
  * The tools of one picked face, in place of the project panel's content (decided 2027-01-01): every function in a list by
  * purpose, with a search that also takes a wish for the assistant; a click puts its form there instead.
  */
-export function FaceTools({ bodies, picks, busy, assistantReady, onGhost, onAsk, onKeep, onDimension, dimension }: { bodies: BodyModel[]; picks: Pick[]; busy: boolean; assistantReady: boolean; onGhost: (ghost: Uint8Array | null) => void; onAsk: (words: string) => void; onKeep: (words: string) => Promise<boolean>; /** Whether the dimension's field shows, and with it its preview. */ onDimension: (shown: boolean) => void; dimension: ReactNode }) {
+export function FaceTools({ bodies, picks, busy, assistantReady, onGhost, onAsk, onKeep, onDimension, dimension }: { bodies: BodyModel[]; picks: Pick[]; busy: boolean; assistantReady: boolean; onGhost: (ghost: Uint8Array | null, usedUp?: string | null) => void; onAsk: (words: string) => void; onKeep: (words: string) => Promise<boolean>; /** Whether the dimension's field shows, and with it its preview. */ onDimension: (shown: boolean) => void; dimension: ReactNode }) {
   const { t } = useTranslation();
   const select = useStudio((s) => s.select);
   const setTools = useLayout((s) => s.setTools);
@@ -231,7 +231,7 @@ export function FaceTools({ bodies, picks, busy, assistantReady, onGhost, onAsk,
           </IconButton>
         ) : null}
         <div className="flex min-w-0 flex-1 flex-col" data-testid="selection-bar" data-kind="face">
-          <h2 className="truncate font-display text-md font-semibold text-text">{chosen ? name(chosen) : t('hud.wish')}</h2>
+          <h2 className="truncate font-display text-md font-semibold text-text">{chosen === 'honeycomb' || chosen === 'voronoi' ? t('hud.openings.title') : chosen ? name(chosen) : t('hud.wish')}</h2>
           <span className="truncate text-xs text-text-muted tabular-nums" data-testid="selected-face" data-name={face.name} title={where}>
             {where}
           </span>
