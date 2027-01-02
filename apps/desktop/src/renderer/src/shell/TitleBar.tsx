@@ -79,7 +79,7 @@ export function TitleBar() {
           // The visible name starts the accessible one (WCAG 2.5.3).
           aria-label={`${t('app.name')}, ${homeOpen ? t('home.close') : t('home.open')}`}
           aria-pressed={homeOpen}
-          className={`flex h-control-md shrink-0 items-center gap-2 rounded-md px-2 hover:bg-surface-hover pressed:bg-surface-pressed aria-pressed:bg-surface-pressed ${pressable}`}
+          className={`flex h-control-md shrink-0 items-center gap-2 rounded-md px-2 hover:bg-surface-hover pressed:bg-surface-pressed ${pressable}`}
           data-testid="home-button"
         >
           <BrandMark />
