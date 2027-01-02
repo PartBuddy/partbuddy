@@ -86,7 +86,7 @@ const revisionNow = () => {
 
 type Say = (notice: Notice) => void;
 /** The last notice of a piece of work; it goes with its project: SolidCraft may refuse something just before another one shows. */
-let said: Notice | null = null;
+let said: { notice: Notice; project: string | null } | null = null;
 
 /**
  * Runs one piece of work on a scan at a time, `doing` says what (ScanReading.tsx); a failure shows as a notice. `say` shows
@@ -97,7 +97,7 @@ export async function work(t: TFunction, doing: ScanDoing, run: (say: Say) => Pr
   const project = openProject();
   const say: Say = (notice) => {
     if (openProject() !== project) return;
-    said = notice;
+    said = { notice, project };
     useStudio.getState().setNotice(notice);
   };
   const { scanGuide: before } = useStudio.getState();
@@ -131,7 +131,7 @@ export function endWork(): void {
   turn += 1;
   endScanWorker();
   leaveScanTools();
-  if (said && useStudio.getState().notice === said) useStudio.getState().setNotice(null);
+  if (said && said.project !== openProject() && useStudio.getState().notice === said.notice) useStudio.getState().setNotice(null);
   useStudio.setState({ scanBusy: false, scanCutting: null });
 }
 
@@ -601,18 +601,29 @@ async function measured(body: string, revision: number, doing: 'pocket' | 'inser
     return model.documentId !== project || out(state) ? null : model.bodies.find(({ name }) => name === body);
   });
   const { model: cut } = useStudio.getState();
-  const step = cut.status === 'ready' ? cut.structure.features.at(-1)?.id : undefined;
+  const step = cut.status === 'ready' ? cut.structure.features.findLast(({ rolledBack }) => !rolledBack)?.id : undefined;
   const index = now?.model.geometry.index;
-  if (now && index) await measure(now, index, say);
-  if (openProject() !== project || !out(useStudio.getState())) return;
-  say({ tone: 'info', text: t('scan.pocket.out', { body }) });
-  const off = useStudio.subscribe((state) => {
-    const { model, scanBusy } = state;
+  let wasOut = out(useStudio.getState());
+  if (now && index) {
+    const watch = useStudio.subscribe((state) => {
+      wasOut ||= out(state);
+    });
+    try {
+      await measure(now, index, say);
+    } finally {
+      watch();
+    }
+  }
+  if (openProject() !== project || !wasOut) return;
+  if (out(useStudio.getState())) say({ tone: 'info', text: t('scan.pocket.out', { body }) });
+  // This piece of work is still at it, so the first look comes when it ends.
+  const off = useStudio.subscribe(({ model, scanBusy }) => {
     if (model.status !== 'ready') return;
-    const gone = model.documentId !== project || !model.structure.features.some(({ id }) => id === step);
-    if (!gone && (scanBusy || !model.bodies.some(({ name }) => name === body))) return;
+    const made = model.documentId === project ? model.structure.features.find(({ id }) => id === step) : undefined;
+    // Put out of work, the step may come back, and the pocket with it.
+    if (made && (scanBusy || made.suppressed || made.rolledBack || !model.bodies.some(({ name }) => name === body))) return;
     off();
-    if (!gone) void work(t, doing, (sayNow) => measured(body, model.revision, doing, t, sayNow, measure));
+    if (made) void work(t, doing, (sayNow) => measured(body, model.revision, doing, t, sayNow, measure));
   });
 }
 
