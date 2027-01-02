@@ -15,7 +15,7 @@ const group = `${barGroup} shrink-0 gap-3`;
 
 /**
  * The status bar after the target picture (UI 2027, A11): connection | bodies and faces | selection or how to pick |
- * the offer, then material | unit on the right. On a narrow window the hint goes first, then the offer (SH-372). The
+ * the offer, then the print check's material | unit on the right. On a narrow window the hint goes first, then the offer (SH-372). The
  * material is only shown here: it and the printer are chosen in the print check's popover (A17).
  */
 export function StatusBar() {
@@ -26,7 +26,7 @@ export function StatusBar() {
   const homeOpen = useStudio((s) => s.homeOpen);
   const hover = useStudio((s) => s.hover);
   const latency = useStudio((s) => s.latency);
-  // The part's material in sight, as the target picture shows it; it is chosen in the print check (A17).
+  // What the print check calculates with, and said so: a body's own filament changes nothing in it (Manuel, 2027-01-02).
   const material = useStudio((s) => s.print?.material.name);
   const navigation = useStudio((s) => s.navigation);
   const shownName = useShownName();
@@ -106,9 +106,9 @@ export function StatusBar() {
           <span aria-hidden className="flex-1" />
           {material ? (
             <span className={group}>
-              <TextTip label={t('status.material')}>
+              <TextTip label={t('status.materialTitle')}>
                 <span className={tipTextClass} data-testid="status-material">
-                  {material}
+                  {t('status.material', { material })}
                 </span>
               </TextTip>
             </span>

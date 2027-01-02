@@ -248,7 +248,8 @@
     "unitsTitle": "All sizes in millimetres",
     "offer": "Next step: {action}",
     "connectionStart": "Start",
-    "material": "Material of this part; chosen in the print check"
+    "material": "Print check: {material}",
+    "materialTitle": "What the print check calculates with; the filament of the bodies is in the structure"
   },
   "assistant": {
     "title": "Assistant",
