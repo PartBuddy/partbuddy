@@ -2,6 +2,7 @@ import { Box3, BufferAttribute, BufferGeometry, DoubleSide, Plane, Ray, Vector3 
 import { MeshBVH } from 'three-mesh-bvh';
 
 import type { ScanMesh } from './scan';
+import { distanceIn, type Nearest } from './scanNear';
 import { add, cross, dot, norm, sub, unit, type Vec3 } from './scanVec';
 
 /** A scan to ask for its nearest place, and for the side of it a point lies on although it has holes. */
@@ -45,8 +46,8 @@ export class ScanSurfaceTree {
   private readonly areas: Float64Array;
   private readonly rim: Uint8Array;
   private readonly rimCorners: Uint8Array;
-  private readonly hit = { point: new Vector3(), distance: 0, faceIndex: 0 };
-  private readonly query = new Vector3();
+  private readonly distance: ReturnType<typeof distanceIn>;
+  private readonly hit: Nearest = { at: new Float64Array(3), triangle: 0 };
   private clusters: Cluster | null = null;
 
   /** `patch`: only a piece of a surface, whose sides run on past its rim; else its rims are holes. */
@@ -56,6 +57,7 @@ export class ScanSurfaceTree {
   ) {
     const geometry = new BufferGeometry().setAttribute('position', new BufferAttribute(mesh.positions, 3)).setIndex(new BufferAttribute(mesh.index.slice(), 1));
     this.tree = new MeshBVH(geometry);
+    this.distance = distanceIn(this.tree);
     this.index = geometry.index?.array as Uint32Array;
     const box = this.tree.getBoundingBox(new Box3());
     this.size = box.getSize(new Vector3()).length();
@@ -119,9 +121,9 @@ export class ScanSurfaceTree {
   }
 
   near(p: Vec3, most = Infinity): { at: Vec3; distance: number; triangle: number } | null {
-    const found = this.tree.closestPointToPoint(this.query.set(...p), this.hit, 0, most);
-    // The search looks into its last leaf whatever the reach.
-    return found && found.distance <= most ? { at: found.point.toArray(), distance: found.distance, triangle: found.faceIndex } : null;
+    const distance = this.distance(p[0], p[1], p[2], most, this.hit);
+    const { at, triangle } = this.hit;
+    return distance === Infinity ? null : { at: [at[0] ?? 0, at[1] ?? 0, at[2] ?? 0], distance, triangle };
   }
 
   /** The first triangle on the way from `p` along `way`. */
