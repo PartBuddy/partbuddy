@@ -4,7 +4,7 @@ import type { TFunction } from 'i18next';
 
 import type { FormAsk, ScanControl } from '../../../shared/scan';
 import { platform } from '../platform';
-import { SCAN_STEPS, useStudio, type BodyModel, type ScanCut, type ScanDoing, type ScanGuideState, type ScanInsert, type ScanMark, type ScanRestore, type ScanStep, type StudioState } from '../state/store';
+import { SCAN_STEPS, useStudio, type BodyModel, type Notice, type ScanCut, type ScanDoing, type ScanGuideState, type ScanInsert, type ScanMark, type ScanRestore, type ScanStep, type StudioState } from '../state/store';
 import { failureNotice } from '../ui/failure';
 import { waiting } from '../ui/waiting';
 import type { ScanAnswers, ScanCall, ScanEdited, ScanSmaller } from '../workers/scan.worker';
@@ -74,24 +74,41 @@ function lit(corners: Float32Array): BufferGeometry {
   return geometry;
 }
 
-/** Runs one piece of work on a scan at a time, `doing` says what (ScanReading.tsx); a failure shows as a notice, unless the project it belongs to is no longer open. */
-export async function work(t: TFunction, doing: ScanDoing, run: () => Promise<void>): Promise<void> {
+const openProject = () => {
+  const { model } = useStudio.getState();
+  return model.status === 'ready' ? model.documentId : null;
+};
+
+const revisionNow = () => {
+  const { model } = useStudio.getState();
+  return model.status === 'ready' ? model.revision : null;
+};
+
+type Say = (notice: Notice) => void;
+/** The last notice of a piece of work; it goes with its project: SolidCraft may refuse something just before another one shows. */
+let said: { notice: Notice; project: string | null } | null = null;
+
+/**
+ * Runs one piece of work on a scan at a time, `doing` says what (ScanReading.tsx); a failure shows as a notice. `say` shows
+ * one too, both only while the project the work belongs to is open: for what comes after SolidCraft worked on something.
+ */
+export async function work(t: TFunction, doing: ScanDoing, run: (say: Say) => Promise<void>): Promise<void> {
   if (useStudio.getState().scanBusy) return;
-  const open = () => {
-    const { model } = useStudio.getState();
-    return model.status === 'ready' ? model.documentId : null;
+  const project = openProject();
+  const say: Say = (notice) => {
+    if (openProject() !== project) return;
+    said = { notice, project };
+    useStudio.getState().setNotice(notice);
   };
-  const project = open();
   const { scanGuide: before } = useStudio.getState();
   try {
-    await busy(doing, run);
-    if (open() !== project) return;
+    await busy(doing, () => run(say));
+    if (openProject() !== project) return;
     // The panel, or the tool in it, was put away meanwhile: what was worked out for it would stay in the view with nothing to take it off.
     const { open: shown, tool } = useStudio.getState().scanGuide;
     if ((before.open && !shown) || (before.tool !== null && tool === null)) leaveScanTools();
   } catch (error) {
-    if (error instanceof ScanGone || open() !== project) return;
-    useStudio.getState().setNotice(failureNotice(error, t));
+    if (!(error instanceof ScanGone)) say(failureNotice(error, t));
   }
 }
 
@@ -114,6 +131,7 @@ export function endWork(): void {
   turn += 1;
   endScanWorker();
   leaveScanTools();
+  if (said && said.project !== openProject() && useStudio.getState().notice === said.notice) useStudio.getState().setNotice(null);
   useStudio.setState({ scanBusy: false, scanCutting: null });
 }
 
@@ -421,35 +439,37 @@ export function completeScan(id: string, proposal: number, t: TFunction): Promis
 
 /** Takes the chosen piece into the design as a body to print and glue on. */
 export function insertPiece(t: TFunction): Promise<void> {
-  return work(t, 'piece', async () => {
+  return work(t, 'piece', async (say) => {
+    const project = openProject();
     const { scanRestore } = useStudio.getState();
     const chosen = scanRestore?.proposals[scanRestore.chosen];
     if (!chosen) return;
     const inserted = await platform().scans.piece(chosen.stl);
-    const { setNotice } = useStudio.getState();
     if (!inserted.ok) {
-      setNotice({ tone: 'danger', text: t('scan.restore.refused'), detail: inserted.detail });
+      say({ tone: 'danger', text: t('scan.restore.refused'), detail: inserted.detail });
       return;
     }
+    if (openProject() !== project) return;
     leaveScanTools();
-    setNotice({ tone: 'success', text: t('scan.restore.inserted', { name: inserted.body }) });
+    say({ tone: 'success', text: t('scan.restore.inserted', { name: inserted.body }) });
   });
 }
 
 const AXIS_NAMES = ['x', 'y', 'z'] as const;
 /** Keeps the loops chosen as a sketch of the design; `extrude`: as a body between two places on the axis too. */
 export function keepCut(cut: ScanCut, extrude: { from: number; to: number } | null, t: TFunction): Promise<void> {
-  return work(t, 'sketch', async () => {
+  return work(t, 'sketch', async (say) => {
+    const project = openProject();
     const loops = cut.sketch.loops.filter((_, i) => cut.used[i]).map((loop) => loop.curves);
     const kept = await platform().scans.sketch({ axis: AXIS_NAMES[cut.axis], at: cut.at, loops, extrude });
-    const { setNotice } = useStudio.getState();
     if (!kept.ok) {
-      setNotice({ tone: 'danger', text: t('scan.cut.refused'), detail: kept.detail });
+      say({ tone: 'danger', text: t('scan.cut.refused'), detail: kept.detail });
       return;
     }
+    if (openProject() !== project) return;
     leaveScanTools();
-    if (kept.profiles === 0) setNotice({ tone: 'warning', text: t('scan.cut.open', { name: kept.sketch }) });
-    else setNotice({ tone: 'success', text: t(kept.body === null ? 'scan.cut.kept' : 'scan.cut.built', { name: kept.body ?? kept.sketch }) });
+    if (kept.profiles === 0) say({ tone: 'warning', text: t('scan.cut.open', { name: kept.sketch }) });
+    else say({ tone: 'success', text: t(kept.body === null ? 'scan.cut.kept' : 'scan.cut.built', { name: kept.body ?? kept.sketch }) });
   });
 }
 
@@ -471,7 +491,8 @@ export function followForm(id: string, ask: FormAsk, t: TFunction): Promise<void
 
 /** Has the free form shown lofted as a body, then shows how far the scan lies from it. */
 export function buildForm(t: TFunction): Promise<void> {
-  return work(t, 'build', async () => {
+  return work(t, 'build', async (say) => {
+    const project = openProject();
     const { scanForm } = useStudio.getState();
     if (!scanForm) return;
     const { scan, form } = scanForm;
@@ -484,14 +505,14 @@ export function buildForm(t: TFunction): Promise<void> {
         built = await platform().scans.freeform({ rings: calm.rings });
       }
     }
-    const { setNotice } = useStudio.getState();
     if (!built.ok) {
-      setNotice(built.reason === 'timeout' ? { tone: 'warning', text: t('scan.form.timeout') } : { tone: 'danger', text: t('scan.form.refused'), detail: built.detail });
+      say(built.reason === 'timeout' ? { tone: 'warning', text: t('scan.form.timeout') } : { tone: 'danger', text: t('scan.form.refused'), detail: built.detail });
       return;
     }
+    if (openProject() !== project) return;
     leaveScanTools();
     setGuide({ tool: 'compare' });
-    setNotice({ tone: 'success', text: t('scan.form.built', { name: built.body }) });
+    say({ tone: 'success', text: t('scan.form.built', { name: built.body }) });
     const body = await mirrored(built.body, built.revision);
     if (body) await compare(scan, body, t, ask);
   });
@@ -567,30 +588,78 @@ export function attach(id: string, body: BodyModel): void {
   });
 }
 
+/**
+ * Has `measure` measure the room in `body` once the view shows `revision`. A body not to be printed is not mirrored: put out
+ * meanwhile, it is measured when it is there again, as long as the step that made the pocket is.
+ */
+async function measured(body: string, revision: number, doing: 'pocket' | 'insert', t: TFunction, say: Say, measure: (now: BodyModel, index: BufferAttribute, say: Say) => Promise<void>): Promise<void> {
+  const project = openProject();
+  const out = ({ model }: StudioState) => model.status === 'ready' && model.structure.bodies.some(({ name, visible }) => name === body && !visible);
+  const now = await shownWhen((state) => {
+    const { model } = state;
+    if (model.status !== 'ready' || (model.revision < revision && model.documentId === project)) return undefined;
+    return model.documentId !== project || out(state) ? null : model.bodies.find(({ name }) => name === body);
+  });
+  const { model: cut } = useStudio.getState();
+  const step = cut.status === 'ready' ? cut.structure.features.findLast(({ rolledBack }) => !rolledBack)?.id : undefined;
+  const index = now?.model.geometry.index;
+  let wasOut = out(useStudio.getState());
+  if (now && index) {
+    const watch = useStudio.subscribe((state) => {
+      wasOut ||= out(state);
+    });
+    try {
+      await measure(now, index, say);
+    } finally {
+      watch();
+    }
+  }
+  if (openProject() !== project || !wasOut) return;
+  if (out(useStudio.getState())) say({ tone: 'info', text: t('scan.pocket.out', { body }) });
+  // This piece of work is still at it, so the first look comes when it ends.
+  const off = useStudio.subscribe(({ model, scanBusy }) => {
+    if (model.status !== 'ready') return;
+    const made = model.documentId === project ? model.structure.features.find(({ id }) => id === step) : undefined;
+    // Put out of work, the step may come back, and the pocket with it.
+    if (made && (scanBusy || made.suppressed || made.rolledBack || !model.bodies.some(({ name }) => name === body))) return;
+    off();
+    if (made) void work(t, doing, (sayNow) => measured(body, model.revision, doing, t, sayNow, measure));
+  });
+}
+
+/** Says the room the scan `id` has in `body`: in its panel, or as a notice when that was left meanwhile, or nobody would hear that the thing jams. */
+function sayRoom(id: string, body: string, { least, low, tight }: NonNullable<ScanAnswers['room']>, clearance: number, revision: number | null, view: 'pocket' | 'insert', t: TFunction, say: Say): void {
+  const { treeSelection, scanGuide, model } = useStudio.getState();
+  // Undone or changed meanwhile: what was measured is gone.
+  if (model.status !== 'ready' || model.revision !== revision) return;
+  const jams = tight.length > 0;
+  if (treeSelection?.kind === 'scan' && treeSelection.id === id && scanGuide.open && scanGuide.tool === view)
+    useStudio.setState({ scanRoom: { ...(view === 'insert' ? { insert: true } : {}), revision, least, low, clearance, tight: jams ? lit(tight) : null } });
+  else say({ tone: jams ? 'warning' : 'info', text: t(`scan.pocket.meanwhile.${least < 0 ? 'collides' : jams ? 'tight' : 'free'}`, { body, least: Math.abs(least), low, wanted: clearance }) });
+}
+
 /** Cuts the hull shown out of a body, then measures the room the scan really has in it. */
 export function cutPocket(id: string, body: string, t: TFunction): Promise<void> {
-  return work(t, 'pocket', async () => {
+  return work(t, 'pocket', async (say) => {
     const { scanHull: hull } = useStudio.getState();
     if (!hull) return;
+    const project = openProject();
     const { clearance } = hull;
     const cut = await platform().scans.pocket(body, hull.stl);
     if (!cut.ok) {
-      useStudio.getState().setNotice(cut.reason === 'timeout' ? { tone: 'warning', text: t('scan.pocket.timeout') } : { tone: 'danger', text: t('scan.pocket.refused', { body }), detail: cut.detail });
+      say(cut.reason === 'timeout' ? { tone: 'warning', text: t('scan.pocket.timeout') } : { tone: 'danger', text: t('scan.pocket.refused', { body }), detail: cut.detail });
       return;
     }
+    if (openProject() !== project) return;
     dropHull();
-    const now = await mirrored(body, cut.revision);
-    const index = now?.model.geometry.index;
-    if (!now || !index) return;
-    const room = await askScanWorker({ call: 'room', scan: id, positions: Float32Array.from(now.model.geometry.getAttribute('position').array), index: Uint32Array.from(index.array), clearance });
-    if (room) attach(id, now);
-    const { treeSelection, model: after } = useStudio.getState();
-    if (treeSelection?.kind !== 'scan' || treeSelection.id !== id || after.status !== 'ready') return;
-    if (!room) {
-      useStudio.getState().setNotice({ tone: 'info', text: t('scan.pocket.apart', { body }) });
-      return;
-    }
-    useStudio.setState({ scanRoom: { revision: after.revision, least: room.least, low: room.low, clearance, tight: room.tight.length > 0 ? lit(room.tight) : null } });
+    await measured(body, cut.revision, 'pocket', t, say, async (now, index, sayNow) => {
+      const revision = revisionNow();
+      const room = await askScanWorker({ call: 'room', scan: id, positions: Float32Array.from(now.model.geometry.getAttribute('position').array), index: Uint32Array.from(index.array), clearance });
+      if (room) attach(id, now);
+      if (openProject() !== project) return;
+      if (room) sayRoom(id, body, room, clearance, revision, 'pocket', t, sayNow);
+      else sayNow({ tone: 'info', text: t('scan.pocket.apart', { body }) });
+    });
   });
 }
 
@@ -630,32 +699,32 @@ export function laidOut(insert: ScanInsert) {
 
 /** Builds the insert, then measures the room every tool really has in it. */
 export function buildInsert(id: string, t: TFunction): Promise<void> {
-  return work(t, 'insert', async () => {
+  return work(t, 'insert', async (say) => {
     const { scanInsert: insert } = useStudio.getState();
     if (!insert) return;
+    const project = openProject();
     const { corner, size, pockets, grips, offsets, gripDepth, height } = laidOut(insert);
     const { bottom, depth, room: wanted, tools } = insert;
     const made = await platform().scans.insert({ corner, size, bottom, height, depth, pockets, grips, gripDepth });
-    const { setNotice } = useStudio.getState();
     if (!made.ok) {
-      setNotice({ tone: 'danger', text: t('scan.insert.refused'), detail: made.detail });
+      say({ tone: 'danger', text: t('scan.insert.refused'), detail: made.detail });
       return;
     }
+    if (openProject() !== project) return;
     leaveScanTools();
-    setNotice({ tone: 'success', text: t('scan.insert.built', { name: made.body }) });
-    const now = await mirrored(made.body, made.revision);
-    const index = now?.model.geometry.index;
-    if (!now || !index) return;
-    const rooms: NonNullable<ScanAnswers['room']>[] = [];
-    for (const [i, { scan }] of tools.entries()) {
-      // Near the floor: the troughs are often less deep than the pocket, and only the outline is there.
-      const found = await askScanWorker({ call: 'insertRoom', scan, positions: Float32Array.from(now.model.geometry.getAttribute('position').array), index: Uint32Array.from(index.array), at: bottom + depth * 0.1, offset: offsets[i] ?? [0, 0], room: wanted });
-      if (found) rooms.push(found);
-    }
-    const { treeSelection, model: after } = useStudio.getState();
-    if (treeSelection?.kind !== 'scan' || treeSelection.id !== id || after.status !== 'ready' || rooms.length === 0) return;
-    const tight = rooms.flatMap(({ tight: corners }) => [...corners]);
-    useStudio.setState({ scanRoom: { insert: true, revision: after.revision, least: Math.min(...rooms.map(({ least }) => least)), low: Math.min(...rooms.map(({ low }) => low)), clearance: wanted, tight: tight.length > 0 ? lit(Float32Array.from(tight)) : null } });
+    say({ tone: 'success', text: t('scan.insert.built', { name: made.body }) });
+    await measured(made.body, made.revision, 'insert', t, say, async (now, index, sayNow) => {
+      const revision = revisionNow();
+      const rooms: NonNullable<ScanAnswers['room']>[] = [];
+      for (const [i, { scan }] of tools.entries()) {
+        // Near the floor: the troughs are often less deep than the pocket, and only the outline is there.
+        const found = await askScanWorker({ call: 'insertRoom', scan, positions: Float32Array.from(now.model.geometry.getAttribute('position').array), index: Uint32Array.from(index.array), at: bottom + depth * 0.1, offset: offsets[i] ?? [0, 0], room: wanted });
+        if (found) rooms.push(found);
+      }
+      if (openProject() !== project || rooms.length === 0) return;
+      const tight = Float32Array.from(rooms.flatMap(({ tight: corners }) => [...corners]));
+      sayRoom(id, made.body, { least: Math.min(...rooms.map(({ least }) => least)), low: Math.min(...rooms.map(({ low }) => low)), tight }, wanted, revision, 'insert', t, sayNow);
+    });
   });
 }
 

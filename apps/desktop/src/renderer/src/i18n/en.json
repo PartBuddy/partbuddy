@@ -1429,7 +1429,13 @@
       "free": "Measured: at least {least} mm of room everywhere, {wanted} mm were wanted.",
       "tight": "Marked red: only {least} mm of room are left there instead of {wanted} mm; 99 % of the places have {low} mm or more. Undo the step and take more room if it would jam there.",
       "collides": "Marked red: there the scan runs up to {least} mm into the body. Undo the step and take more room or another direction.",
+      "meanwhile": {
+        "free": "The pocket in \"{body}\" has at least {least, number, ::.00} mm of room everywhere, {wanted, number, ::.00} mm were wanted.",
+        "tight": "The pocket in \"{body}\" is tight in places: only {least, number, ::.00} mm of room are left there instead of {wanted, number, ::.00} mm; 99 % of the places have {low, number, ::.00} mm or more. Undo the step and take more room if it would jam there.",
+        "collides": "The scan does not fit the pocket in \"{body}\": in places it runs up to {least, number, ::.00} mm into the body. Undo the step and take more room or another direction."
+      },
       "apart": "\"{body}\" does not lie at the scan, so there is no room to measure.",
+      "out": "\"{body}\" is set to \"Don't print\". The room in the pocket is measured as soon as you choose \"Print again\".",
       "timeout": "SolidCraft did not cut the pocket in time and was started again. Your design is as it was. Trim what the scan does not need or take more room.",
       "refused": "The pocket could not be cut out of \"{body}\"."
     },

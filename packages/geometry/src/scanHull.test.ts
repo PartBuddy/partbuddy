@@ -1,4 +1,4 @@
-import { Box3, BufferAttribute, BufferGeometry, Matrix4, Vector3 } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, DoubleSide, Matrix4, Ray, Vector3 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { describe, expect, it } from 'vitest';
 
@@ -28,11 +28,18 @@ function volume({ index, positions }: ScanMesh): number {
   return sum;
 }
 
-/** The distances of the scan's corners from the hull, smallest first. */
+/** The distances of the scan's corners from the hull, smallest first; below zero where one stands out of it. */
 function room(scan: ScanMesh, hull: ScanMesh): number[] {
   const geometry = new BufferGeometry().setAttribute('position', new BufferAttribute(hull.positions, 3)).setIndex(new BufferAttribute(hull.index.slice(), 1));
   const tree = new MeshBVH(geometry);
-  return [...new Set(scan.index)].map((v) => tree.closestPointToPoint(new Vector3().fromArray(scan.positions, v * 3))?.distance ?? 0).sort((a, b) => a - b);
+  const way = new Vector3(0.3141, 0.5926, 0.7413).normalize();
+  const within = (point: Vector3) => tree.raycast(new Ray(point, way), DoubleSide).length % 2 === 1;
+  return [...new Set(scan.index)]
+    .map((v) => {
+      const point = new Vector3().fromArray(scan.positions, v * 3);
+      return (tree.closestPointToPoint(point)?.distance ?? 0) * (within(point) ? 1 : -1);
+    })
+    .sort((a, b) => a - b);
 }
 
 it('draws a closed surface that looks out by marching cubes, however the grid lies', () => {
@@ -110,6 +117,21 @@ describe('scanHull', () => {
     // 0.03 mm when the places kept fine had left only the coarsest step to the rest.
     expect(room(scan, mesh)[0]).toBeGreaterThan(0.2);
   }, 120_000);
+
+  // Bumps the simplifier takes more off than it is allowed.
+  it.each([
+    // One corner stood 0.01 mm out of the hull, and 16 had less than half the room.
+    { clearance: 0.3, least: 0.15 },
+    // One stood 0.11 mm out, further than half the room is wide. Half of it is not reached here (0.04 mm), but nothing jams.
+    { clearance: 0.15, least: 0 },
+  ])('leaves no place of the scan in the wall of a pocket with $clearance mm of room', async ({ clearance, least }) => {
+    const scan = wavySheet(160, 160, (u, v) => [u * 40, v * 40, 1.2 * Math.sin(u * 106) * Math.sin(v * 106)], false);
+    const { mesh } = await scanHull(scan, { clearance, opening: [0, 0, 1], bridge: 1 });
+    expect(room(scan, mesh)[0]).toBeGreaterThan(least);
+    expect(mesh.index.length / 3).toBeLessThan(HULL_TRIANGLES);
+    expect(crossingCorners(mesh).size).toBe(0);
+    expect(openEdges(mesh)).toBe(0);
+  }, 180_000);
 
   it('is as coarse as it may be where even that leaves more triangles than wanted', async () => {
     // Bumps all over: next to none were taken off, and 64,000 triangles were left, too many for SolidCraft.

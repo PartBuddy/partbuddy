@@ -81,6 +81,7 @@ export async function scanHull(scan: ScanMesh, options: HullOptions): Promise<Sc
     if (mesh.index.length / 3 <= HULL_TRIANGLES) break;
   }
   if (!mesh || mesh.index.length === 0) throw new Error('the scan gives no hull');
+  mesh = widened(mesh, turned, clearance / 2);
   const filled = unscanned(mesh, tree, clearance + 2 * grid.step, opening !== null);
   return { mesh: compact(movedScan(mesh, turn.invert())), step: grid.step, filled };
 }
@@ -106,6 +107,72 @@ function simplified(positions: Float32Array, index: Uint32Array, first: Uint32Ar
     keepRound(positions, crossing, around, kept);
   }
   return made;
+}
+
+/** So often the hull is moved off the scan: a round takes about a second for a scan of 760,000 triangles, and the first does most. */
+const ROUNDS = 6;
+/** So often a move that folds the hull is taken back a little further before the round is given up. */
+const RETREATS = 8;
+
+/**
+ * The hull moved outwards where the scan has less than `least` mm to it: the simplifier keeps its bound on the whole only and
+ * takes more off in places. It gets no more triangles, and a corner whose move would run the hull through itself stays, so a
+ * place may keep less.
+ */
+function widened(mesh: ScanMesh, scan: ScanMesh, least: number): ScanMesh {
+  const { index } = mesh;
+  const used = new Uint8Array(scan.positions.length / 3);
+  for (const v of scan.index) used[v] = 1;
+  const point = new Vector3();
+  const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
+  const hit = { point: new Vector3(), distance: 0, faceIndex: 0 };
+  // Off the grid the hull is built on: a ray along it would run through edges.
+  const way = new Vector3(0.3141, 0.5926, 0.7413).normalize();
+  let positions = mesh.positions;
+  let folds: Set<number> | null = null;
+  /** The scan's corners outside the hull, however far: looked for once, as the hull only grows. */
+  const outside = new Uint8Array(used.length);
+  for (let round = 0; round < ROUNDS; round += 1) {
+    // The tree puts the triangles in its own order.
+    const ordered = index.slice();
+    const tree = new MeshBVH(new BufferGeometry().setAttribute('position', new BufferAttribute(positions, 3)).setIndex(new BufferAttribute(ordered, 1)));
+    const distance = distanceIn(tree);
+    /** How far each corner of the hull moves, and the sum of the ways out of its triangles. */
+    const moves = new Map<number, { by: number; out: Vector3 }>();
+    for (let v = 0; v < used.length; v += 1) {
+      if (!used[v]) continue;
+      point.fromArray(scan.positions, v * 3);
+      const close = distance(point.x, point.y, point.z, least) !== Infinity;
+      if (!close && round > 0 && !outside[v]) continue;
+      const within = tree.raycast(new Ray(point, way), DoubleSide).length % 2 === 1;
+      outside[v] = within ? 0 : 1;
+      const near = within && !close ? null : tree.closestPointToPoint(point, hit);
+      if (!near) continue;
+      // A little more than is missing, or the last of it would take many rounds.
+      const by = least - (within ? near.distance : -near.distance) + 0.01;
+      const corners = [0, 1, 2].map((k) => ordered[near.faceIndex * 3 + k] ?? 0);
+      for (const [i, corner] of [a, b, c].entries()) corner.fromArray(positions, (corners[i] ?? 0) * 3);
+      const out = b.sub(a).cross(c.sub(a)).normalize();
+      for (const corner of corners) {
+        const move = moves.get(corner) ?? { by: 0, out: new Vector3() };
+        move.by = Math.max(move.by, by);
+        move.out.add(out);
+        moves.set(corner, move);
+      }
+    }
+    if (moves.size === 0) break;
+    const before = (folds ??= crossingCorners({ positions, index }));
+    const moved = positions.slice();
+    for (const [corner, { by, out }] of moves) point.fromArray(positions, corner * 3).addScaledVector(out.normalize(), by).toArray(moved, corner * 3);
+    for (let retreat = 0; ; retreat += 1) {
+      const crossing = [...crossingCorners({ positions: moved, index })];
+      if (crossing.every((corner) => before.has(corner))) break;
+      if (retreat === RETREATS) return { ...mesh, positions };
+      for (const corner of crossing) moved.set(positions.subarray(corner * 3, corner * 3 + 3), corner * 3);
+    }
+    positions = moved;
+  }
+  return { ...mesh, positions };
 }
 
 /** Marks in `kept` every corner nearer than `around` to one of `places`, which are looked up by boxes of that size: there may be thousands. */
