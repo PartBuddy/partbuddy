@@ -109,6 +109,7 @@ const PARITY: Record<InvokeChannel, Parity> = {
   [invokeChannels.designFitTest]: { reason: FILES },
   [invokeChannels.designAssemblySheet]: { reason: FILES },
   [invokeChannels.designMeasure]: { tool: 'measure' },
+  [invokeChannels.designWallAt]: { command: 'inspect.value_at' },
   [invokeChannels.designClearance]: { command: 'inspect.clearance' },
   [invokeChannels.designDriveJoint]: { command: 'joint.drive' },
   [invokeChannels.designSweepJoints]: { command: 'joint.sweep' },

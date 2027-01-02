@@ -3360,6 +3360,10 @@
         "label": "Measure",
         "keywords": "measure, distance, angle, ruler, gauge"
       },
+      "wall": {
+        "label": "Measure wall thickness",
+        "keywords": "wall thickness, thickness, measure, Wandstärke, Wanddicke"
+      },
       "measureClear": {
         "label": "Clear measurements",
         "keywords": "clear measurements, remove, delete measures"
@@ -3797,6 +3801,12 @@
     "mode": "What to measure",
     "modeDistance": "Distance",
     "modeAngle": "Angle",
+    "modeWall": "Wall",
+    "wallTitle": "Wall thickness",
+    "hintWall": "A click on a face shows how thick the part is there, straight through to the other side. {esc} ends.",
+    "wallNone": "There is no wall here.",
+    "wallHere": "Measure with the arrow keys",
+    "wall": "Wall {value} mm",
     "degrees": "{value}°",
     "clear": "Clear all",
     "done": "Done",
@@ -3813,6 +3823,7 @@
   },
   "printability": {
     "title": "Printability",
+    "measureWall": "Measure the wall at a point",
     "asPrinted": "As printed (on its print face).",
     "fine": "up to {angle}° fine",
     "borderline": "{from}–{to}° borderline",

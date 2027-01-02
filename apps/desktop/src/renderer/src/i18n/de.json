@@ -3360,6 +3360,10 @@
         "label": "Messen",
         "keywords": "messen, Abstand, Distanz, Winkel, Maß nehmen, Lineal, measure, distance, angle, ruler"
       },
+      "wall": {
+        "label": "Wandstärke messen",
+        "keywords": "Wandstärke, Wanddicke, Dicke, Stärke, messen, wall thickness, measure"
+      },
       "measureClear": {
         "label": "Messungen entfernen",
         "keywords": "Messungen löschen, entfernen, Maße weg, clear measurements"
@@ -3797,6 +3801,12 @@
     "mode": "Was messen",
     "modeDistance": "Abstand",
     "modeAngle": "Winkel",
+    "modeWall": "Wand",
+    "wallTitle": "Wandstärke",
+    "hintWall": "Klick auf eine Fläche zeigt, wie dick das Teil dort ist, gerade durch bis zur anderen Seite. {esc} beendet.",
+    "wallNone": "Hier ist keine Wand.",
+    "wallHere": "Mit den Pfeiltasten messen",
+    "wall": "Wand {value} mm",
     "degrees": "{value}°",
     "clear": "Alle löschen",
     "done": "Fertig",
@@ -3813,6 +3823,7 @@
   },
   "printability": {
     "title": "Druckbarkeit",
+    "measureWall": "Wandstärke an einer Stelle messen",
     "asPrinted": "Wie gedruckt (auf der Druckfläche).",
     "fine": "bis {angle}° ok",
     "borderline": "{from}–{to}° Grenze",

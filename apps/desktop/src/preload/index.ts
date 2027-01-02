@@ -125,6 +125,7 @@ const api: PartBuddyApi = {
     onPrintFaces: (listener) => subscribe(eventChannels.printFacesChanged, listener),
     insertPart: (part) => invoke(invokeChannels.designInsertPart, part),
     measure: (items) => invoke(invokeChannels.designMeasure, { items }),
+    wallAt: (body, point) => invoke(invokeChannels.designWallAt, { body, point }),
     clearance: (bodies, gap) => invoke(invokeChannels.designClearance, { bodies, gap }),
     driveJoint: (drive) => invoke(invokeChannels.designDriveJoint, drive),
     sweepJoints: (sweeps) => invoke(invokeChannels.designSweepJoints, { sweeps }),

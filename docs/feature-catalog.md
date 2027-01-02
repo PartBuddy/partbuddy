@@ -164,6 +164,7 @@ As planned: a level is shown only when its proof exists; higher levels never rep
 | --- | --- |
 | Overhang and wall-thickness overlay in the viewer (from the overhang and mesh tools) | Problems are visible where they are, not only as a list |
 | Measure tool (point to point, face to face, radius) and section view (done in F11) | Standard CAD inspection |
+| Wall thickness at a point (done, 2027-01-01) | The measure tool's third way (W, or the button in the printability legend): a click on a face, or the arrow keys and Enter, shows how thick the part is there, straight through to the other side. The value comes at once from the mesh, marked ≈, then exactly from SolidCraft (0.79); a mesh body keeps the first. A change of the part takes the walls away |
 | Print feedback form following the `pd.csv` structure (feature, result, measured value, nominal, tool) | Feeds the PD level and calibration without spreadsheets |
 | Calibration overview with validity key (printer, nozzle, material, profile …) and proposals, never automatic changes | Keeps calibration honest |
 | Command palette (Ctrl+K) with commands, settings and assistant actions | Fast keyboard work, as in Zoo and Plasticity |

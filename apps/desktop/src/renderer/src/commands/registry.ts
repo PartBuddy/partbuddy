@@ -140,6 +140,8 @@ export const COMMANDS = [
   command('view.recall9', 'view', 'viewport', [['alt', '9']]),
   // The measure tool (UI 2027 B11): D for distance.
   command('view.measure', 'view', 'viewport', [['d']]),
+  // The same tool, set to the wall under a click: W for wall.
+  command('view.wall', 'view', 'viewport', [['w']]),
   // Measures stay in the view after the tool (W5) until removed.
   command('view.measureClear', 'view', 'viewport', []),
   // Printability colours on the model (B12): O for overhang.

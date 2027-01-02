@@ -31,7 +31,7 @@ function engine(refuse?: string) {
         if (step.command === refuse) return Promise.resolve({ completed: index, results, failed: { index, command: step.command, error: 'radius too large' } } as T);
         if (step.command === 'file.export') writeFileSync(String(step.params.path), 'ghost');
         if (step.command === 'sketch.inspect') return Promise.resolve({ completed: index, results, failed: { index, command: step.command, error: 'no sketch' } } as T);
-        results.push(step.command === 'inspect.measure' ? { distance_mm: 40, angle_deg: 180 } : {});
+        results.push(step.command === 'inspect.measure' ? { distance_mm: 40, angle_deg: 180 } : step.command === 'inspect.value_at' ? { at: [0, -20, 15], normal: [0, -1, 0], thickness_mm: 2.4 } : {});
       }
       return Promise.resolve({ completed: results.length, results } as T);
     },
@@ -107,6 +107,11 @@ describe('actions at the selection (M1b-2)', () => {
   it('measures distance and angle between two selections', async () => {
     const { service } = engine();
     expect(await service.measure([{ type: 'face', body: 'B', point: [0, 10, 5] }, { type: 'face', body: 'B', point: [40, 10, 5] }])).toEqual({ distance: 40, angle: 180 });
+  });
+
+  it('measures the wall under a point to the other side, and tells none where SolidCraft refuses it', async () => {
+    expect(await engine().service.wallAt('B', [0, -20, 15])).toEqual({ thickness: 2.4, to: [0, -17.6, 15] });
+    expect(await engine('inspect.value_at').service.wallAt('B', [0, -20, 15])).toBeNull();
   });
 
   it('refuses actions the contract does not allow', () => {

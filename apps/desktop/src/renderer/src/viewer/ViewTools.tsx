@@ -1,4 +1,4 @@
-import { IconAngle, IconArrowsExchange, IconBookmarkPlus, IconCamera, IconCopy, IconDimensions, IconPhotoDown, IconPlus, IconPresentation, IconRuler, IconRuler3, IconX, IconArrowsSplit2, IconBoxMultiple, IconChevronDown, IconDots, IconLayoutGrid, IconMaximize, IconZoomScan, IconPlayerPause, IconPlayerPlay, IconRotate3d, IconArrowAutofitWidth, IconSlice, IconStack2 } from '@tabler/icons-react';
+import { IconAngle, IconArrowsExchange, IconBookmarkPlus, IconCamera, IconCopy, IconDimensions, IconPhotoDown, IconPlus, IconPresentation, IconRuler, IconRuler3, IconSpacingHorizontal, IconX, IconArrowsSplit2, IconBoxMultiple, IconChevronDown, IconDots, IconLayoutGrid, IconMaximize, IconZoomScan, IconPlayerPause, IconPlayerPlay, IconRotate3d, IconArrowAutofitWidth, IconSlice, IconStack2 } from '@tabler/icons-react';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +14,9 @@ import { CameraSections } from './CubeTools';
 import { SavedViews, SavedViewsMenu } from './SavedViewsMenu';
 import { hideInView, isolateInView, pickedBodies, showInView } from './viewHidden';
 import { usePrintabilityLimits } from './printability';
+import { useMeasureText } from './MeasureTool';
+import { pickerLink } from './pickerLink';
+import { measureWall } from './wallAt';
 import { WALL_FADE, WALL_NEAR } from './wallTint';
 import { startPresenting } from './Presentation';
 import { keepShotChoice, readShotChoice, SHOT_FACTORS, takeShot, type ShotChoice } from './screenshot';
@@ -284,6 +287,8 @@ function SectionRow({ section, index, count, onChange, onRemove }: { section: Se
 function PrintabilityLegend() {
   const { t, i18n } = useTranslation();
   const { borderline, support, wall } = usePrintabilityLimits();
+  const setMeasureMode = useStudio((s) => s.setMeasureMode);
+  const setMeasuring = useStudio((s) => s.setMeasuring);
   const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
   const rows = [
     { id: 'fine', swatch: 'var(--cs-viewer-body)', text: t('printability.fine', { angle: borderline }) },
@@ -328,6 +333,18 @@ function PrintabilityLegend() {
         ))}
       </ul>
       <p className="px-1 text-xs text-text-muted">{t('printability.asPrinted')}</p>
+      {/* The colours show where walls are thin; how thick one is, a click on it says. */}
+      <Button
+        size="sm"
+        variant="text"
+        onPress={() => {
+          setMeasureMode('wall');
+          setMeasuring(true);
+        }}
+        data-testid="printability-measure-wall"
+      >
+        {t('printability.measureWall')}
+      </Button>
     </div>
   );
 }
@@ -453,7 +470,73 @@ function ScreenshotMenu() {
   );
 }
 
-/** While measuring (B11): distance or angle (W5), what a click does, clear the measures, done. */
+/** How far an arrow key moves the point of `WallByKeys`, in CSS pixels; with Shift, `large`. */
+const AIM = { step: 6, large: 40 };
+const AIM_KEYS: Record<string, readonly [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+
+/** The wall without a mouse: while this button has the focus a point stands on the part, the arrows move it, Enter measures there. */
+function WallByKeys() {
+  const { t } = useTranslation();
+  const last = useStudio((s) => s.measurements.findLast(({ kind }) => kind === 'wall'));
+  const count = useStudio((s) => s.measurements.length);
+  const [missed, setMissed] = useState(false);
+  // Closed by a key while it has the focus, the button says no blur: its point would stay on the part.
+  useEffect(
+    () => () => {
+      useStudio.getState().setHover(null);
+    },
+    [],
+  );
+  const text = useMeasureText();
+  const aim = useRef<{ x: number; y: number } | null>(null);
+  const bodies = () => {
+    const { model } = useStudio.getState();
+    return model.status === 'ready' ? model.bodies : [];
+  };
+  const look = (dx = 0, dy = 0) => {
+    const view = document.querySelector('[data-testid="viewport"] canvas')?.getBoundingClientRect();
+    if (!view) return null;
+    const from = aim.current ?? { x: view.width / 2, y: view.height / 2 };
+    aim.current = { x: Math.min(view.width, Math.max(0, from.x + dx)), y: Math.min(view.height, Math.max(0, from.y + dy)) };
+    const pick = pickerLink.pickAt?.(view.left + aim.current.x, view.top + aim.current.y) ?? null;
+    useStudio.getState().setHover(pick);
+    return pick;
+  };
+  return (
+    <>
+      <Button
+        size="sm"
+        onFocusChange={(focused) => {
+          if (focused) look();
+          else useStudio.getState().setHover(null);
+        }}
+        onKeyDown={(event) => {
+          const way = AIM_KEYS[event.key];
+          if (!way) {
+            event.continuePropagation();
+            return;
+          }
+          event.preventDefault();
+          setMissed(false);
+          const step = event.shiftKey ? AIM.large : AIM.step;
+          look(way[0] * step, way[1] * step);
+        }}
+        onPress={() => {
+          setMissed(!measureWall(bodies(), look()));
+        }}
+        data-testid="measure-wall-here"
+      >
+        {t('measure.wallHere')}
+      </Button>
+      <span className="sr-only" role="status" data-testid="measure-wall-said">
+        {/* The space makes a second wall of the same thickness another text, so it is said too. */}
+        {missed ? t('measure.wallNone') : last ? `${text(last)}${count % 2 ? '\u00a0' : ''}` : ''}
+      </span>
+    </>
+  );
+}
+
+/** While measuring (B11): distance, angle (W5) or the wall under a click, what a click does, clear the measures, done. */
 function MeasurePanel() {
   const { t } = useTranslation();
   const count = useStudio((s) => s.measurements.length);
@@ -464,7 +547,7 @@ function MeasurePanel() {
     <div
       role="group"
       aria-label={t('measure.title')}
-      className="pointer-events-auto flex w-menu animate-pop-in flex-col gap-2 rounded-lg border border-border bg-surface-raised p-2 shadow-2"
+      className="pointer-events-auto flex w-min min-w-menu animate-pop-in flex-col gap-2 rounded-lg border border-border bg-surface-raised p-2 shadow-2"
       data-view-overlay
       data-testid="measure-panel"
     >
@@ -476,10 +559,12 @@ function MeasurePanel() {
         options={[
           { id: 'distance', label: t('measure.modeDistance'), icon: IconRuler, testId: 'measure-mode-distance' },
           { id: 'angle', label: t('measure.modeAngle'), icon: IconAngle, testId: 'measure-mode-angle' },
+          { id: 'wall', label: t('measure.modeWall'), tooltip: t('measure.wallTitle'), icon: IconSpacingHorizontal, testId: 'measure-mode-wall' },
         ]}
         onChange={setMode}
       />
-      <p className="px-1 text-xs text-text-muted">{t(mode === 'angle' ? 'measure.hintAngle' : 'measure.hint', { esc: keyLabel('esc', (key, options) => t(key, options)) })}</p>
+      <p className="px-1 text-xs text-text-muted">{t(mode === 'angle' ? 'measure.hintAngle' : mode === 'wall' ? 'measure.hintWall' : 'measure.hint', { esc: keyLabel('esc', (key, options) => t(key, options)) })}</p>
+      {mode === 'wall' ? <WallByKeys /> : null}
       <div className="flex items-center justify-end gap-2">
         <AriaButton
           className={`${iconButtonClass('sm')} w-auto px-2 text-sm`}
@@ -657,7 +742,15 @@ export function ViewTools() {
     setPrintability(!useStudio.getState().printability);
   });
   useCommand('view.measure', () => {
-    setMeasuring(!useStudio.getState().measuring);
+    const { measuring: on, measureMode, setMeasureMode } = useStudio.getState();
+    if (on && measureMode === 'wall') setMeasureMode('distance');
+    else setMeasuring(!on);
+  });
+  useCommand('view.wall', () => {
+    const { measuring: on, measureMode, setMeasureMode } = useStudio.getState();
+    const open = on && measureMode === 'wall';
+    if (!open) setMeasureMode('wall');
+    setMeasuring(!open);
   });
   const measured = useStudio((s) => s.measurements.length > 0);
   useCommand(
