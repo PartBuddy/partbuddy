@@ -620,14 +620,16 @@ test("a face's tools take the chat's place in a narrow window and give it back",
   await expect(page.getByTestId('mesh-summary')).toContainText('1 body');
   await windowSize(app, 1024, 768);
   await expect(page.getByTestId('panel-assistant')).toBeVisible();
-  const at = await pickFlatFace(page);
+  // Folded for the narrow window: until then both panels are open and the view between them is half as wide (CI, 2027-01-02).
+  await expect(page.getByTestId('project-rail')).toBeVisible();
+  await pickFlatFace(page);
   await expect(page.getByTestId('face-tools')).toBeVisible();
   await expect(page.getByTestId('panel-assistant')).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('panel-assistant')).toBeVisible();
   await expect(page.getByTestId('project-rail')).toBeVisible();
   // An edge has its tools in the view: the chat comes back for it too.
-  await page.mouse.click(at.x, at.y);
+  await pickFlatFace(page);
   await expect(page.getByTestId('panel-assistant')).toBeHidden();
   // A face met on the way makes the view wider, so the spots are looked for with the chat there again.
   await page.keyboard.press('Escape');
@@ -2183,10 +2185,11 @@ async function pickEdge(page: Page, letGo?: () => Promise<void>): Promise<{ x: n
 
 /** Clicks spots on the part until a flat face is picked (CableClip: its large faces), for the flows below. */
 async function pickFlatFace(page: Page): Promise<{ x: number; y: number }> {
-  const view = await page.getByTestId('viewport').boundingBox();
-  if (!view) throw new Error('viewport not visible');
   const found: { at?: { x: number; y: number } } = {};
   await expect(async () => {
+    // Measured each round: panels that fold or open move the view, and spots of the one before miss the part.
+    const view = await page.getByTestId('viewport').boundingBox();
+    if (!view) throw new Error('viewport not visible');
     // What each click picked and where the camera stands: once, on a busy server, none of them hit for 45 s (#1035).
     const picked: string[] = [];
     for (const [x, y] of [[0.5, 0.6], [0.45, 0.65], [0.6, 0.6], [0.55, 0.7], [0.4, 0.6], [0.5, 0.5]] as const) {
