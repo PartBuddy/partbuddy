@@ -233,6 +233,8 @@ export class ChatGptAgent implements AgentBackend {
     const abort = new AbortController();
     this.abort = abort;
     void this.run(upstream, abort.signal).finally(() => {
+      // The review belongs to the turn alone: however it ended, the next message builds, and the chip names that model.
+      if (this.phase === 'review') this.phase = 'build';
       this.busy = false;
       this.abort = null;
       this.options.changed();

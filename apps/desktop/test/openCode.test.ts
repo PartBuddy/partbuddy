@@ -166,7 +166,7 @@ describe('OpenCode agent with a fake OpenCode', { timeout: 30_000 }, () => {
       for (let i = 0; i < 200 && events.filter((event) => event.type === 'done').length < count; i++) await new Promise((done) => setTimeout(done, 50));
       return events.filter((event): event is Extract<AgentEvent, { type: 'done' }> => event.type === 'done').at(-1);
     };
-    return { agent, events, calls, trace, ended, kept };
+    return { agent, events, statuses, calls, trace, ended, kept };
   }
 
   it("is ready without a sign-in, lists the models, and builds through PartBuddy's gate only", async () => {
@@ -199,6 +199,17 @@ describe('OpenCode agent with a fake OpenCode', { timeout: 30_000 }, () => {
     expect(events.some((event) => event.type === 'done')).toBe(false);
     release();
     expect(await ended()).toMatchObject({ ok: true });
+  });
+
+  it('names the model of the next message once the review of a turn is over', async () => {
+    let sent = false;
+    const review: TurnReview = { settled: () => Promise.resolve(), due: () => (sent ? null : ((sent = true), 'Look at it again')), ended: () => Promise.resolve() };
+    const { agent, statuses, ended } = setup({}, undefined, review);
+    await agent.refresh();
+    await agent.send('Look at it', [], null, [new Uint8Array([1, 2, 3])], 'photo');
+    expect(await ended()).toMatchObject({ ok: true });
+    expect(statuses).toContainEqual(expect.objectContaining({ state: 'busy', phase: 'review' }));
+    await expect.poll(() => agent.status()).toMatchObject({ state: 'ready', phase: 'build' });
   });
 
   it('switches model and effort before the turn, and keeps them for new chats when asked', async () => {

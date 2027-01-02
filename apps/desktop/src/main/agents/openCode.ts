@@ -513,6 +513,8 @@ export class OpenCodeAgent implements AgentBackend {
   }
 
   private setStatus(status: AgentStatus): void {
+    // The review belongs to the turn alone: however it ended, the next message builds, and the chip names that model.
+    if (status.state !== 'busy' && this.phase === 'review') this.phase = 'build';
     const steps = this.models ? this.steps() : null;
     this.current = {
       ...withoutChoice(status),

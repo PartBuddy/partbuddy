@@ -239,6 +239,7 @@ describe('ChatGPT agent', () => {
 
   it('sends a turn that ended without the review back to the model once, and ends it once (review.ts)', async () => {
     const asked: string[] = [];
+    const phases: unknown[] = [];
     const review: TurnReview = {
       settled: () => Promise.resolve(),
       ended: () => {
@@ -247,6 +248,7 @@ describe('ChatGPT agent', () => {
       },
       due: () => {
         asked.push('due');
+        phases.push(agent.status().phase);
         return asked.length === 1 ? '[PartBuddy: review now]' : null;
       },
     };
@@ -259,6 +261,9 @@ describe('ChatGPT agent', () => {
     expect(JSON.stringify(openai.bodies[2]?.input)).toContain('[PartBuddy: review now]');
     // What PartBuddy does itself at the end comes once, after the last pass.
     expect(asked).toEqual(['due', 'due', 'ended']);
+    // The review's step while it runs, the next message's once the turn is over.
+    expect(phases).toEqual(['build', 'review']);
+    await vi.waitFor(() => expect(agent.status()).toMatchObject({ state: 'ready', phase: 'build' }));
     expect(events.filter((e) => e.type === 'done')).toEqual([expect.objectContaining({ ok: true })]);
     expect(events.filter((e) => e.type === 'user')).toHaveLength(1);
     // No separator in the text: the send-back line of the review (store.ts) closes the first bubble.
