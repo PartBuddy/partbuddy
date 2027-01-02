@@ -102,6 +102,28 @@ export function useProjectViewData(): void {
       live = false;
     };
   }, [documentId]);
+  // The parts list too: "As printed" shows each body's filament, with the structure tree closed as well.
+  useEffect(() => {
+    let live = true;
+    void platform()
+      .project.parts()
+      .then(({ parts }) => {
+        if (live) useStudio.setState({ parts });
+      })
+      .catch(() => {
+        if (live) useStudio.setState({ parts: {} });
+      });
+    return () => {
+      live = false;
+    };
+  }, [documentId]);
+  useEffect(
+    () =>
+      platform().project.onPartsChanged(({ parts }) => {
+        useStudio.setState({ parts });
+      }),
+    [],
+  );
   useEffect(
     () =>
       platform().assembly.onChange((plan) => {

@@ -181,6 +181,8 @@ export interface PartBuddyApi {
     parts(): Promise<PartsState>;
     /** Keeps one body's note in the open project's parts list, with the printed bodies of now. */
     setPart(body: string, note: PartNote, bodies: string[]): Promise<PartsState>;
+    /** The parts list after a filament was chosen, undone or redone. */
+    onPartsChanged(listener: (state: PartsState) => void): () => void;
     /** The open project's named views (UI 2027 B9); none without a project. */
     views(): Promise<SavedView[]>;
     /** Replaces the open project's named views. */
@@ -287,7 +289,7 @@ export interface PartBuddyApi {
     visibility(command: VisibilityCommand): Promise<void>;
     /** Renames a body (structure tree); SolidCraft refuses a name another body has. */
     renameBody(body: string, name: string): Promise<void>;
-    /** Gives bodies a colour or takes it away (structure tree); one undo step for all of them. Answers the revision that has it. */
+    /** Gives bodies a colour, a filament or both, or takes them away (structure tree); Undo takes it back as one. Answers the revision that has it. */
     colour(command: ColourCommand): Promise<number>;
     /** Inserts a STEP, IGES, STL, 3MF or OBJ file into the open design (B4); asks when no path is given. */
     insert(path?: string, others?: string[]): Promise<InsertResult>;

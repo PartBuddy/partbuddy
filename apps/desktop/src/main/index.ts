@@ -64,6 +64,7 @@ import { asksForUnit, checkImportFile, createdBodies, insertCommand, insertIsLas
 import { addScan, changeScan, findScan, keepEdited, readScanFile, readScans, removeScan, renameScan } from './projects/scans';
 import { MESH_UNITS, SCAN_EXTENSIONS, type MeshUnit, type ScanFreeformRequest, type ScanSketchRequest } from '../shared/scan';
 import { migrateDesigns, ProjectStore, whenFree } from './projects/projectStore';
+import { FilamentSteps } from './projects/filamentSteps';
 import { readParts, writePart } from './projects/parts';
 import { readViews, writeViews } from './projects/views';
 import { writeMeta } from './projects/projectMeta';
@@ -581,9 +582,28 @@ if (!app.requestSingleInstanceLock()) {
       log(`the note key could not be kept: ${(error as Error).message}`);
       noteKey = randomBytes(32);
     }
+    const filamentSteps = new FilamentSteps({
+      folder: () => {
+        const file = supervisor.projectFile();
+        return file && projectStore.holds(file) ? dirname(file) : null;
+      },
+      read: () => supervisor.readMetadata(),
+      changed: (state) => {
+        bridge.emit(mainWindow?.webContents ?? null, eventChannels.partsChanged, state);
+      },
+    });
     const notesService = new NotesService({
       design: {
-        read: () => supervisor.readMetadata(),
+        // Read after every revision, so the filaments follow Undo and Redo from the same answer.
+        read: async () => {
+          const design = await supervisor.readMetadata();
+          try {
+            filamentSteps.follow(design.documentId, design.metadata);
+          } catch (error) {
+            log(`the parts list did not follow the design: ${(error as Error).message}`);
+          }
+          return design;
+        },
         write: (values) => supervisor.writeMetadata(values),
         tables: () => supervisor.currentRevision()?.bodies.map((body) => body.faces) ?? [],
         designName: () => supervisor.currentRevision()?.designName ?? '',
@@ -2374,8 +2394,11 @@ if (!app.requestSingleInstanceLock()) {
     });
     bridge.handle(invokeChannels.designColour, async (command) => {
       assistantIdle();
-      await supervisor.colour(command);
-      log('coloured bodies');
+      const { bodies, colour, filament } = command;
+      if (filament) await steps.recordUser(describeUserAction({ kind: 'filament', filament: filament.text }), () => filamentSteps.choose(bodies, filament.text, filament.printed, (mark) => supervisor.colour({ bodies, colour }, mark)), true);
+      // In the same queue: a colour chosen after a filament must not overtake it.
+      else await steps.serial(() => supervisor.colour({ bodies, colour }));
+      log(filament ? 'chose a filament' : 'coloured bodies');
       return (await supervisor.history()).revision;
     });
     bridge.handle(invokeChannels.designVisibility, async (command) => {

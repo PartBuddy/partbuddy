@@ -14,7 +14,7 @@ import { advance, Canvas, createPortal, useFrame, useThree } from '@react-three/
 import { disposeViewerModel, SKETCH_STYLE } from '@partbuddy/geometry';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Box3, BufferAttribute, Color, DoubleSide, FrontSide, GreaterDepth, Group, Matrix4, Quaternion, Mesh, Object3D, OrthographicCamera as ThreeOrthographicCamera, type PerspectiveCamera as ThreePerspectiveCamera, Plane, PMREMGenerator, Raycaster, ShaderMaterial, Sphere, Vector2, Vector3, type WebGLProgramParametersWithUniforms } from 'three';
+import { Box3, BufferAttribute, type BufferGeometry, Color, DoubleSide, FrontSide, GreaterDepth, Group, type Material, Matrix4, Quaternion, Mesh, MeshBasicMaterial, Object3D, OrthographicCamera as ThreeOrthographicCamera, type PerspectiveCamera as ThreePerspectiveCamera, Plane, PlaneGeometry, PMREMGenerator, Raycaster, Scene as ThreeScene, ShaderMaterial, Sphere, Vector2, Vector3, type WebGLProgramParametersWithUniforms, type WebGLRenderTarget } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { acceleratedRaycast } from 'three-mesh-bvh';
 
@@ -68,6 +68,8 @@ import { StatsOverlay, StatsProbe } from './ViewportStats';
 import { readGraphics } from './readGraphics';
 import { QUALITY, qualityLevel } from './quality';
 import { aoRadiusOf, PostEffects } from './PostEffects';
+import { layerUniforms, patchLayerLines } from './layerLines';
+import { CARBON, FILAMENT_LOOKS, usePrintedLooks, type PrintedLook } from './printedLook';
 import { createFaceTint, faceTintUniforms, patchFaceTint, selectionFill, setFaceTint, stepFaceTint, type FaceTint } from './faceTint';
 import { viewStateOf, type CameraView } from './viewState';
 import { lastView } from './lastView';
@@ -134,6 +136,8 @@ const scene = {
   xrayOpacity: 0.4,
   // Studio look: soft room light from above (Z up).
   environmentIntensity: 0.45,
+  // "As printed": lit by lamps whose reflections tell glossy from matte.
+  panelIntensity: 0.8,
   // Highlight line widths in CSS pixels.
   hoverEdgeWidth: 3,
   selectedEdgeWidth: 3.5,
@@ -235,6 +239,8 @@ function Body({
   edgeLook,
   printClasses,
   wallTints,
+  printed,
+  plain,
   hatch,
   replaced = false,
   preview,
@@ -260,6 +266,10 @@ function Body({
   printClasses: Uint8Array | null;
   /** How much of the thin-wall colour each vertex takes by the wall under it (B12 thickness map), else null. */
   wallTints: Float32Array | null;
+  /** What it looks like off the printer, in that display mode; null for a bought part and in the other modes. */
+  printed: PrintedLook | null;
+  /** Without the second layer of gloss, for a slow graphics card. */
+  plain: boolean;
   /** How far apart the hatch lines of a cut lie (mm), the same for every body. */
   hatch: number;
   /** A preview stands for it: not drawn, but still there for picking. */
@@ -279,15 +289,16 @@ function Body({
   // A body with its own colour in SolidCraft (a colour of a logo) shows in it; the others in the theme's.
   const given = useStudio((s) => (s.colourTrial?.bodies.includes(body.name) ? (s.colourTrial.colour ?? undefined) : s.model.status === 'ready' ? s.model.structure.bodies.find((entry) => entry.name === body.name)?.colour : undefined));
   const own = preview?.fill ? `#${preview.fill}` : given;
+  const shownIn = own ?? (printed?.kind === 'cf' ? CARBON : undefined);
   const invalidate = useThree((state) => state.invalidate);
   // The geometry whose colours are on screen; a new one is painted at once, not faded in from black.
   const painted = useRef<BodyModel['model'] | null>(null);
   const paper = mode === 'hiddenEdges';
   const plays = emphasis === 'active';
   const base = useMemo(() => {
-    const color = (paper ? colors.paper.clone() : own ? new Color(own) : colors.body.clone()).lerp(colors.background, dimmed ? scene.dimmedTint : 0);
+    const color = (paper ? colors.paper.clone() : shownIn ? new Color(shownIn) : colors.body.clone()).lerp(colors.background, dimmed ? scene.dimmedTint : 0);
     return plays ? selectionFill(color, colors.selection, scene.selectionTint) : color;
-  }, [paper, own, colors, dimmed, plays]);
+  }, [paper, shownIn, colors, dimmed, plays]);
 
   // Hover and selection tint the face in the shader (faceTint.ts); the outline drawn around it carries the strong colour.
   const uniforms = useRef(faceTintUniforms());
@@ -295,6 +306,21 @@ function Body({
   const patch = useCallback((shader: WebGLProgramParametersWithUniforms) => {
     patchFaceTint(shader, uniforms.current);
   }, []);
+  const layers = useRef(layerUniforms());
+  const patchPrinted = useCallback((shader: WebGLProgramParametersWithUniforms) => {
+    patchFaceTint(shader, uniforms.current);
+    patchLayerLines(shader, layers.current);
+  }, []);
+  useEffect(() => {
+    if (!printed) return;
+    const { depth, fibre } = FILAMENT_LOOKS[printed.kind];
+    layers.current.layerUp.value.copy(printed.up);
+    layers.current.layerHeight.value = printed.layer;
+    layers.current.trackWidth.value = printed.track;
+    layers.current.layerDepth.value = depth;
+    layers.current.fibre.value = fibre ?? 0;
+    invalidate();
+  }, [printed, invalidate]);
   useEffect(() => {
     faceTint.current = createFaceTint(model.vertexFaces, model.table.faces.length, model.geometry.getAttribute('faceTint') as BufferAttribute, uniforms.current);
   }, [model]);
@@ -426,6 +452,21 @@ function Body({
             clippingPlanes={clipping}
             clipIntersection
           />
+        ) : printed ? (
+          <meshPhysicalMaterial
+            key={`printed-${printed.kind}-${String(planes.length)}`}
+            vertexColors
+            onBeforeCompile={patchPrinted}
+            {...FILAMENT_LOOKS[printed.kind].material}
+            {...(plain ? { clearcoat: 0, sheen: 0, ...FILAMENT_LOOKS[printed.kind].plain } : {})}
+            sheenColor={base}
+            polygonOffset
+            polygonOffsetFactor={1}
+            polygonOffsetUnits={1}
+            visible={!replaced}
+            clippingPlanes={clipping}
+            clipIntersection
+          />
         ) : (
         <meshStandardMaterial
           key={`${mode}-${String(planes.length)}`}
@@ -460,7 +501,7 @@ function Body({
               others={planes.filter((_, j) => j !== i).map((other) => other.clone().negate())}
               turned={index % 2 === 1}
               colors={colors}
-              filled={mode === 'shadedEdges' || mode === 'shaded' || mode === 'hiddenEdges'}
+              filled={mode !== 'xray' && mode !== 'wireframe'}
               width={scene.edgeWidth * lineScale}
               spacing={hatch}
             />
@@ -469,7 +510,7 @@ function Body({
       {!cut && (mode === 'shadedEdges' || mode === 'hiddenEdges') && !replaced ? <Silhouette geometry={model.geometry} color={edge} opacity={1} scale={picked || plays ? lineScale * 1.6 : Math.max(lineScale, SILHOUETTE_MIN_SCALE)} /> : null}
       {mode === 'hiddenEdges' && !replaced ? <HiddenEdges geometry={model.edges} color={colors.hiddenEdge} plane={clipping} width={scene.edgeWidth * lineScale} /> : null}
       {/* Faint edges are not drawn at all: at opacity 0 they still wrote depth and left stripes on far-out walls (Rollwagen, 11.12.2026). */}
-      {mode === 'shaded' || replaced || (!picked && mode === 'shadedEdges' && edgeLook.opacity < MIN_EDGE_OPACITY) ? null : mode === 'wireframe' ? (
+      {mode === 'shaded' || mode === 'printed' || replaced || (!picked && mode === 'shadedEdges' && edgeLook.opacity < MIN_EDGE_OPACITY) ? null : mode === 'wireframe' ? (
         <WireEdges geometry={model.edges} color={picked ? colors.selection : colors.wire} background={colors.background} width={(picked ? scene.selectedFaceOutline : scene.edgeWidth) * lineScale} opacity={1} clipping={clipping} />
       ) : (
         <FatEdges
@@ -1047,34 +1088,72 @@ function Picker({ bodies, meshes, scanGroup }: { bodies: BodyModel[]; meshes: Me
 /**
  * Soft studio light from a room environment (no download), turned so its ceiling is +Z. It is
  * built when the browser is idle and small (64 px faces are plenty for soft light), so the first
- * frame of a design and the live steps are never held up by it.
+ * frame of a design and the live steps are never held up by it. With `panels` a studio of bright lamps instead, in
+ * `size` px faces: what a glossy filament reflects.
  */
-function StudioLight() {
+function StudioLight({ panels, size }: { panels: boolean; size: number }) {
   const get = useThree((state) => state.get);
+  const shown = useRef<WebGLRenderTarget | null>(null);
   useEffect(() => {
     // Read from the store inside the effect: the scene is three.js state, not React state.
     const { gl, scene: threeScene, invalidate } = get();
-    let release: (() => void) | null = null;
     const build = () => {
       const pmrem = new PMREMGenerator(gl);
-      const environment = pmrem.fromScene(new RoomEnvironment(), 0.04, 0.1, 100, { size: 64 }).texture;
+      const room = panels ? lampStudio() : new RoomEnvironment();
+      const light = pmrem.fromScene(room, panels ? 0.01 : 0.04, 0.1, 100, { size: panels ? size : 64 });
       pmrem.dispose();
-      threeScene.environment = environment;
-      threeScene.environmentIntensity = scene.environmentIntensity;
-      threeScene.environmentRotation.set(Math.PI / 2, 0, 0);
+      room.traverse((thing) => {
+        if (!(thing instanceof Mesh)) return;
+        (thing.geometry as BufferGeometry).dispose();
+        (thing.material as Material).dispose();
+      });
+      // The light before stays until this one is ready: switching the display does not go dark in between.
+      threeScene.environment = light.texture;
+      // The target, not its texture: three frees the memory on the target's event.
+      shown.current?.dispose();
+      shown.current = light;
+      threeScene.environmentIntensity = panels ? scene.panelIntensity : scene.environmentIntensity;
+      threeScene.environmentRotation.set(panels ? 0 : Math.PI / 2, 0, 0);
       invalidate();
-      release = () => {
-        threeScene.environment = null;
-        environment.dispose();
-      };
     };
     const idle = requestIdleCallback(build, { timeout: 1500 });
     return () => {
       cancelIdleCallback(idle);
-      release?.();
     };
-  }, [get]);
+  }, [get, panels, size]);
+  useEffect(
+    () => () => {
+      const { scene: threeScene } = get();
+      threeScene.environment = null;
+      shown.current?.dispose();
+      shown.current = null;
+    },
+    [get],
+  );
   return null;
+}
+
+/** Lamps round the part over a pale floor, Z up: [position, width, height, brightness]. */
+const LAMPS: [[number, number, number], number, number, number][] = [
+  [[-6, -5, 6], 5, 5, 9],
+  [[7, -3, 3], 2, 7, 5],
+  [[0, 3, 9], 9, 4, 4],
+  [[3, 8, 3], 5, 2, 5],
+  [[-8, 3, 1], 1.2, 7, 4],
+];
+function lampStudio(): ThreeScene {
+  const studio = new ThreeScene();
+  studio.background = new Color(0.2, 0.2, 0.21);
+  for (const [at, width, height, light] of LAMPS) {
+    const lamp = new Mesh(new PlaneGeometry(width, height), new MeshBasicMaterial({ color: new Color(light, light, light), side: DoubleSide }));
+    lamp.position.set(...at);
+    lamp.lookAt(0, 0, 0);
+    studio.add(lamp);
+  }
+  const floor = new Mesh(new PlaneGeometry(40, 40), new MeshBasicMaterial({ color: new Color(0.34, 0.33, 0.32) }));
+  floor.position.z = -3;
+  studio.add(floor);
+  return studio;
 }
 
 function sketchBox(sketch: MirroredSketch, box = new Box3()): Box3 {
@@ -1722,6 +1801,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
   const standing = useMemo(() => [...shown.filter((body) => !replaced.includes(body.name)), ...previews], [shown, previews, replaced]);
   const printClasses = usePrintability(bodies);
   const wallTints = useWallTints(bodies, printClasses);
+  const looks = usePrintedLooks(bodies, displayMode === 'printed');
   const bed = useStudio((s) => s.print?.printer.bed ?? null);
   // Select the step number, not a list: a new list on every read would loop (React #185).
   const playing = useStudio((s) => (s.playback ? activeStep(s.playback.position, steps.length) : -1));
@@ -1787,7 +1867,7 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
       <DepthRange groups={groups} scanGroup={scanGroup} floor={fadeDistance} />
       {/* With post-processing the composer lays the scene over the gradient (PostEffects). */}
       {profile.post || capture?.transparent ? null : <StudioBackground top={colors.backgroundTop} bottom={colors.backgroundBottom} />}
-      <StudioLight />
+      <StudioLight panels={displayMode === 'printed'} size={profileName === 'performance' ? 64 : 256} />
       <SkyLight sky={colors.sky} ground={colors.ground} />
       <directionalLight position={scene.keyLight} intensity={0.85} />
       <OverheadLight bodies={shown} intensity={0.35} />
@@ -1810,6 +1890,8 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
           emphasis={active.includes(body.name) ? 'active' : misfits.includes(body.name) ? 'misfit' : null}
           printClasses={printClasses[i] ?? null}
           wallTints={wallTints[i] ?? null}
+          printed={looks[i] ?? null}
+          plain={profileName === 'performance'}
           hatch={radius * scene.hatchPerRadius}
           dimmed={active.length > 0 && !active.includes(body.name)}
           // A picture larger than the view keeps the lines as wide as on screen (B13).
@@ -1834,6 +1916,9 @@ function Scene({ documentId, bodies, sketches, steps, layout }: { documentId: st
           emphasis={null}
           printClasses={null}
           wallTints={null}
+          // As the body it stands for prints.
+          printed={looks[bodies.findIndex((entry) => entry.name === body.name)] ?? null}
+          plain={profileName === 'performance'}
           hatch={radius * scene.hatchPerRadius}
           dimmed={false}
           lineScale={lineScale}

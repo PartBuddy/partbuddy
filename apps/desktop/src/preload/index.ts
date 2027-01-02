@@ -74,6 +74,7 @@ const api: PartBuddyApi = {
     trashList: () => invoke(invokeChannels.projectTrashList),
     parts: () => invoke(invokeChannels.projectParts),
     setPart: (body, note, bodies) => invoke(invokeChannels.projectSetPart, { body, note, bodies }),
+    onPartsChanged: (listener) => subscribe(eventChannels.partsChanged, listener),
     views: () => invoke(invokeChannels.projectViews),
     setViews: (views) => invoke(invokeChannels.projectSetViews, views),
     setMeta: (folder, change) => invoke(invokeChannels.projectSetMeta, { folder, ...change }),
