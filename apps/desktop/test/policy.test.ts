@@ -205,6 +205,17 @@ describe('tool policy: files by argument, per command (audit N-normteile-policy-
     for (const command of ['occurrence.rename', 'browser.name_order', 'sketch.snap.hold']) expect(execute(command, {}).allow, command).toBe(false);
   });
 
+  it('lets the new commands of SolidCraft 0.80 through and refuses the one that only colours its window', () => {
+    for (const command of ['mesh.check', 'frame.joint_plate.joints', 'construct.plane.best_fit', 'sketch.fillet.edit', 'sketch.spline.rebuild']) {
+      expect(execute(command, { body: 'Box' }), command).toEqual({ allow: true });
+    }
+    // The picked face may carry a path of its own, which is a place in the assembly and no file.
+    expect(execute('frame.joint_plate.joints', { face: { face: [0, 0, 10], body: 'Box', index: 3, path: ['A:1'] } })).toEqual({ allow: true });
+    for (const command of ['inspect.weld_check', 'file.list', 'file.create_folders', 'scan.mesh', 'scan.mesh_source', 'annotation.query', 'select.face', 'weld.create']) {
+      expect(execute(command, {}).allow, command).toBe(false);
+    }
+  });
+
   it('takes a font by its family, not from a file', () => {
     expect(execute('sketch.edit_text', { edits: [{ link: 1, font: 'Arial' }, { link: 2, text: 'B' }] })).toEqual({ allow: true });
     expect(execute('sketch.edit_text', { edits: [{ link: 1, font: 'Arial' }, { link: 2, font: absolute('x.ttf') }] }).allow).toBe(false);

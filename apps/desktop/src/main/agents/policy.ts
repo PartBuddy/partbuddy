@@ -193,6 +193,8 @@ export const REFUSED_COMMANDS: Record<string, string> = {
   'sketch.snap.hold': WINDOW_REASON,
   // Saved without an undo step, so PartBuddy's step back would not take it back.
   'browser.name_order': WINDOW_REASON,
+  // 0.80.0: colours weld beads in SolidCraft's view until it is switched off.
+  'inspect.weld_check': WINDOW_REASON,
   'sketch.snap.next': WINDOW_REASON,
   'sketch.snap.previous': WINDOW_REASON,
   'sketch.line.segment_kind': WINDOW_REASON,
