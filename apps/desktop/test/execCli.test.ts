@@ -32,6 +32,15 @@ describe('a run of solidcraft-cli', () => {
     expect((await run(['-e', 'process.exit(3)'])).error).toMatchObject({ code: 3, killed: false });
   });
 
+  // taskkill ends the worker first, and the starter may end by itself, without a failure, before its turn comes: as this
+  // program, which is through before taskkill has started.
+  it('does not pass for done when it was cancelled and its starter still ended well', async () => {
+    const cancel = new AbortController();
+    const ended = run(['-e', ''], { signal: cancel.signal });
+    cancel.abort();
+    expect((await ended).error?.killed).toBe(true);
+  });
+
   // solidcraft-cli.exe starts solidcraft.exe, which does the work and used to run on.
   it.runIf(process.platform === 'win32')('ends the program its starter started as well, when cancelled and when it takes too long', async () => {
     const folder = mkdtempSync(join(tmpdir(), 'partbuddy-cli-'));
