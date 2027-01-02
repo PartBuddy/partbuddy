@@ -1062,9 +1062,9 @@ function Picker({ bodies, meshes, scanGroup }: { bodies: BodyModel[]; meshes: Me
       }
       // Alt picks exactly this face or edge, also on a logo (a plain click there picks the whole logo).
       const pick = found && event.altKey ? { ...found, exact: true as const } : found;
-      // Ctrl or Shift adds to the selection or removes from it; a plain click starts anew.
-      if ((event.ctrlKey || event.shiftKey || event.metaKey) && pick) toggle(pick);
-      else select(pick);
+      // Ctrl, Shift or Cmd adds to the selection or removes from it, and beside the part it changes nothing; a plain click starts anew.
+      if (!(event.ctrlKey || event.shiftKey || event.metaKey)) select(pick);
+      else if (pick) toggle(pick);
     };
     // The 3D view's menu picks what a right click hits (ViewportMenu).
     pickerLink.pickAt = pickAt;

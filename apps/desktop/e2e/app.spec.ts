@@ -655,6 +655,45 @@ test('a face stays picked with its tools while a note is saved, changed and dele
   await expect(page.getByTestId('face-tools')).toHaveCount(0);
 });
 
+test('a click beside the part with Ctrl, Shift or Cmd keeps what is picked, a plain one lets go of it', async () => {
+  const { app } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('1 body');
+  // Narrow, where the part moves once a face's tools open and the second click easily misses it.
+  await windowSize(app, 1024, 768);
+  await expect(page.getByTestId('project-rail')).toBeVisible();
+  await pickFlatFace(page);
+  const name = (await page.getByTestId('selected-face').getAttribute('data-name')) ?? '';
+  await cameraSettled(page);
+  const click = async (x: number, y: number, key?: string) => {
+    const view = await page.getByTestId('viewport').boundingBox();
+    if (!view) throw new Error('viewport not visible');
+    if (key) await page.keyboard.down(key);
+    await page.mouse.click(view.x + view.width * x, view.y + view.height * y);
+    if (key) await page.keyboard.up(key);
+    await page.waitForTimeout(200);
+  };
+  for (const key of ['Control', 'Shift', 'Meta']) {
+    await click(0.5, 0.9, key);
+    await expect(page.getByTestId('selected-face'), key).toHaveAttribute('data-name', name);
+    await expect(page.getByTestId('face-tools'), key).toBeVisible();
+  }
+  // The same spot without a key: nothing is there, so nothing stays picked.
+  await click(0.5, 0.9);
+  await expect(page.getByTestId('selected-face')).toHaveCount(0);
+
+  // After a miss the next click with Ctrl adds to the face still picked.
+  await pickFlatFace(page);
+  await cameraSettled(page);
+  await click(0.5, 0.9, 'Control');
+  const both = page.getByTestId('hud-count');
+  for (const [x, y] of [[0.5, 0.5], [0.45, 0.55], [0.55, 0.45], [0.6, 0.5], [0.4, 0.5], [0.55, 0.6]] as const) {
+    await click(x, y, 'Control');
+    if (await both.isVisible()) break;
+  }
+  await expect(both).toHaveText(/2/);
+});
+
 test("a face's tools take the chat's place in a narrow window and give it back", async () => {
   const { app } = await connectedApp();
   const { page } = app;
