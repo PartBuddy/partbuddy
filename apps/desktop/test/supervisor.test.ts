@@ -7,6 +7,7 @@ import { basename, dirname, join } from 'node:path';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { HeadlessEngine } from '../src/main/solidcraft/headless';
 import { MirrorScheduler } from '../src/main/solidcraft/mirror';
 import type { PartReferences, ReferenceState } from '../src/main/solidcraft/partReference';
 import { SolidCraftSupervisor } from '../src/main/solidcraft/supervisor';
@@ -658,6 +659,74 @@ describe('SolidCraft supervisor', () => {
     await supervisor.saveNow();
     expect(saved.count).toBe(4);
     expect((await supervisor.savedPrintFaces())?.faces).toEqual({ [body.name]: top.name });
+  });
+
+  it('saves again when a scan sketch was built while a save ran, and not when SolidCraft took it back', async () => {
+    const { supervisor, revisions, controlDir, cacheDir, saved } = setup();
+    await startFake(controlDir);
+    supervisor.start();
+    await vi.waitFor(() => expect(revisions).toHaveLength(1), { timeout: 5000 });
+    const projects = join(cacheDir, 'projects');
+    const design = join(projects, 'Cable clip', 'Cable clip.sc');
+    // SolidCraft behind the real headless engine: it answers one request after the other, and a batch that fails is taken
+    // back whole. A save with `hold` stays open until the test ends it, with the file already written.
+    const sketches: string[] = [];
+    let revision = 1;
+    let refuse = false;
+    let hold = false;
+    const held: (() => void)[] = [];
+    let last: Promise<unknown> = Promise.resolve();
+    const work = async (name: string, args: { path?: string; commands?: { command: string; params: { name?: string } }[] }) => {
+      if (name === 'save') {
+        writeFileSync(args.path ?? '', sketches.join());
+        if (hold) await new Promise<void>((resolve) => held.push(resolve));
+        revision += 1;
+        return {};
+      }
+      const commands = args.commands ?? [];
+      const made = commands.find((step) => step.command === 'sketch.create')?.params.name;
+      if (made !== undefined) {
+        // Taken back or not, the revision moves.
+        revision += 1;
+        if (refuse) return { results: [{}], failed: { index: 1, command: 'sketch.line', error: 'refused' } };
+        sketches.push(made);
+      }
+      return { results: commands.map(() => ({ document_id: 'doc', revision })) };
+    };
+    const client = {
+      callTool: ({ name, arguments: args }: { name: string; arguments: object }) => {
+        const answer = last.then(() => work(name, args)).then((body) => ({ content: [{ type: 'text', text: JSON.stringify(body) }] }));
+        last = answer;
+        return answer;
+      },
+      close: () => Promise.resolve(),
+    };
+    const engine = Reflect.construct(HeadlessEngine, [client]) as HeadlessEngine;
+    Object.assign(supervisor as unknown as Record<string, unknown>, { engine, designFile: design, currentFile: design, designs: new ProjectStore(projects, join(cacheDir, 'designs'), 'Part') });
+    const saveDuring = async (during: () => Promise<unknown>) => {
+      hold = true;
+      const saving = supervisor.saveNow();
+      await vi.waitFor(() => expect(held).toHaveLength(1));
+      const built = during();
+      hold = false;
+      held.shift()?.();
+      await Promise.all([saving, built]);
+    };
+    const sketch = () => supervisor.addScanSketch({ axis: 'z', at: 4, loops: [[{ kind: 'circle', centre: [0, 0], radius: 3 }]], extrude: null }, 'Section Z 4', 'Rebuild');
+
+    await saveDuring(sketch);
+    expect(readFileSync(design, 'utf8')).toBe('');
+    expect(saved.count).toBe(1);
+    await supervisor.saveNow();
+    expect(readFileSync(design, 'utf8')).toBe('Section Z 4');
+    expect(saved.count).toBe(2);
+
+    refuse = true;
+    revision += 1;
+    await saveDuring(() => expect(sketch()).rejects.toThrow('refused'));
+    expect(saved.count).toBe(3);
+    await supervisor.saveNow();
+    expect(saved.count).toBe(3);
   });
 
   it('says that a SolidCraft window has the design open too, and keeps what was saved there before saving over it', async () => {
