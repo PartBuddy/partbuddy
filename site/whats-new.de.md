@@ -19,5 +19,6 @@
 - **Modelle aus der Strata-App:** Ein Modell, das in der Strata-Desktop-App geladen ist, erscheint unter „Lokales Modell“. Bisher fand PartBuddy nur ein im Terminal gestartetes Strata. Es sucht am Standardport der App und kann noch keinen API-Schlüssel mitschicken.
 - **Bewegliche Teile:** „Zur konstruierten Stellung“ stellt jedes Gelenk zurück, auch eines, das du gerade erst bewegt hast. Ein Gelenk, das angehalten hat, wo zwei Teile aneinanderstoßen, fährt beim nächsten Abspielen von dort zurück, statt an sein anderes Ende zu springen.
 - **Ein Esc schließt ein Menü:** auch während ein Tooltip zu sehen ist.
+- **SolidCraft 0.80.0:** jetzt empfohlen. Etliche Verrundungen, Fasen und Schalen, die bisher ohne ein Wort falsch herauskommen konnten, werden jetzt richtig gebaut oder mit Begründung abgelehnt. Versionen ab 0.40.1 laufen weiter.
 
 Keines der Scan-Ergebnisse ist bisher probegedruckt. Sag uns, was mit deinem Scanner klappt und was nicht.

@@ -19,5 +19,6 @@
 - **Models from the Strata app:** a model loaded in the Strata desktop app shows under "Local model". Before, PartBuddy only found a Strata started in the terminal. It looks at the app's standard port and cannot send an API key yet.
 - **Moving parts:** "Back to the designed position" takes every joint back, also one you moved just before. A joint that stopped where two parts touch moves back from there when you play it again, instead of jumping to its other end.
 - **One Esc closes a menu:** also while a tooltip shows.
+- **SolidCraft 0.80.0:** recommended now. Several fillets, chamfers and shells that could come out wrong without a word are now built right or refused with a reason. Versions from 0.40.1 on still work.
 
 None of the scan results has been test-printed yet. Tell us what works with your scanner and what does not.

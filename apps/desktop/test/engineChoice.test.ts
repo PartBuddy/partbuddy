@@ -47,7 +47,8 @@ describe('SolidCraft versions', () => {
     expect(supportOf('0.58.0')).toBe('supported');
     expect(supportOf('0.62.0')).toBe('supported');
     expect(supportOf('0.77.0')).toBe('supported');
-    expect(supportOf('0.79.0')).toBe('recommended');
+    expect(supportOf('0.79.0')).toBe('supported');
+    expect(supportOf('0.80.0')).toBe('recommended');
     expect(supportOf('0.40.0')).toBe('tooOld');
     expect(supportOf('0.40.0-rc.4')).toBe('tooOld');
     expect(supportOf('0.30.1')).toBe('tooOld');
