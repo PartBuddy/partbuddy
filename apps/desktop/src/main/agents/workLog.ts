@@ -3,6 +3,7 @@ import { IntlMessageFormat } from 'intl-messageformat';
 import type { AgentEvent, WorkStep, WorkStepState } from '../../shared/contract';
 import { describeToolCall, stepMessages, type StepPhrase } from '../../shared/stepPhrases';
 import type { ToolResult, UpstreamTools } from './gateProxy';
+import { undoSteps } from './noteGuard';
 import { SCAN_TOOL, scanChanges } from './scanTool';
 import { VIEW_TOOL } from './viewContext';
 
@@ -44,6 +45,23 @@ export function changesDesign(name: string, args: Record<string, unknown>): bool
 /** Behind the answer of a changing call whose history could not be read: no check came with it, so it is not checked. */
 export const UNCHECKED_CHANGE =
   `[PartBuddy: whether this call changed the design could not be read, so no ready-to-print check comes with it; call ${VIEW_TOOL} for the check before you call the part done.]`;
+
+/**
+ * How to take a call back that added several undo steps, or null: SolidCraft counts every command of a batch as a step
+ * of its own (measured on 0.80.0), and its `undo` answers alike whether the batch is gone or only its last command.
+ */
+export function takeBackNote(name: string, args: Record<string, unknown>, before: DesignHistory, after: DesignHistory): string | null {
+  // A call that undid something itself took away steps that no undo brings back.
+  if (HISTORY_TOOLS.has(name) || undoSteps(name, args) || !designChanged(before, after)) return null;
+  if (after.undo >= UNDO_CAP) {
+    // The depth no longer tells how many came; these two are always one.
+    if (name === 'execute' || name === 'set_parameter') return null;
+    return '[PartBuddy: this call can be several undo steps. To take it back, `undo` until `inspect_design` shows the design as it was before.]';
+  }
+  const steps = after.undo - before.undo;
+  if (steps < 2) return null;
+  return `[PartBuddy: this call is ${String(steps)} undo steps, and \`undo\` takes back one. To take back the whole call before any other change, send one \`batch\` of ${String(steps)} \`edit.undo\`.]`;
+}
 
 /** Tools that move through the history instead of adding to it. */
 const HISTORY_TOOLS = new Set(['undo', 'redo']);
@@ -103,7 +121,9 @@ export class WorkLog {
             this.options.log?.(`the design's history could not be read round ${name}; its answer carries no print check`);
             return { result: { ...result, content: [...result.content, { type: 'text', text: UNCHECKED_CHANGE }] }, moved: null };
           }
-          return { result, moved: designChanged(before, after) ? after : null };
+          const note = takeBackNote(name, args, before, after);
+          const told = note ? { ...result, content: [...result.content, { type: 'text' as const, text: note }] } : result;
+          return { result: told, moved: designChanged(before, after) ? after : null };
         });
         // Outside the queue: the user's own changes do not wait for the check.
         return moved && this.options.changed ? this.options.changed(result, moved, name) : result;

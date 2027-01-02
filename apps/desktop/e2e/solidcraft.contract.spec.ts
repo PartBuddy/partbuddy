@@ -2952,6 +2952,42 @@ test('a logo of one colour goes in flush and to the slicer as one object with it
   }
 });
 
+test('the assistant takes a whole batch back, and only that', async () => {
+  test.setTimeout(120_000);
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-take-back-'));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7951',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page } = launched;
+  const ask = async (text: string) => {
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill(text);
+    await page.getByRole('button', { name: 'Send' }).click();
+  };
+  const box = (x: number) => ({ command: 'solid.box', params: { length: 10, width: 10, height: 10, corner: [x, 0, 0], operation: 'new' } });
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await ask('Build a box');
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
+    await turnEnded(page);
+    // Reading is no undo step: five commands, four steps.
+    await ask(`Build and take back ${JSON.stringify([box(40), box(60), { command: 'inspect.measure', params: {} }, box(80), { command: 'solid.fillet', params: { edges: [[40, 0, 5]], radius: 1 } }])}`);
+    await expect(page.getByText('Took back 4 steps: 1 body left')).toBeVisible({ timeout: 30_000 });
+    await turnEnded(page);
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
 test('the copies of a part share their colour and filament, and one slot in the slicer', async () => {
   test.setTimeout(120_000);
   const { mkdtempSync, rmSync } = await import('node:fs');

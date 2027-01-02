@@ -360,6 +360,18 @@ if (args[0] === '--version') {
       out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 12 });
       continue;
     }
+    // "Build and take back [json]": these commands in one batch, then taken back as PartBuddy's note behind its answer says.
+    if (content.includes('Build and take back ')) {
+      const commands = JSON.parse(content.slice(content.indexOf('Build and take back ') + 'Build and take back '.length).trim());
+      const told = await client.callTool({ name: 'batch', arguments: { commands } });
+      const steps = Number(/one `batch` of (\d+) `edit\.undo`/.exec((told.content ?? []).map((block) => block.text ?? '').join(' '))?.[1] ?? 0);
+      const back = await client.callTool({ name: 'batch', arguments: { commands: [...Array.from({ length: steps }, () => ({ command: 'edit.undo', params: {} })), { command: 'inspect.measure', params: {} }] } });
+      const left = told.isError || back.isError ? 'failed' : `${JSON.parse(back.content[0].text).results.at(-1).bodies.length} body left`;
+      await client.close();
+      out({ type: 'assistant', message: { content: [{ type: 'text', text: `Took back ${steps} steps: ${left}` }] } });
+      out({ type: 'result', subtype: 'success', is_error: false, duration_ms: 12 });
+      continue;
+    }
     // "Measure the bodies": SolidCraft's measure of every body, as it answers.
     if (content.includes('Measure the bodies')) {
       const measured = await client.callTool({ name: 'measure', arguments: {} });

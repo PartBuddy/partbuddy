@@ -12,7 +12,8 @@ import { CHECKED_WAYS, REFUSED_COMMANDS } from './policy';
 export const TOOL_NOTES = [
   'PartBuddy notes on these tools (they take precedence over the notes above):',
   '- History: PartBuddy shows every change as a step the user can go back to, built on undo and redo. Go back with `undo` ' +
-    'and `redo`. `edit.checkpoint` and `edit.restore_checkpoint` are refused: restoring drops every later step.',
+    'and `redo`, one command at a time: a `batch` or a PartBuddy tool is several steps, and its answer says how many. ' +
+    '`edit.checkpoint` and `edit.restore_checkpoint` are refused: restoring drops every later step.',
   // Written from the policy's own lists, so the note says what the code refuses (audit R42).
   `- Commands: PartBuddy allows the engine commands of the groups ${[...COMMAND_GROUPS].join(', ')}, and ` +
     `${[...GROUP_EXCEPTIONS].map((id) => `\`${id}\``).join(', ')}. Every other command is refused (files, the design ` +
