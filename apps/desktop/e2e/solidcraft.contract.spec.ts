@@ -1283,6 +1283,9 @@ test('the dimensions of the wall holder neither cover each other nor show throug
     await page.screenshot({ path: test.info().outputPath('chat-open.png') });
     await page.getByTestId('work-summary').click();
 
+    // Slowed down four times the labels come after the view drew its last frame: most stayed hidden then (2 January 2027).
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
     await page.getByTestId('dimensions').click();
     await page.getByTestId('dimensions-all').click();
     const slots = page.getByTestId('mark-slot');
@@ -1293,6 +1296,7 @@ test('the dimensions of the wall holder neither cover each other nor show throug
     await expect(slots).toHaveCount(19, { timeout: 20_000 });
     await expect(page.getByTestId('loose-dimensions')).toHaveCount(0);
     await expect.poll(() => slots.evaluateAll((all) => (all as unknown as LooseElement[]).every((slot) => slot.getAttribute('data-shown') !== null)), { timeout: 10_000 }).toBe(true);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
     await page.waitForTimeout(500);
     await page.screenshot({ path: test.info().outputPath('dimensions-all.png') });
 
