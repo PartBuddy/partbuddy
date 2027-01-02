@@ -84,8 +84,12 @@ float strokes(vec2 p, vec2 dx, vec2 dy, float size) {
   }
   return sum;
 }
-// How much of their grey the strokes bring: half as much on black, where they stood out too much (decided 2027-01-02).
-float fibreStrength(vec3 ground) { return mix(0.25, 0.55, smoothstep(0.03, 0.06, dot(ground, vec3(0.2126, 0.7152, 0.0722)))); }
+// How much of their grey the strokes bring: half as much on black, where they stood out too much (decided 2027-01-02), and on
+// light plastic, where they shimmered from a middle distance.
+float fibreStrength(vec3 ground) {
+  float light = dot(ground, vec3(0.2126, 0.7152, 0.0722));
+  return mix(mix(0.25, 0.55, smoothstep(0.03, 0.06, light)), 0.28, smoothstep(0.22, 0.42, light));
+}
 void printedSurface() {
   vec3 n = normalize(vPrintNormal), printDx = dFdx(vPrintAt), printDy = dFdy(vPrintAt);
   float c = dot(n, layerUp), s = sqrt(max(0.0, 1.0 - c * c));
