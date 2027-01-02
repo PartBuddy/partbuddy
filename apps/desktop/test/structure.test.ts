@@ -438,6 +438,9 @@ describe('a joint followed in the view while its slider is dragged (ADR 0027, G4
     // From the end it turns round, or starts over at the other end.
     expect(playStep(0, 1, [-180, 0], 5, 'bounce')).toEqual({ value: -5, direction: -1, turned: false });
     expect(playStep(0, 1, [-180, 0], 5, 'loop')).toEqual({ value: -175, direction: 1, turned: false });
+    // A frame of no time leaves it at the end it stands at, whichever way it goes on.
+    expect(playStep(-28, -1, [-28, 0], 0, 'bounce')).toEqual({ value: -28, direction: 1, turned: false });
+    expect(playStep(0, 1, [-28, 0], 0, 'bounce')).toEqual({ value: 0, direction: -1, turned: false });
     // A value outside the range (the stops came while it played) is taken into it, never further out.
     expect(playStep(-100, 1, [-28, 0], 4, 'bounce')).toEqual({ value: -24, direction: 1, turned: false });
     expect(playStep(-100, -1, [-28, 0], 4, 'bounce')).toEqual({ value: -24, direction: 1, turned: false });
