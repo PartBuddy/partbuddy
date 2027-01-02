@@ -1,5 +1,49 @@
 # Changelog
 
+## [0.3.21](https://github.com/PartBuddy/partbuddy/compare/v0.3.20...v0.3.21) (2027-01-02)
+
+
+### Features
+
+* **measure:** show how thick the wall is at a point ([#1052](https://github.com/PartBuddy/partbuddy/issues/1052)) ([d29bc61](https://github.com/PartBuddy/partbuddy/commit/d29bc611260ceaef0b13026d5fc13a5754acd80d))
+* **solidcraft:** recommend SolidCraft 0.80.0 ([#1083](https://github.com/PartBuddy/partbuddy/issues/1083)) ([14e58ee](https://github.com/PartBuddy/partbuddy/commit/14e58ee50e95e5b2f387b17b6cccd814d9de50bd))
+* **structure:** give bodies a colour and each colour its own filament slot ([#1055](https://github.com/PartBuddy/partbuddy/issues/1055)) ([c76fb44](https://github.com/PartBuddy/partbuddy/commit/c76fb44b3c77e371bc344ae6fb029e131e55c3fd))
+* **viewer:** put a picked face's tools in the project panel ([#1049](https://github.com/PartBuddy/partbuddy/issues/1049)) ([3beb92f](https://github.com/PartBuddy/partbuddy/commit/3beb92f8913f5659167e6f6a96fe34cfbdd93516))
+* **viewer:** set patterns and logos on the face and show what will be built ([#1060](https://github.com/PartBuddy/partbuddy/issues/1060)) ([c3b0a69](https://github.com/PartBuddy/partbuddy/commit/c3b0a698a7cffb78c93026c2af2fa0d4339dc637))
+* **viewer:** show bodies as printed in their filament ([#1065](https://github.com/PartBuddy/partbuddy/issues/1065)) ([2ac3750](https://github.com/PartBuddy/partbuddy/commit/2ac37503650cf76d17f26d201566ddf4b9941aad))
+
+
+### Bug Fixes
+
+* **assistant:** go back for an assumed size only once in a conversation ([#1063](https://github.com/PartBuddy/partbuddy/issues/1063)) ([f4e663c](https://github.com/PartBuddy/partbuddy/commit/f4e663c3b6cafa03c8ec0c64a85c02daf599f123))
+* **assistant:** keep the Go on a plan after a restart ([#1076](https://github.com/PartBuddy/partbuddy/issues/1076)) ([ad9fa90](https://github.com/PartBuddy/partbuddy/commit/ad9fa9036831f88dc7c819118ab7a78f23a8d694))
+* **assistant:** keep the measuring sheet right after the ready-to-print check ([#1045](https://github.com/PartBuddy/partbuddy/issues/1045)) ([7e3ac83](https://github.com/PartBuddy/partbuddy/commit/7e3ac8313953d3cc5c8564ab1ab34d22848e9f7b))
+* **assistant:** know the user's answers again after a restart ([#1064](https://github.com/PartBuddy/partbuddy/issues/1064)) ([e1693c8](https://github.com/PartBuddy/partbuddy/commit/e1693c8742021856e7e26c4976b51c9f7c2fea5e))
+* **assistant:** name the model that builds once a part with bodies is open ([#1066](https://github.com/PartBuddy/partbuddy/issues/1066)) ([0b0eb65](https://github.com/PartBuddy/partbuddy/commit/0b0eb651e567015164d6e9d1a4bb7f28fccdd07f))
+* **assistant:** place the new commands of SolidCraft 0.80 ([#1069](https://github.com/PartBuddy/partbuddy/issues/1069)) ([d351d62](https://github.com/PartBuddy/partbuddy/commit/d351d628e666a26d0c6029e8aad6884fa221dbe2))
+* **autosave:** count a build that SolidCraft may take back as a change ([#1072](https://github.com/PartBuddy/partbuddy/issues/1072)) ([9751254](https://github.com/PartBuddy/partbuddy/commit/9751254001f6b534e76d075cd1a9b35119c1dc92))
+* **ci:** fail at once on a lint error ([#1073](https://github.com/PartBuddy/partbuddy/issues/1073)) ([23525af](https://github.com/PartBuddy/partbuddy/commit/23525affce3a29f321d89326c0a58bd38dc1cd12))
+* **local:** find a model loaded in the Strata desktop app ([#1048](https://github.com/PartBuddy/partbuddy/issues/1048)) ([334c0d7](https://github.com/PartBuddy/partbuddy/commit/334c0d76c5248fa48f1b68fd08b24c23cd811ad9))
+* **scan:** close the hull of a small rough scan at the opening ([#1056](https://github.com/PartBuddy/partbuddy/issues/1056)) ([289a66d](https://github.com/PartBuddy/partbuddy/commit/289a66d0ef2ffdecec3df0609b6db35a5962958e))
+* **scan:** keep the thing out of the wall of its pocket and always say its room ([#1058](https://github.com/PartBuddy/partbuddy/issues/1058)) ([f3b6519](https://github.com/PartBuddy/partbuddy/commit/f3b651980c04d705811eb3291fbc251c3541c9b9))
+* **scan:** leave no hull behind when a pocket is refused ([#1062](https://github.com/PartBuddy/partbuddy/issues/1062)) ([a7083e8](https://github.com/PartBuddy/partbuddy/commit/a7083e88257867babac7b062b1ded14d3dcf5c8b))
+* **scan:** take the warning back once a scan's place is known again ([#1053](https://github.com/PartBuddy/partbuddy/issues/1053)) ([0682fbd](https://github.com/PartBuddy/partbuddy/commit/0682fbd38c2b50077285a990657108130f04a25e))
+* **shell:** leave the logo without a fill while the start page is open ([#1047](https://github.com/PartBuddy/partbuddy/issues/1047)) ([5448e39](https://github.com/PartBuddy/partbuddy/commit/5448e391d57e56f5ed77559f8128f337e762d4d2))
+* **shell:** say in the status bar that the material is the print check's ([#1067](https://github.com/PartBuddy/partbuddy/issues/1067)) ([0a20f62](https://github.com/PartBuddy/partbuddy/commit/0a20f620dc476df0ccded9d0d48c3f528356f9fc))
+* **solidcraft:** never take a stopped run for a finished one ([#1080](https://github.com/PartBuddy/partbuddy/issues/1080)) ([2c5d270](https://github.com/PartBuddy/partbuddy/commit/2c5d27099945dc233dd5653b0e201ae745aa78fe))
+* **ui:** close a menu with one Esc while a tooltip shows ([#1054](https://github.com/PartBuddy/partbuddy/issues/1054)) ([ec35700](https://github.com/PartBuddy/partbuddy/commit/ec357008eb6d5b2cfa81564224e74fe7dab560a5))
+* **viewer:** give logos an icon that matches the one of texts ([#1081](https://github.com/PartBuddy/partbuddy/issues/1081)) ([1ca0f49](https://github.com/PartBuddy/partbuddy/commit/1ca0f49361df39fbedb40ccc5817d0b229e2a188))
+* **viewer:** keep the fibres of light carbon from shimmering ([#1075](https://github.com/PartBuddy/partbuddy/issues/1075)) ([f697b43](https://github.com/PartBuddy/partbuddy/commit/f697b431ace028418ab132d3cc74f74ad85d8939))
+* **viewer:** play a joint on from the touch it stopped at ([#1061](https://github.com/PartBuddy/partbuddy/issues/1061)) ([d6f6eb6](https://github.com/PartBuddy/partbuddy/commit/d6f6eb69d00eb08ea36e5764813d87af96b421b2))
+* **viewer:** show every dimension label on a busy computer ([#1079](https://github.com/PartBuddy/partbuddy/issues/1079)) ([85c56f2](https://github.com/PartBuddy/partbuddy/commit/85c56f266dd0a9a978c0428416d64ca4750c2569))
+* **viewer:** take every joint back to as designed ([#1044](https://github.com/PartBuddy/partbuddy/issues/1044)) ([c928911](https://github.com/PartBuddy/partbuddy/commit/c9289117a65b1b3c1070ceb289a51cea69b22ca3))
+
+
+### Performance
+
+* **scan:** lay several scans on each other in less time ([#1057](https://github.com/PartBuddy/partbuddy/issues/1057)) ([8785e05](https://github.com/PartBuddy/partbuddy/commit/8785e056640c77cffdccad3b389ee3a23ed8aff5))
+* **scan:** work out the fit hull of a scan in less time ([#1043](https://github.com/PartBuddy/partbuddy/issues/1043)) ([2b94919](https://github.com/PartBuddy/partbuddy/commit/2b949192644c572e3c9b87a9cdba91f953fcd6a2))
+
 ## [0.3.20](https://github.com/PartBuddy/partbuddy/compare/v0.3.19...v0.3.20) (2027-01-01)
 
 
