@@ -266,6 +266,16 @@ export const useAssistant = create<AssistantStore>()((set) => ({
   },
 }));
 
+/**
+ * The status with the model the next message goes to: a design with bodies is built on, also before the first message of a
+ * chat, while the route still stands at the plan step (main/index.ts decides the same way when it sends).
+ */
+export function nextStatus(status: AgentStatus, bodies: boolean): AgentStatus {
+  const build = status.phases?.build;
+  if (!bodies || status.state !== 'ready' || status.phase !== 'plan' || !build) return status;
+  return { ...status, phase: 'build', model: build.model, effort: build.effort ?? undefined };
+}
+
 /** Status of the route the user picked. */
 export function selectedStatus(state: AssistantState): AgentStatus {
   return state.agents.find((agent) => agent.agent === state.selected) ?? { agent: state.selected, state: 'checking' };

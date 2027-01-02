@@ -6,9 +6,9 @@ import { Button as AriaButton, Dialog, DialogTrigger, Disclosure, DisclosurePane
 import type { AgentKind, AgentStatus, ModelChoice } from '../../../shared/contract';
 import { useCommand } from '../commands/useCommand';
 import { platform } from '../platform';
-import { useStudio } from '../state/store';
+import { useStudio, type StudioState } from '../state/store';
 import { StatusDot, badgeClass, dotTone } from '../ui/Feedback';
-import { selectedStatus, useAssistant } from './store';
+import { nextStatus, selectedStatus, useAssistant } from './store';
 import { AssistantSetup } from './AssistantPanel';
 import { Button, linkClass, pressable } from '../ui/Button';
 import { TextTip, Tip, tipTextClass } from '../ui/Tooltip';
@@ -17,6 +17,8 @@ import { POPOVER_OFFSET, popoverPanelClass } from '../ui/Overlay';
 
 type T = ReturnType<typeof useTranslation>['t'];
 type Tone = 'success' | 'neutral' | 'warning';
+
+const hasBodies = (s: StudioState) => s.model.status === 'ready' && s.model.structure.bodies.length > 0;
 
 const ROUTES: AgentKind[] = ['claude-code', 'chatgpt', 'local', 'opencode'];
 const CHATGPT_USAGE = 'https://chatgpt.com/settings/usage';
@@ -283,7 +285,7 @@ function ModelChoiceSection({ status }: { status: AgentStatus }) {
 export function AssistantChoice({ setup = false, menu = false, focusUsage = false }: { setup?: boolean; menu?: boolean; focusUsage?: boolean }) {
   const { t } = useTranslation();
   const state = useAssistant((s) => s.state);
-  const status = selectedStatus(state);
+  const status = nextStatus(selectedStatus(state), useStudio(hasBodies));
   const api = platform().agent;
   const ready = signedIn(status);
   return (
@@ -426,7 +428,7 @@ function AccountActions({ setup, status }: { setup: boolean; status: AgentStatus
 export function AgentChip() {
   const { t } = useTranslation();
   const state = useAssistant((s) => s.state);
-  const status = selectedStatus(state);
+  const status = nextStatus(selectedStatus(state), useStudio(hasBodies));
   const [open, setOpen] = useState(false);
   // "Details" at the plan's limit opens the menu on the usage, which sits below the choice (review A15b, round 1).
   const [toUsage, setToUsage] = useState(false);
