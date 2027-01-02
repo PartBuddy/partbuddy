@@ -4426,6 +4426,24 @@ test('title bar and status bar keep the order of the target picture and fit a wi
   const overlay = await page.evaluate(() => (globalThis as unknown as { navigator: { windowControlsOverlay?: { getTitlebarAreaRect(): { x: number; width: number } } } }).navigator.windowControlsOverlay?.getTitlebarAreaRect());
   if (titleRight && overlay && overlay.width > 0) expect(titleRight.x + titleRight.width).toBeLessThanOrEqual(overlay.x + overlay.width);
   await page.screenshot({ path: test.info().outputPath('bars-1024.png') });
+  // In German too, with a pick named in the status bar: the material stays whole.
+  await page.getByTestId('settings').click();
+  const dialog = page.getByTestId('settings-dialog');
+  await dialog.getByTestId('settings-language').locator('select').selectOption('de');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  const view = await page.getByTestId('viewport').boundingBox();
+  if (!view) throw new Error('viewport not visible');
+  await page.mouse.click(view.x + view.width / 2, view.y + view.height / 2);
+  await expect(status.getByTestId('focus-name')).toBeVisible();
+  const material = status.getByTestId('status-material');
+  await expect(material).toHaveText('Druckprüfung: PLA');
+  const [own, bar] = [await material.boundingBox(), await status.boundingBox()];
+  if (!own || !bar) throw new Error('status bar not measured');
+  expect(own.x + own.width).toBeLessThan(bar.x + bar.width);
+  expect(await fits()).toEqual([]);
+  await expect(await hoverTip(page, material)).toContainText('Damit rechnet die Druckprüfung; das Filament der Körper steht in der Struktur');
+  await page.screenshot({ path: test.info().outputPath('bars-1024-de.png') });
 });
 
 test('a test window made wider than the screen stays beside all displays', async () => {
@@ -4734,8 +4752,8 @@ test('the part material is chosen in the print check and the profiles are edited
   await expect(page.getByTestId('check-material-option').first()).toContainText('Overhang up to');
   await page.getByTestId('check-material-option').filter({ hasText: /^PETG(?!-)/ }).click();
   await expect(chip).toHaveAttribute('data-material', 'petg');
-  // The status bar shows it, without a way to change it there (A17).
-  await expect(page.getByTestId('status-material')).toHaveText('PETG');
+  // The status bar shows it, without a way to change it there (A17), and says whose it is: a body may have a filament of its own.
+  await expect(page.getByTestId('status-material')).toHaveText('Print check: PETG');
   await expect(panel.getByTestId('check-printer').getByRole('button')).toContainText('My printer');
   expect(await axeAtRest(page, '[data-testid="print-check-panel"]')).toEqual([]);
   await closePanel();

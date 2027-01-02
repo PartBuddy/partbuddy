@@ -248,7 +248,8 @@
     "unitsTitle": "Alle Maße in Millimetern",
     "offer": "Nächster Schritt: {action}",
     "connectionStart": "Starten",
-    "material": "Material dieses Teils; wählbar in der Druckprüfung"
+    "material": "Druckprüfung: {material}",
+    "materialTitle": "Damit rechnet die Druckprüfung; das Filament der Körper steht in der Struktur"
   },
   "assistant": {
     "title": "Assistent",
