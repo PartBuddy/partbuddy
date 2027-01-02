@@ -3167,6 +3167,32 @@ test('one click plays the joints one after the other as the check ran them, toge
   await expect(panel.getByTestId('joint-error')).toHaveCount(0);
 });
 
+test('"As designed" takes back a joint the view does not show moved yet', async () => {
+  launched = await launchApp();
+  const target = (fake = new FakeSolidCraft({ controlDir: launched.controlDir }));
+  hingedClips(target);
+  target.joints.push({ id: 10, name: 'Slide', type: 'slider', a: 1, b: 2, frame_a: { origin: [0, 0, 0], z: [1, 0, 0] }, values: [{ name: 'distance', unit: 'mm', value: 0, limits: [0, 20] }] });
+  // The reading after the slide's move is still on its way: the app knows the hinge moved and the slide at 0, as on 2027-01-02.
+  target.answers['joint.list'] = () => ({ joints: target.joints.map((joint) => (joint.name === 'Slide' ? { ...joint, values: [{ ...joint.values[0], value: 0 }] } : joint)), conflicts: [], errors: [], floating: [], links: [] });
+  await target.start();
+  const { page } = launched;
+  await lookAgain(page);
+  await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies');
+  await page.getByTestId('joints').click();
+  const panel = page.getByTestId('joint-panel');
+  for (const [name, key] of [['Hinge', 'Home'], ['Slide', 'End']] as const) {
+    const slider = panel.getByRole('slider', { name });
+    await expect(slider).toBeEnabled();
+    await slider.focus();
+    await page.keyboard.press(key);
+    await expect.poll(() => target.joints.find((joint) => joint.name === name)?.values[0]?.value).not.toBe(0);
+  }
+  await expect(panel.getByRole('slider', { name: 'Hinge' })).toHaveValue('-180');
+  await panel.getByTestId('joint-reset').click();
+  await expect.poll(() => target.joints.map((joint) => joint.values[0]?.value), { timeout: 30_000 }).toEqual([0, 0]);
+  await expect(panel.getByTestId('joint-error')).toHaveCount(0);
+});
+
 test('a gear\'s mate follows its driver in the panel, the playback and what is kept; it has no handle of its own', async () => {
   launched = await launchApp();
   fake = new FakeSolidCraft({ controlDir: launched.controlDir });
