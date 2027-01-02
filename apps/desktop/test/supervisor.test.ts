@@ -295,6 +295,41 @@ describe('SolidCraft supervisor', () => {
     expect(sent.at(-1)).toBe('undo {}');
   });
 
+  it('leaves no hull behind a refused pocket, and what the user hid meanwhile hidden', async () => {
+    const { supervisor, controlDir } = setup();
+    const fake = await startFake(controlDir);
+    supervisor.start();
+    await vi.waitFor(() => expect(supervisor.currentRevision()).not.toBeNull(), { timeout: 5000 });
+    // A body of the hull's name the mirror does not know yet.
+    fake.bodies.push('Scan hull');
+    const undo: (() => void)[] = [];
+    let hiding: Promise<void> | undefined;
+    fake.answers['file.insert_mesh'] = (params) => {
+      const hull = basename(String(params.path), '.stl');
+      expect(fake.bodies).not.toContain(hull);
+      fake.bodies.push(hull);
+      undo.push(() => (fake.bodies = fake.bodies.filter((name) => name !== hull)));
+      // The user hides the body while SolidCraft works on the pocket.
+      hiding = supervisor.visibility({ visible: false, bodies: ['CableClip'], sketches: [] });
+      return { created_bodies: [hull] };
+    };
+    fake.answers['browser.visibility'] = () => {
+      fake.hidden.add('CableClip');
+      undo.push(() => fake.hidden.delete('CableClip'));
+      return { changed: 1 };
+    };
+    fake.answers['mesh.convert'] = () => ({});
+    fake.answers['solid.combine'] = (params) => {
+      expect(params.tools).toEqual([fake.bodies.at(-1)]);
+      throw new Error('the cut leaves nothing');
+    };
+    fake.answers['edit.undo'] = () => (undo.pop()?.(), {});
+    await expect(supervisor.cutPocket('CableClip', new Uint8Array(84), 'Scan hull')).rejects.toThrow('the cut leaves nothing');
+    await hiding;
+    expect(fake.bodies).toEqual(['CableClip', 'Scan hull']);
+    expect([...fake.hidden]).toEqual(['CableClip']);
+  });
+
   it('sews an open part, then patches its holes by hand, and only then lets SolidCraft patch them, which domes a flat one (0.77.0)', async () => {
     const { supervisor, controlDir } = setup();
     const fake = await startFake(controlDir);

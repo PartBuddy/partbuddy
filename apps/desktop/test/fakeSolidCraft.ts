@@ -213,6 +213,7 @@ export class FakeSolidCraft {
         const allowed = (params.allow_paths as string[] | undefined) ?? [];
         const before = this.parameters.map((entry) => ({ ...entry }));
         const joints = structuredClone(this.joints);
+        const bodies = [...this.bodies];
         const results: unknown[] = [];
         for (const [index, step] of commands.entries()) {
           try {
@@ -223,6 +224,7 @@ export class FakeSolidCraft {
             if (params.rollback === true) {
               this.parameters = before;
               this.joints = joints;
+              this.bodies = bodies;
             }
             return { completed: index, results, failed: { index, command: step.command, error: (error as Error).message } };
           }
