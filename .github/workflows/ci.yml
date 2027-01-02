@@ -63,8 +63,9 @@ jobs:
       # Typed lint takes about as long as typecheck and tests together, mostly on one core: it runs beside
       # them at lower priority (the speed checks of the geometry tests measure time) and without worker threads,
       # which slow both down on four cores. The step "Lint" below shows its output and result. RUNNER_TEMP is emptied for every job.
+      # The shell runs with -e: without `|| r=$?` a lint error would end it before the result is written.
       - name: Start lint
-        run: (nice -n 10 pnpm lint --concurrency off > "$RUNNER_TEMP/lint.log" 2>&1; echo $? > "$RUNNER_TEMP/lint.exit") &
+        run: (r=0; nice -n 10 pnpm lint --concurrency off > "$RUNNER_TEMP/lint.log" 2>&1 || r=$?; echo "$r" > "$RUNNER_TEMP/lint.exit") &
 
       - name: Typecheck
         run: pnpm typecheck
