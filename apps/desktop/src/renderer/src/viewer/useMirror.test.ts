@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import type { MirroredSketch } from '../../../shared/contract';
+import type { MirroredSketch, Structure } from '../../../shared/contract';
 import type { BodyModel } from '../state/store';
-import { sameParts } from './useMirror';
+import { sameParts, untouched } from './useMirror';
 
 const face = (index: number, name: string, area = 100) => ({ index, name, area, centroid: [0, 0, index] });
 const body = (name: string, faces: ReturnType<typeof face>[]) => ({ name, model: { table: { faces } } }) as unknown as BodyModel;
@@ -25,5 +25,14 @@ describe('what is picked while a revision comes in', () => {
     expect(next([box(), body('Body2', [])])).toBe(false);
     expect(next([box()], [sketch(6)])).toBe(false);
     expect(next([box()], [])).toBe(false);
+  });
+
+  it('stays through a note, and goes with the smallest change of the part or its structure', () => {
+    const structure = (hidden = false, ms = 1) => ({ features: [{ id: 1, name: 'Box', ms }], marker: null, bodies: [{ name: 'Body1', visible: !hidden, feature: null }], sketches: [] }) as unknown as Structure;
+    const now = { ...shown, structure: structure() };
+    expect(untouched(now, { bodies: [box()], sketches: [sketch(5)], structure: structure(false, 2) })).toBe(true);
+    expect(untouched(now, { ...now, bodies: [body('Body1', [face(0, 'top', 100.05), face(1, 'side')])] })).toBe(false);
+    expect(untouched(now, { ...now, structure: structure(true) })).toBe(false);
+    expect(untouched(now, { ...now, sketches: [{ ...sketch(5), curves: [] }] })).toBe(false);
   });
 });

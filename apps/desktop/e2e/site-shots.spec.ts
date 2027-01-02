@@ -408,7 +408,7 @@ test('website pictures', async () => {
       const revision = (await page.getByTestId('viewer').getAttribute('data-revision')) ?? '';
       await page.getByTestId('hud-note').click();
       await expect(page.getByTestId('note-pin')).toHaveCount(1, { timeout: 15_000 });
-      // The note is saved in the design, and the revision that makes lets go of what is picked.
+      // The note is saved in the design, and the face noted stays picked through the revision that makes.
       await expect(page.getByTestId('viewer')).not.toHaveAttribute('data-revision', revision, { timeout: 15_000 });
       // The plate's top, for which every tool shows, right of the snap and clear of the screw hole.
       await page.keyboard.press('Escape');
