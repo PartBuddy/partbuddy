@@ -73,6 +73,7 @@ import { LogFile } from './logFile';
 import { keepSketch, listSketches, loadSketch } from './projects/sketches';
 import { summarizeComparison } from './projects/versionCompare';
 import { gramsOf } from '../shared/mass';
+import { filamentOf } from '../shared/partNotes';
 import { VersionStore, type VersionReason } from './projects/versionStore';
 import { readVersion } from './solidcraft/engineVersion';
 import { safeDesignFileName } from './solidcraft/headless';
@@ -1341,7 +1342,7 @@ if (!app.requestSingleInstanceLock()) {
                 // The mass from the ready-to-print check's shell estimate, when the check is of this revision.
                 const measured = printCheck?.revision === supervisor.currentRevision()?.revision ? printCheck?.bodies?.find((entry) => entry.name === body.name) : undefined;
                 const grams = measured && print.material.density ? gramsOf(measured.shell, print.material.density) : undefined;
-                return { ...body, quantity: parts[body.name]?.quantity ?? 1, filament: parts[body.name]?.filament ?? '', down: downs[body.name], grams };
+                return { ...body, quantity: parts[body.name]?.quantity ?? 1, filament: filamentOf(parts, body.name), down: downs[body.name], grams };
               }),
             )
             .catch(() => []),
@@ -2234,9 +2235,9 @@ if (!app.requestSingleInstanceLock()) {
       await readSavedFaces().catch((error: unknown) => {
         log(`print faces not read from the saved design before the slicer: ${(error as Error).message}`);
       });
-      const { name, unverified, lost, filaments } = await supervisor.sendToSlicer(slicer, printFacesNow(), discard);
+      const { name, unverified, lost, filaments, needs, saved } = await supervisor.sendToSlicer(slicer, printFacesNow(), discard);
       log(lost ? `asked before parts or painted surfaces are lost in ${name}` : `opened the design in ${name}`);
-      return { name, ...(unverified.length > 0 ? { unverified } : {}), ...(lost ? { lost } : {}), ...(filaments ? { filaments } : {}) };
+      return { name, ...(unverified.length > 0 ? { unverified } : {}), ...(lost ? { lost } : {}), ...(filaments ? { filaments } : {}), ...(needs ? { needs: needs.slice(0, 500), saved } : {}) };
     });
     bridge.handle(invokeChannels.designPrintFaces, () => printFacesNow());
     bridge.handle(invokeChannels.designPlaceholder, ({ body, placeholder }) => {
@@ -2367,6 +2368,12 @@ if (!app.requestSingleInstanceLock()) {
       await supervisor.renameBody(body, name);
       log('renamed a body');
       return undefined;
+    });
+    bridge.handle(invokeChannels.designColour, async (command) => {
+      assistantIdle();
+      await supervisor.colour(command);
+      log('coloured bodies');
+      return (await supervisor.history()).revision;
     });
     bridge.handle(invokeChannels.designVisibility, async (command) => {
       // Visibility decides what is mirrored, checked and exported, like a change of the design (audit G7).

@@ -278,6 +278,8 @@ export interface Notice {
   action?: { label: string; run: () => void; testId?: string };
   /** The raw message behind a failure, folded away under "Details" (UI 2027 concept, section 11). */
   detail?: string;
+  /** What the slicer's filament slots have to hold, as a list under the text; `slot` is null where the slicer numbers them itself. */
+  slots?: { slot: number | null; colour: string | null; title: string; bodies: string }[];
   /** Stays until closed although it is no failure (a new version to download). */
   sticky?: boolean;
 }
@@ -544,6 +546,8 @@ export interface StudioState {
   /** A whole body (by name) or sketch (by id) picked in the structure tree, or bodies a frame took; lit in the view. */
   treeSelection: TreeSelection | null;
   selectInTree: (item: TreeSelection | null) => void;
+  /** A colour being tried on bodies (null: none of their own), shown until the design has it or refused it. */
+  colourTrial: { bodies: string[]; colour: string | null; /** Kept: shown until this revision is here, as the one before may still arrive. */ until?: number } | null;
   changes: LiveChanges | null;
   /**
    * How strongly the faces the latest step changed are tinted, 0 to 1: a short glow after each
@@ -852,6 +856,7 @@ export const useStudio = create<StudioState>()((set, get) => ({
     // A scan picked is one to work on: its panel opens.
     set(({ scanGuide }) => ({ treeSelection, selection: null, selections: [], ...(treeSelection?.kind === 'scan' && !scanGuide.open ? { scanGuide: { ...scanGuide, open: true } } : {}) }));
   },
+  colourTrial: null,
   changes: null,
   changeGlow: 0,
   setChangeGlow: (changeGlow) => {
@@ -868,13 +873,16 @@ export const useStudio = create<StudioState>()((set, get) => ({
   },
   setModel: (model) => {
     // Face indices change on every rebuild (ADR 0004), so a selection does not survive one.
-    set({ model, hover: null, selection: null, selections: [], ...(sameDesign(model) ? {} : { viewHidden: [], measurePoints: [], measurements: [] }) });
+    set((state) => ({ model, colourTrial: trialAfter(state.colourTrial, state.model, model), hover: null, selection: null, selections: [], ...(sameDesign(model) ? {} : { viewHidden: [], measurePoints: [], measurements: [] }) }));
   },
   showRevision: (model, changes, named, latency) => {
     // The save that names a design and changes nothing on it (B2) keeps what the user selected;
     // anything else starts without a selection.
     const hidden = sameDesign(model) ? {} : { viewHidden: [], measurePoints: [], measurements: [] };
-    set(named ? { model, latency, ...hidden } : { model, changes, latency, hover: null, selection: null, selections: [], ...hidden });
+    set((state) => {
+      const colourTrial = trialAfter(state.colourTrial, state.model, model);
+      return named ? { model, latency, colourTrial, ...hidden } : { model, changes, colourTrial, latency, hover: null, selection: null, selections: [], ...hidden };
+    });
   },
   markGhost: null,
   setMarkGhost: (markGhost) => {
@@ -937,6 +945,10 @@ export function samePick(a: Pick | null, b: Pick | null): boolean {
   if (a === null || b === null) return a === b;
   return a.kind === b.kind && a.body === b.body && pickIndex(a) === pickIndex(b);
 }
+
+/** The colour shown before SolidCraft has it, once `model` follows `before`: kept while its revision is still to come. */
+export const trialAfter = (trial: StudioState['colourTrial'], before: ModelState, model: ModelState): StudioState['colourTrial'] =>
+  trial?.until !== undefined && before.status === 'ready' && model.status === 'ready' && before.documentId === model.documentId && trial.until > model.revision ? trial : null;
 
 /** Whether what is hidden in the view stays with `model`: it does for the same design, another one shows every body. */
 function sameDesign(model: ModelState): boolean {

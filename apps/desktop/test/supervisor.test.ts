@@ -449,7 +449,8 @@ describe('SolidCraft supervisor', () => {
       writeFileSync(join(project, 'parts.json'), JSON.stringify({ parts: { Loose: { quantity: 1, printed: 0, filament: 'PETG', note: '' } } }));
       const sent = async () => {
         vi.mocked(spawn).mockImplementationOnce(() => child('spawn'));
-        await supervisor.sendToSlicer('bambu');
+        // The note's filament is a slot of its own, and the user hears which.
+        expect(await supervisor.sendToSlicer('bambu')).toEqual({ name: 'Bambu Studio', unverified: [], needs: [{ colour: null, filament: '', bodies: ['Box', 'Lid'] }, { colour: null, filament: 'PETG', bodies: ['Loose'] }], saved: false });
         return String((vi.mocked(spawn).mock.calls.at(-1)?.[1] as string[] | undefined)?.[0]);
       };
       const first = await sent();
@@ -462,6 +463,19 @@ describe('SolidCraft supervisor', () => {
       const settings = strFromU8(unzipSync(readFileSync(first))['Metadata/model_settings.config'] ?? new Uint8Array());
       expect(settings).toContain('<metadata key="name" value="Loose"/><metadata key="extruder" value="2"/>');
       expect(settings).toContain('<metadata key="name" value="Box + Lid"/><metadata key="extruder" value="1"/>');
+    });
+
+    it('names no slots for a slicer that reads none from the file', async () => {
+      const { supervisor, fake } = await started({ program: process.execPath });
+      const project = mkdtempSync(join(tmpdir(), 'partbuddy-project-'));
+      cleanups.push(() => {
+        rmSync(project, { recursive: true, force: true });
+      });
+      Object.assign(supervisor as unknown as Record<string, unknown>, { designFile: join(project, 'Case.sc') });
+      writeFileSync(join(project, 'parts.json'), JSON.stringify({ parts: { Loose: { quantity: 1, printed: 0, filament: 'PETG', note: '' } } }));
+      fake.answers['file.slicers'] = () => ({ slicers: [{ id: 'prusa', name: 'PrusaSlicer', program: process.execPath }] });
+      vi.mocked(spawn).mockImplementationOnce(() => child('spawn'));
+      expect(await supervisor.sendToSlicer('prusa')).toEqual({ name: 'PrusaSlicer', unverified: [] });
     });
 
     it('says when the slicer cannot be started instead of reporting it opened', async () => {

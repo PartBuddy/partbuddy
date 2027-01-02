@@ -2762,13 +2762,14 @@ test('a logo in colours becomes a coloured body per fill, inlaid flush in the fa
     await page.screenshot({ path: test.info().outputPath('logo-colours-form.png') });
     await page.getByTestId('block-apply').click();
     await expect(page.getByTestId('mesh-summary')).not.toContainText('3 bodies', { timeout: 30_000 });
-    // Every body but the box has its colour in the tree, also a piece a cut split in two.
+    // Every body has its dot in the tree, and all but the box a colour of their own, also a piece a cut split in two.
     await projectTab(page, 'structure');
     const count = await page.getByTestId('structure-body').count();
-    await expect(page.getByTestId('structure-body-colour')).toHaveCount(count - 1);
+    await expect(page.getByTestId('structure-body-colour')).toHaveCount(count);
+    await expect(page.locator('[data-testid="structure-body-colour"][data-colour^="#"]')).toHaveCount(count - 1);
     // Only the fox's bodies: the badge from before keeps its own two colours.
     const swatches = await page.getByTestId('structure-body').filter({ hasText: 'twemoji-fox' }).getByTestId('structure-body-colour').all();
-    expect(new Set(await Promise.all(swatches.map((swatch) => swatch.getAttribute('title')))).size).toBe(3);
+    expect(new Set(await Promise.all(swatches.map((swatch) => swatch.getAttribute('data-colour')))).size).toBe(3);
     type Logos = { partbuddy: { design: { logoAt(point: number[]): Promise<{ logo: string; offset: number[] | null } | null> } } };
     const fox = await page.evaluate(() => (globalThis as unknown as Logos).partbuddy.design.logoAt([10, 0, 5]));
     expect(fox?.logo).toBe('SVG-Logo twemoji-fox');
@@ -2798,7 +2799,7 @@ test('a logo of one colour goes in flush and to the slicer as one object with it
   };
   const launched = await launchApp({ isolated: false, work, env });
   const { app, page } = launched;
-  type Bridge = { partbuddy: { design: { applyBlock(block: unknown): Promise<void>; slicers(): Promise<{ id: string }[]>; sendToSlicer(id: string): Promise<unknown> } } };
+  type Bridge = { partbuddy: { design: { applyBlock(block: unknown): Promise<void>; colour(change: { bodies: string[]; colour: string | null }): Promise<void>; slicers(): Promise<{ id: string }[]>; sendToSlicer(id: string): Promise<unknown> } } };
   try {
     await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
     await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a box');
@@ -2822,13 +2823,128 @@ test('a logo of one colour goes in flush and to the slicer as one object with it
       }) as unknown as typeof processes.spawn;
       process.getBuiltinModule('node:module').syncBuiltinESMExports();
     });
-    await page.evaluate((id) => (globalThis as unknown as Bridge).partbuddy.design.sendToSlicer(id), slicer?.id ?? '');
-    const sent = (await app.evaluate(() => (globalThis as { sentFile?: string }).sentFile)) ?? '';
-    copyFileSync(sent, test.info().outputPath('inlay.3mf'));
-    const files = unzipSync(readFileSync(sent));
-    const settings = strFromU8(files['Metadata/model_settings.config'] ?? new Uint8Array());
+    const send = () => page.evaluate((id) => (globalThis as unknown as Bridge).partbuddy.design.sendToSlicer(id), slicer?.id ?? '');
+    const read = async (name: string) => {
+      const sent = (await app.evaluate(() => (globalThis as { sentFile?: string }).sentFile)) ?? '';
+      copyFileSync(sent, test.info().outputPath(name));
+      const files = unzipSync(readFileSync(sent));
+      return { files, settings: strFromU8(files['Metadata/model_settings.config'] ?? new Uint8Array()), model: strFromU8(files['3D/3dmodel.model'] ?? new Uint8Array()) };
+    };
+    await send();
+    const { files, settings } = await read('inlay.3mf');
     expect(settings).toMatch(/<part id="\d+" subtype="normal_part"><metadata key="name" value="Body1"\/><metadata key="extruder" value="1"\/><\/part><part id="\d+" subtype="normal_part"><metadata key="name" value="Ring 000000 1"\/><metadata key="extruder" value="2"\/>/);
     expect(strFromU8(files['3D/3dmodel.model'] ?? new Uint8Array()).match(/<item\b/g)).toHaveLength(1);
+
+    // Bodies with a colour and no filament noted: a slot each, no colour left in the file that Bambu Studio would ask about,
+    // and the result says what goes into which slot.
+    /* eslint-disable no-restricted-syntax -- a filament colour as the design stores it */
+    const colour = async (bodies: string[]) => {
+      await page.evaluate((names) => (globalThis as unknown as Bridge).partbuddy.design.colour({ bodies: names, colour: '#c9252d' }), bodies);
+      await projectTab(page, 'structure');
+      await expect(page.locator('[data-testid="structure-body-colour"][data-colour="#c9252d"]')).toHaveCount(bodies.length);
+    };
+    await colour(['Body1']);
+    await page.getByTestId('export').click();
+    await page.locator(`[data-testid="export-slicer"][data-slicer="${slicer?.id ?? ''}"]`).click();
+    const slots = page.getByTestId('notice-slots').getByRole('listitem');
+    const anyway = page.getByTestId('export-confirm-go');
+    await expect(slots.or(anyway).first()).toBeVisible({ timeout: 30_000 });
+    if (await anyway.isVisible()) await anyway.click();
+    await expect(slots).toHaveText([/Slot 1Red\s*Body1\s*#c9252d/, /Slot 2Own colour\s*Ring 000000 1\s*#000000/], { timeout: 30_000 });
+    await page.screenshot({ path: test.info().outputPath('slots.png') });
+    const two = await read('two-colours.3mf');
+    expect(two.model).not.toMatch(/ (?:pid|pindex|p[123])="/);
+    expect([...two.settings.matchAll(/<part [^>]*>.*?key="extruder" value="(\d+)"/g)].map((match) => match[1])).toEqual(['1', '2']);
+    await colour(['Body1', 'Ring 000000 1']);
+    expect(await send()).toMatchObject({ needs: [{ colour: '#c9252d', filament: '', bodies: ['Body1', 'Ring 000000 1'] }], saved: false });
+    const one = await read('one-colour.3mf');
+    expect(one.model).not.toMatch(/ (?:pid|pindex|p[123])="/);
+    expect([...one.settings.matchAll(/<part [^>]*>.*?key="extruder" value="(\d+)"/g)].map((match) => match[1])).toEqual(['1', '1']);
+    /* eslint-enable no-restricted-syntax */
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
+test('the copies of a part share their colour and filament, and one slot in the slicer', async () => {
+  test.setTimeout(120_000);
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-copies-'));
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7950',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { app, page } = launched;
+  type Bridge = { partbuddy: { design: { slicers(): Promise<{ id: string }[]>; sendToSlicer(id: string): Promise<unknown> } } };
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a box');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
+    await turnEnded(page);
+    const done = page.getByText('Steps: done');
+    const copy = async (x: number) => {
+      const commands = [...(x > 30 ? [] : [{ command: 'component.from_bodies', params: { bodies: ['Body1'] } }]), { command: 'occurrence.copy', params: { component: 'Body1', translate: [x, 0, 0] } }];
+      await showAssistant(page);
+      const before = await done.count();
+      await page.getByRole('textbox', { name: 'Message to the assistant' }).fill(`Run the steps ${JSON.stringify(commands)}`);
+      await page.getByRole('button', { name: 'Send' }).click();
+      await expect(done).toHaveCount(before + 1, { timeout: 30_000 });
+      await turnEnded(page);
+      await projectTab(page, 'structure');
+    };
+    await copy(30);
+    await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
+    const rows = page.getByTestId('structure-body');
+    const details = page.getByTestId('part-details');
+    const filament = details.getByTestId('part-filament');
+
+    // Given to the second copy, both stand at the first as well.
+    await rows.nth(1).getByTestId('part-expand').click();
+    await filament.fill('PETG');
+    await filament.press('Tab');
+    await rows.nth(1).getByTestId('structure-body-colour').click();
+    await page.getByTestId('colour-palette').getByRole('option', { name: 'Orange' }).click();
+    await page.getByTestId('body-colour-close').click();
+    // eslint-disable-next-line no-restricted-syntax -- a filament colour as the design stores it
+    const orange = page.locator('[data-testid="structure-body-colour"][data-colour="#d9541e"]');
+    await expect(orange).toHaveCount(2);
+    await rows.nth(0).getByTestId('part-expand').click();
+    await expect(filament).toHaveValue('PETG');
+
+    // A copy made later has them too.
+    await copy(60);
+    await expect(page.getByTestId('mesh-summary')).toContainText('3 bodies', { timeout: 30_000 });
+    await expect(orange).toHaveCount(3);
+    await rows.nth(2).getByTestId('part-expand').click();
+    await expect(filament).toHaveValue('PETG');
+    await page.screenshot({ path: test.info().outputPath('copies.png') });
+
+    const slicer = (await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.slicers())).find((entry) => /bambu|orca/i.test(entry.id));
+    test.skip(!slicer, 'neither Bambu Studio nor OrcaSlicer is installed');
+    // The slicer's window stays shut.
+    await app.evaluate(() => {
+      const processes = process.getBuiltinModule('node:child_process');
+      const { EventEmitter } = process.getBuiltinModule('node:events');
+      processes.spawn = (() => {
+        const child = Object.assign(new EventEmitter(), { unref: () => undefined });
+        setImmediate(() => child.emit('spawn'));
+        return child;
+      }) as unknown as typeof processes.spawn;
+      process.getBuiltinModule('node:module').syncBuiltinESMExports();
+    });
+    const sent = (await page.evaluate((id) => (globalThis as unknown as Bridge).partbuddy.design.sendToSlicer(id), slicer?.id ?? '')) as { needs?: { colour: string; filament: string; bodies: string[] }[] };
+    expect(sent.needs).toHaveLength(1);
+    // eslint-disable-next-line no-restricted-syntax -- a filament colour as the design stores it
+    expect(sent.needs?.[0]).toMatchObject({ colour: '#d9541e', filament: 'PETG' });
+    expect(sent.needs?.[0]?.bodies).toHaveLength(3);
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });

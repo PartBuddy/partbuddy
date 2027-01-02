@@ -114,6 +114,7 @@
   --spacing-search: var(--cs-size-search);
   --spacing-toast: var(--cs-size-toast);
   --spacing-toast-detail: var(--cs-size-toast-detail);
+  --spacing-toast-slots: var(--cs-size-toast-slots);
 
   --animate-progress: cs-progress var(--cs-duration-slow) var(--cs-easing-standard) infinite;
   /* Overlays: popovers, menus and tooltips rise in from their trigger; dialogs scale in slightly. */

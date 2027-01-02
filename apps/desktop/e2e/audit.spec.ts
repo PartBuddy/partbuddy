@@ -935,6 +935,13 @@ for (const run of RUNS) {
         await hover(row.getByRole('button', { name: /ausblenden|Hide/ }));
         await expect(page.getByRole('tooltip').first()).toBeVisible();
       });
+      await step('body-colour', async () => {
+        await projectTab(page, 'structure');
+        await page.getByTestId('structure-body-colour').first().click();
+        await expect(page.getByTestId('body-colour')).toBeVisible();
+        await page.getByTestId('colour-own-toggle').click();
+      });
+      await page.keyboard.press('Escape');
       await step('tree-context-menu', async () => {
         await projectTab(page, 'structure');
         await page.getByTestId('structure-body').first().click({ button: 'right' });

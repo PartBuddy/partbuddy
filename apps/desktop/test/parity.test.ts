@@ -126,6 +126,7 @@ const PARITY: Record<InvokeChannel, Parity> = {
   [invokeChannels.designTimeline]: { command: 'timeline.roll_to' },
   [invokeChannels.designVisibility]: { command: 'browser.visibility' },
   [invokeChannels.designRenameBody]: { command: 'body.rename' },
+  [invokeChannels.designColour]: { command: 'appearance.assign' },
   [invokeChannels.designInsert]: { reason: FILES },
   [invokeChannels.designRepair]: { command: 'mesh.convert' },
   [invokeChannels.designRepairBody]: { command: 'body.repair' },

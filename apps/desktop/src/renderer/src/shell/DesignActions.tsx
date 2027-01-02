@@ -13,8 +13,9 @@ import { ExportConfirm } from '../print/ExportConfirm';
 import { SlicerLossConfirm, type SlicerLoss } from '../print/SlicerLossConfirm';
 import { asksBeforeExport } from '../print/report';
 import { onceFilePicked, platform } from '../platform';
-import { useStudio, type ExportTarget } from '../state/store';
+import { useStudio, type ExportTarget, type Notice } from '../state/store';
 import { Button, IconButton } from '../ui/Button';
+import { colourNames } from './BodyColour';
 import { VersionsDialog } from './VersionsDialog';
 import { Menu, MenuItem, MenuPopover, MenuSection } from '../ui/Menu';
 import { failureNotice, type FailureOptions } from '../ui/failure';
@@ -67,13 +68,14 @@ export function DesignActions({ children }: { children: (parts: DesignActionPart
   const hasBodies = model.status === 'ready' && model.bodies.length > 0;
 
   const run = useCallback(
-    async (action: () => Promise<string | null | { text: string; reveal: true }>, failure: FailureOptions = {}) => {
+    async (action: () => Promise<string | null | { text: string; reveal: true } | Notice>, failure: FailureOptions = {}) => {
       if (working.current) return;
       working.current = true;
       try {
         const done = await action();
         // An exported file says where it went, with a way to it (usability U-07).
-        if (typeof done === 'object' && done !== null)
+        if (typeof done === 'object' && done !== null && 'tone' in done) setNotice(done);
+        else if (typeof done === 'object' && done !== null)
           setNotice({ tone: 'success', text: done.text, action: { label: t('actions.showInFolder'), testId: 'notice-reveal', run: () => void platform().design.revealExport() } });
         else if (done) setNotice({ tone: 'success', text: done });
         // A cancelled save dialog leaves no "Exporting …" behind.
@@ -145,6 +147,17 @@ export function DesignActions({ children }: { children: (parts: DesignActionPart
     return left.length > 0 ? ` ${t('actions.hiddenLeftOut', { bodies: left.slice(0, 5).join(', ') + (left.length > 5 ? ' …' : '') })}` : '';
   };
 
+  // What goes into which filament slot: the slicer takes the slots from the file, but neither their colours nor filaments.
+  const slots = (needs: { colour: string | null; filament: string; bodies: string[] }[], saved: boolean | undefined): Notice['slots'] => {
+    const names = colourNames(t);
+    return needs.map(({ colour, filament, bodies }, i) => ({
+      slot: saved ? null : i + 1,
+      colour,
+      title: [colour ? (names.get(colour) ?? t('structure.colour.own')) : t('actions.slotNoColour'), filament].filter(Boolean).join(', '),
+      bodies: bodies.join(', '),
+    }));
+  };
+
   // A red ready-to-print check, or one still measuring or not fully measured, asks once before the export (M7, X-1); it does not stop it.
   const exportNow = (target: ExportTarget, discard = false) => {
     // Writing and checking take seconds on a large part: the notice says it runs until the result replaces it. For a file
@@ -155,12 +168,14 @@ export function DesignActions({ children }: { children: (parts: DesignActionPart
     void run(async () => {
       if (target.startsWith('slicer:')) {
         // To the slicer (B8): SolidCraft starts it with the printable bodies on their print faces.
-        const { name, unverified, lost, filaments } = await platform().design.sendToSlicer(target.slice('slicer:'.length), discard);
+        const { name, unverified, lost, filaments, needs, saved } = await platform().design.sendToSlicer(target.slice('slicer:'.length), discard);
         if (lost) {
           setLoss({ target, ...lost });
           return null;
         }
-        return `${t('actions.sentToSlicer', { name })}${filaments ? ` ${t('actions.slicerFilaments', { count: filaments })}` : ''}${unchecked(unverified)}${hidden()}`;
+        const text = `${t('actions.sentToSlicer', { name })}${filaments ? ` ${t('actions.slicerFilaments', { count: filaments })}` : ''}${unchecked(unverified)}${hidden()}${needs ? ` ${t(saved ? 'actions.slotsSaved' : 'actions.slots')}` : ''}`;
+        // Read beside the slicer while setting it up, so it stays.
+        return needs ? { tone: 'info' as const, text, slots: slots(needs, saved) ?? [], sticky: true } : text;
       }
       if (target === 'share') {
         // The sharing package (F5): the main process opens its folder in Explorer.

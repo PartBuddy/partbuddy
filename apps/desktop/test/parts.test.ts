@@ -4,7 +4,8 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { partsProgress, readParts, writePart } from '../src/main/projects/parts';
+import { filamentSlots, partsProgress, readParts, writePart } from '../src/main/projects/parts';
+import { filamentOf } from '../src/shared/partNotes';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -33,6 +34,22 @@ describe('parts list (P6)', () => {
     expect(readParts(dir).parts['Fuß']).toEqual(note(4, 2, 'TPU schwarz'));
     // Gehäuse 1/1, Deckel 0/1 (no entry yet), Fuß 2/4.
     expect(partsProgress(dir)).toEqual({ printed: 3, total: 6 });
+  });
+
+  it('notes one filament for all copies of a part, also for one made later, and prints them in one slot', () => {
+    const dir = folder();
+    const bodies = ['Foot', 'Foot (Foot:2)', 'Foot (1)', 'Box'];
+    writePart(dir, 'Box', note(1, 0, 'PLA'), bodies);
+    writePart(dir, 'Foot (Foot:2)', note(3, 1, 'PETG', 'left'), bodies);
+    const { parts } = readParts(dir);
+    expect(['Foot', 'Foot (Foot:2)', 'Foot (Arm:2/Foot:1)', 'Foot (1)', 'Box'].map((body) => filamentOf(parts, body))).toEqual(['PETG', 'PETG', 'PETG', '', 'PLA']);
+    // Copies, printed copies and the note stay each one's own.
+    expect(parts).toEqual({ Box: note(1, 0, 'PLA'), Foot: note(1, 0, 'PETG'), 'Foot (Foot:2)': note(3, 1, 'PETG', 'left') });
+    expect(filamentSlots(['Foot', 'Foot (Foot:2)', 'Foot (Foot:3)', 'Box'], parts).slots).toEqual({ Foot: 1, 'Foot (Foot:2)': 1, 'Foot (Foot:3)': 1, Box: 2 });
+    writePart(dir, 'Foot', note(1, 0), bodies);
+    expect(filamentOf(readParts(dir).parts, 'Foot (Foot:2)')).toBe('');
+    // A list from before, with the filament at a further copy only.
+    expect(filamentOf({ 'Foot (Foot:2)': note(1, 0, 'ASA') }, 'Foot')).toBe('ASA');
   });
 
   it('keeps entries of bodies that are gone, unknown fields, and never more printed than needed', () => {

@@ -82,7 +82,7 @@ const nameOf = (row: HTMLElement) =>
 /** How long typed letters add up to one search (as in the explorer and in React Aria's own lists). */
 const TYPEAHEAD_MS = 600;
 
-export function Tree({ label, first, children, testId }: { label: string; first: string; children: ReactNode; testId: string }) {
+export function Tree({ label, first, several = false, children, testId }: { label: string; first: string; /** Ctrl adds rows to the selection. */ several?: boolean; children: ReactNode; testId: string }) {
   const [current, setCurrent] = useState(first);
   const typed = useRef({ text: '', at: 0 });
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -122,6 +122,7 @@ export function Tree({ label, first, children, testId }: { label: string; first:
         ref={stop}
         role="tree"
         aria-label={label}
+        aria-multiselectable={several}
         onKeyDown={onKeyDown}
         className="flex min-h-0 w-full min-w-0 flex-1 scroll-pt-row flex-col overflow-y-auto py-1"
         data-testid={testId}
@@ -421,7 +422,8 @@ export function TreeItem({
   dimmed?: boolean;
   expanded?: boolean;
   onExpand?: (open: boolean) => void;
-  onSelect?: () => void;
+  /** `adding`: Ctrl was held, in a tree that takes several. */
+  onSelect?: (adding: boolean) => void;
   onOpen?: () => void;
   onEnter?: () => void;
   onSpace?: () => void;
@@ -465,7 +467,7 @@ export function TreeItem({
       event.preventDefault();
       run();
     };
-    if (event.key === 'Enter') handled(onEnter ?? onSelect);
+    if (event.key === 'Enter') handled(onEnter ?? (onSelect && (() => onSelect(event.ctrlKey || event.metaKey))));
     else if (event.key === 'F2') handled(onRename);
     // Delete runs the row's own delete (W4), as its menu row would; not while that says why it cannot. While places of a
     // scan are being marked to go, the key takes those (`scan.cut`), not the scan itself.
@@ -487,14 +489,18 @@ export function TreeItem({
       {...(label === undefined ? {} : { 'aria-label': label })}
       aria-selected={selected ?? false}
       {...(expanded === undefined ? {} : { 'aria-expanded': expanded })}
+      // React passes events up through portals: a click in the popover of a row's tool is not one on the row.
       onClick={(event) => {
-        if (event.detail <= 1) onSelect?.();
+        if (event.detail <= 1 && event.currentTarget.contains(event.target as Node)) onSelect?.(event.ctrlKey || event.metaKey);
       }}
-      onDoubleClick={onOpen}
+      onDoubleClick={(event) => {
+        if (event.currentTarget.contains(event.target as Node)) onOpen?.();
+      }}
       onKeyDown={onKeyDown}
       onContextMenu={(event) => {
         if (!actions?.length) return;
-        onSelect?.();
+        // A row among the picked ones keeps them all: its colour goes to each.
+        if (!selected) onSelect?.(false);
         menu.onContextMenu(event);
       }}
       style={indent}

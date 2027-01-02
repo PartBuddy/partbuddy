@@ -130,6 +130,7 @@ const api: PartBuddyApi = {
     sweepJoints: (sweeps) => invoke(invokeChannels.designSweepJoints, { sweeps }),
     timeline: (command) => invoke(invokeChannels.designTimeline, command),
     visibility: (command) => invoke(invokeChannels.designVisibility, command),
+    colour: (command) => invoke(invokeChannels.designColour, command),
     renameBody: (body, name) => invoke(invokeChannels.designRenameBody, { body, name }),
     insert: (path, others) => invoke(invokeChannels.designInsert, path === undefined ? {} : { path, others }),
     convertMesh: (body) => invoke(invokeChannels.designRepair, { body }),

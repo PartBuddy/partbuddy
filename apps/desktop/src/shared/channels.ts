@@ -106,6 +106,7 @@ export const invokeChannels = {
   designTimeline: 'design:timeline',
   designVisibility: 'design:visibility',
   designRenameBody: 'design:rename-body',
+  designColour: 'design:colour',
   designInsert: 'design:insert',
   designRepair: 'design:repair',
   designRepairBody: 'design:repair-body',

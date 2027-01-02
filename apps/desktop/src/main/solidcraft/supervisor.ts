@@ -10,7 +10,7 @@ import { createActor, fromCallback, fromPromise } from 'xstate';
 import type { ConnectionStatus, ExportFormat, MirrorRevision } from '../../shared/contract';
 import type { UpstreamTools } from '../agents/gateProxy';
 import { joinPieces } from '../print/pieces3mf';
-import { filamentsShort, writeSlicerFile, type Losses } from '../print/slicerProject';
+import { savedFilaments, writeSlicerFile, type Losses } from '../print/slicerProject';
 import { EXPORT_QUALITY } from '../../shared/exportQuality';
 import { restMoves } from '../../shared/printPose';
 import { layStl } from './layStl';
@@ -19,7 +19,7 @@ import type { BodyMove } from '../../shared/scan';
 import { ControlClient, ControlError } from './controlClient';
 import { execCli } from './execCli';
 import { cliBeside, endpointForPort, findExecutable, findRunning, type ControlEndpoint, type Environment } from './discovery';
-import type { ClearanceResult, DesignAction, JointSweep, JointSweepResult, MeasureItem, MeasureResult, PartInsert, PartsLibrary, TimelineCommand, VisibilityCommand } from '../../shared/contract';
+import type { ClearanceResult, ColourCommand, DesignAction, JointSweep, JointSweepResult, MeasureItem, MeasureResult, PartInsert, PartsLibrary, TimelineCommand, VisibilityCommand } from '../../shared/contract';
 import { ActionService, flatNormal, type ActionPreview, type ExplodedBody, type FitPiece, type GifStudy, type JointDrive } from './actions';
 import { plannedBlock } from '../../shared/intent';
 import { watchBuild, type KeepIntent } from '../projects/intent';
@@ -36,7 +36,7 @@ import { scanInsertSteps, scanSketchSteps } from './scanSketch';
 import { scanFreeformSteps } from './scanFreeform';
 import { resolvePrintFaces, savedPrintFaces } from '../projects/assembly';
 import { isVersionCopy, nameInDesign, VERSION_COMPONENT } from '../projects/versionCompare';
-import { filamentSlots, readParts } from '../projects/parts';
+import { filamentSlots, readParts, type SlotNeed } from '../projects/parts';
 import { freeBodyName, libraryOf } from './standardParts';
 import { cliReferences, type PartReferences } from './partReference';
 import { ProjectStore, slicerFileOf } from '../projects/projectStore';
@@ -683,9 +683,10 @@ export class SolidCraftSupervisor {
    * "Reload from disk" found the old one. Other slicers get SolidCraft's (`file.send_to_slicer`), which knows the formats they take.
    * `faces`: the print face of each body by name, as PartBuddy keeps them (SolidCraft does not list its own).
    * `lost`: parts the slicer's project would lose, or their painted surfaces; nothing was written and the slicer not
-   * started, unless `discard`. `filaments`: how many the design needs where the slicer's own project has fewer.
+   * started, unless `discard`. `filaments`: how many the design needs where the slicer's own project has fewer. `needs`: what each slot has to
+   * hold, in order; with `saved` the slicer's own project keeps its slots, so the order says nothing there.
    */
-  async sendToSlicer(slicer: string, faces: Readonly<Record<string, string>> = {}, discard = false): Promise<{ name: string; unverified: string[]; lost?: Losses; filaments?: number }> {
+  async sendToSlicer(slicer: string, faces: Readonly<Record<string, string>> = {}, discard = false): Promise<{ name: string; unverified: string[]; lost?: Losses; filaments?: number; needs?: SlotNeed[]; saved?: boolean }> {
     const found = (await this.foundSlicers()).find((candidate) => candidate.id === slicer);
     if (!found) throw new Error('this slicer is not installed');
     const { bodies, unverified } = await this.printedBodies();
@@ -696,7 +697,9 @@ export class SolidCraftSupervisor {
     const groups = this.groupsAmong(bodies);
     if (groups.length > 0 || (found.program && OWN_FILE_SLICERS.has(found.id)) || (await this.rest()).length > 0) {
       if (!found.program) throw new Error(`SolidCraft names no program for ${found.name}, so ${groups.length > 0 ? 'the parts printed together' : 'parts whose joint is moved'} cannot be opened in it`);
-      return { name: found.name, unverified, ...(await this.openOwnFile(found.program, bodies, groups, faces, discard)) };
+      const { needs, saved, ...sent } = await this.openOwnFile(found.program, bodies, groups, faces, discard);
+      // The slots stand in the file as Bambu Studio and OrcaSlicer write them; no other slicer reads them, so none is named there.
+      return { name: found.name, unverified, ...sent, ...(needs && OWN_FILE_SLICERS.has(found.id) ? { needs, saved } : {}) };
     }
     const reply = await this.requester().request<BatchResult>(
       'engine.batch',
@@ -712,7 +715,7 @@ export class SolidCraftSupervisor {
    * export lays a body, over the design's slicer file, and opens the slicer on it. A design without a project of its own
    * (none yet) gets a file in the cache, named after it. A project the slicer saved there is kept (`writeSlicerFile`).
    */
-  private async openOwnFile(program: string, bodies: string[], groups: string[][], faces: Readonly<Record<string, string>>, discard: boolean): Promise<{ lost?: Losses; filaments?: number }> {
+  private async openOwnFile(program: string, bodies: string[], groups: string[][], faces: Readonly<Record<string, string>>, discard: boolean): Promise<{ lost?: Losses; filaments?: number; needs?: SlotNeed[]; saved?: boolean }> {
     if (!existsSync(program)) throw new Error('this slicer is not installed');
     const design = this.designFile;
     const name = safeDesignFileName((design ? basename(design, '.sc') : this.latest?.designName) ?? '') || 'design';
@@ -724,18 +727,20 @@ export class SolidCraftSupervisor {
     await mkdir(dirname(file), { recursive: true });
     const downs = await this.exportLaid(temp, '3mf', bodies, faces);
     const exported = await readFile(temp);
-    // Filaments from the parts list, a logo's from its fills: bodies of another filament get another slot.
-    const filaments = filamentSlots(bodies, design ? readParts(dirname(design)).parts : {}, this.latest?.structure.sketches.map((sketch) => sketch.name));
+    // Filaments from the parts list, colours from the design, a logo's from its fills: another of either is another slot.
+    const colours = Object.fromEntries((this.latest?.structure.bodies ?? []).flatMap((body) => (body.colour ? [[body.name, body.colour]] : [])));
+    const { slots: filaments, needs } = filamentSlots(bodies, design ? readParts(dirname(design)).parts : {}, this.latest?.structure.sketches.map((sketch) => sketch.name), colours);
     // The cache's file is shared by unsaved designs of one name: nothing is carried over from it.
     if (!design) await rm(file, { force: true });
     const lost = await writeSlicerFile(file, (await joinPieces(exported, groups, downs, filaments)) ?? exported, { groups, filaments, discard });
     if (lost) return { lost };
-    const short = await filamentsShort(file, filaments).catch((error: unknown) => {
+    const { saved, short } = await savedFilaments(file, filaments).catch((error: unknown) => {
       this.options.log(`the filaments of the slicer's project could not be counted: ${(error as Error).message}`);
-      return null;
+      // Its slots are not known, so none is named.
+      return { saved: true, short: null };
     });
     await startSlicer(program, file);
-    return short ? { filaments: short } : {};
+    return { ...(short ? { filaments: short } : {}), ...(needs.length > 0 ? { needs, saved } : {}) };
   }
 
   /**
@@ -1713,6 +1718,11 @@ export class SolidCraftSupervisor {
   /** Renames a body (the user's structure tree). */
   renameBody(body: string, name: string): Promise<void> {
     return this.run({ command: 'body.rename', params: { body, name } });
+  }
+
+  /** Gives bodies a colour; without one SolidCraft clears theirs (0.79.0). */
+  colour({ bodies, colour }: ColourCommand): Promise<void> {
+    return this.run({ command: 'appearance.assign', params: { bodies, color: colour } });
   }
 
   /** Shows or hides bodies and sketches; the mirror shows only visible ones. */

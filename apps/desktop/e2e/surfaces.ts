@@ -91,6 +91,7 @@ export const SURFACES: Surface[] = [
   { area: 'Struktur', name: 'Baum-Kontextmenü', file: 'shell/Tree.tsx', open: 'R / Shift+F10', states: 'offen, Gruppen Ansicht und Struktur', steps: ['tree-context-menu', 'tree-context-keys'] },
   { area: 'Struktur', name: 'Umbenennen im Baum', file: 'shell/Tree.tsx', open: 'D / F2', states: 'Feld', steps: ['tree-rename'] },
   { area: 'Struktur', name: 'Zeilenwerkzeuge (Auge, Reparieren, Umwandeln) mit Tooltip', file: 'shell/StructurePanel.tsx', open: 'H', states: 'Tooltip mit Kürzel, arbeitet', steps: ['tree-row-tooltip'] },
+  { area: 'Struktur', name: 'Körperfarbe', file: 'shell/BodyColour.tsx', open: 'K', states: 'offen, eigene Farbe', steps: ['body-colour'] },
   { area: 'Struktur', name: 'Teil-Details', file: 'shell/PartDetails.tsx', open: 'K', states: 'eingeklappt, offen', steps: ['part-details'] },
   { area: 'Parameter', name: 'Parameter bearbeiten', file: 'shell/ParametersSection.tsx', open: 'D', states: 'Feld, Schieber, ungültig', steps: ['parameter-edit', 'parameter-invalid'] },
   { area: 'Zeitleiste', name: 'Schritt-Tooltip', file: 'shell/Timeline.tsx', open: 'H', states: 'ok, Warnung, Fehler', steps: ['timeline-tooltip'] },

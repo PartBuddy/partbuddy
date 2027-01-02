@@ -254,7 +254,7 @@ function Body({
   const fade = useStudio((s) => (s.selectionGhost || s.parameterGhost || s.markGhost ? blendWeights(PREVIEW_BLEND).before : 1));
   const { model } = body;
   // A body with its own colour in SolidCraft (a colour of a logo) shows in it; the others in the theme's.
-  const own = useStudio((s) => (s.model.status === 'ready' ? s.model.structure.bodies.find((entry) => entry.name === body.name)?.colour : undefined));
+  const own = useStudio((s) => (s.colourTrial?.bodies.includes(body.name) ? (s.colourTrial.colour ?? undefined) : s.model.status === 'ready' ? s.model.structure.bodies.find((entry) => entry.name === body.name)?.colour : undefined));
   const invalidate = useThree((state) => state.invalidate);
   // The geometry whose colours are on screen; a new one is painted at once, not faded in from black.
   const painted = useRef<BodyModel['model'] | null>(null);
