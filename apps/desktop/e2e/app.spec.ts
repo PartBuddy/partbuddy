@@ -1498,11 +1498,17 @@ test('the structure tree folds, selects, frames, renames and hides by mouse and 
   await expect(treeMenu.getByRole('menuitem', { name: 'Zoom to fit' })).toBeVisible();
   await expect(treeMenu.getByRole('menuitem', { name: 'Delete' })).toHaveAttribute('aria-keyshortcuts', 'Delete');
   await expect(treeMenu.getByRole('menuitem').first()).toBeFocused();
-  // Esc again until the menu takes it: pressed 20 ms after it opened, a busy server lost it (as in #655).
-  await expect(async () => {
-    await page.keyboard.press('Escape');
-    await expect(treeMenu).toHaveCount(0, { timeout: 1000 });
-  }).toPass({ timeout: 10_000 });
+  await page.keyboard.press('Escape');
+  await expect(treeMenu).toHaveCount(0);
+  await expect(body).toBeFocused();
+
+  // A symbol's tooltip is open: one Esc still closes the menu, not the tooltip alone.
+  await body.click({ button: 'right' });
+  await expect(treeMenu).toBeVisible();
+  await page.getByTestId('tree-tool-rename').hover();
+  await expect(page.getByRole('tooltip')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(treeMenu).toHaveCount(0);
   await expect(body).toBeFocused();
 
   // In the view: Alt+H shows every body again, H hides the picked one, I brings it back as the only one.
@@ -2212,6 +2218,17 @@ test('a right click opens the menu of what it hits, a right drag still pans, the
   await expect(menu.getByRole('menuitemcheckbox', { name: /^Exploded view/ })).toHaveAttribute('aria-disabled', 'true');
   await expect(menu.getByRole('menuitemcheckbox', { name: /^Exploded view/ })).toContainText('Needs at least two bodies');
   await page.screenshot({ path: test.info().outputPath('menu-empty.png') });
+  // Esc in the submenu closes the submenu only, with a tooltip in the page too (no row of it has one yet, so it is put there).
+  await page.getByTestId('view-menu-display').focus();
+  await page.keyboard.press('ArrowRight');
+  const perspective = page.getByTestId('menu-perspective');
+  await expect(perspective).toBeVisible();
+  await expect(page.getByRole('menuitemradio').first()).toBeFocused();
+  await page.evaluate(`document.body.insertAdjacentHTML('beforeend', '<div role="tooltip" id="test-tooltip"></div>')`);
+  await page.keyboard.press('Escape');
+  await expect(perspective).toHaveCount(0);
+  await expect(menu).toBeVisible();
+  await page.evaluate(`document.getElementById('test-tooltip').remove()`);
   await expect(async () => {
     await page.keyboard.press('Escape');
     await expect(menu).toHaveCount(0, { timeout: 1000 });
