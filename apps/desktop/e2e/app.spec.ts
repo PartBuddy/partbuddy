@@ -2282,7 +2282,8 @@ test('a right click opens the menu of what it hits, a right drag still pans, the
   // In the empty view: the view's own rows, a locked one with its reason; Esc closes the menu, not the selection.
   const view = await page.getByTestId('viewport').boundingBox();
   if (!view) throw new Error('viewport not visible');
-  await page.mouse.click(at.x, at.y);
+  // The face went along with the pan: at its old spot a click met the edge beside it (2027-01-02).
+  await page.mouse.click(at.x + 60, at.y + 20);
   await expect(page.getByTestId('face-tools')).toBeVisible();
   await page.mouse.click(view.x + 24, view.y + 120, { button: 'right' });
   await expect(menu).toBeVisible();
