@@ -24,7 +24,7 @@ import {
   IconServerOff,
   IconSettings,
   IconTrash,
-  IconVectorBezier2,
+  IconTriangleSquareCircle,
   IconWifiOff,
   IconX,
 } from '@tabler/icons-react';
@@ -419,7 +419,7 @@ function Item({
           ) : null}
           {item.drawing ? (
             <span className="flex items-center gap-1 text-xs text-text-muted" data-testid="message-drawing">
-              <IconVectorBezier2 className="size-icon-sm shrink-0" aria-hidden />
+              <IconTriangleSquareCircle className="size-icon-sm shrink-0" aria-hidden />
               {t('assistant.drawing.sent')}
             </span>
           ) : null}

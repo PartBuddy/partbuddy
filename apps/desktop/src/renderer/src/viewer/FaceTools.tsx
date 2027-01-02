@@ -1,4 +1,4 @@
-import { IconArrowLeft, IconCapsuleHorizontal, IconCylinder, IconHexagon, IconNeedleThread, IconNote, IconNut, IconPaperclip, IconPrinter, IconSparkles, IconStack2, IconTypography, IconVectorBezier2, IconX } from '@tabler/icons-react';
+import { IconArrowLeft, IconCapsuleHorizontal, IconCylinder, IconHexagon, IconNeedleThread, IconNote, IconNut, IconPaperclip, IconPrinter, IconSparkles, IconStack2, IconTriangleSquareCircle, IconTypography, IconX } from '@tabler/icons-react';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton } from 'react-aria-components';
@@ -13,7 +13,6 @@ import { CadIcon } from '../ui/CadIcon';
 import { fieldLabelClass, SearchField } from '../ui/Field';
 import { Tip } from '../ui/Tooltip';
 import honeycombPicture from '../assets/tools/honeycomb.webp';
-import logoPicture from '../assets/tools/logo.webp';
 import voronoiPicture from '../assets/tools/voronoi.webp';
 import type { ActionKind } from './actionKinds';
 import { blockFace, BlockPanel } from './BlockPanel';
@@ -52,12 +51,13 @@ export function useSetToolPlace(): Place {
 }
 export const useToolPlace = (): Place => usePlace((s) => s.place);
 
-const PICTURES: Partial<Record<ToolId, string>> = { honeycomb: honeycombPicture, voronoi: voronoiPicture, logo: logoPicture };
+const PICTURES: Partial<Record<ToolId, string>> = { honeycomb: honeycombPicture, voronoi: voronoiPicture };
 const isBlock = (id: ToolId): id is ToolId & BlockKind => (BLOCK_KINDS as readonly string[]).includes(id);
 const glyph = 'size-4 shrink-0 text-text-muted';
+const tileGlyph = 'size-7 text-accent';
 const ICONS: Partial<Record<ToolId, ReactNode>> = {
-  logo: <IconVectorBezier2 className={glyph} aria-hidden />,
-  text: <IconTypography className={glyph} aria-hidden />,
+  logo: <IconTriangleSquareCircle className={tileGlyph} aria-hidden />,
+  text: <IconTypography className={tileGlyph} aria-hidden />,
   screwHole: <CadIcon name="hole" className={glyph} />,
   tappedHole: <IconNeedleThread className={glyph} aria-hidden />,
   insertSeat: <IconNut className={glyph} aria-hidden />,
@@ -205,7 +205,7 @@ export function FaceTools({ bodies, picks, busy, assistantReady, onGhost, onAsk,
 
   const entry = (id: ToolId) => {
     const picture = PICTURES[id];
-    const tile = picture !== undefined || id === 'text';
+    const tile = picture !== undefined || id === 'logo' || id === 'text';
     return (
       <Tip key={id} label={hint(id)} placement="right">
         <AriaButton
@@ -215,7 +215,7 @@ export function FaceTools({ bodies, picks, busy, assistantReady, onGhost, onAsk,
           data-tool={id}
           data-testid={id === 'printFace' ? 'action-print-face' : id === 'part' ? 'action-part' : isBlock(id) ? `block-tile-${id}` : `action-${id}`}
         >
-          {picture ? <img src={picture} alt="" className="aspect-[5/2] w-full object-contain" draggable={false} /> : tile ? <span className="flex aspect-[5/2] w-full items-center justify-center"><IconTypography className="size-7 text-accent" aria-hidden /></span> : iconOf(id)}
+          {picture ? <img src={picture} alt="" className="aspect-[5/2] w-full object-contain" draggable={false} /> : tile ? <span className="flex aspect-[5/2] w-full items-center justify-center">{iconOf(id)}</span> : iconOf(id)}
           <span className="truncate">{name(id)}</span>
         </AriaButton>
       </Tip>

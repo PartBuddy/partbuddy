@@ -1,4 +1,4 @@
-import { IconChevronRight, IconDots, IconNut, IconTypography, IconVectorBezier2 } from '@tabler/icons-react';
+import { IconChevronRight, IconDots, IconNut, IconTriangleSquareCircle, IconTypography } from '@tabler/icons-react';
 import type { TFunction } from 'i18next';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -169,7 +169,7 @@ export function blockFace(bodies: BodyModel[], picks: Pick[]): { body: string; p
 
 /** The blocks with a tile of their own in the dock (decided 2026-11-09); the rest are under "More …". */
 const TILES = [
-  { kind: 'logo', icon: <IconVectorBezier2 className="size-icon-sm" aria-hidden /> },
+  { kind: 'logo', icon: <IconTriangleSquareCircle className="size-icon-sm" aria-hidden /> },
   { kind: 'text', icon: <IconTypography className="size-icon-sm" aria-hidden /> },
   { kind: 'screwHole', icon: <CadIcon name="hole" className="size-icon-sm" /> },
   { kind: 'insertSeat', icon: <IconNut className="size-icon-sm" aria-hidden /> },
