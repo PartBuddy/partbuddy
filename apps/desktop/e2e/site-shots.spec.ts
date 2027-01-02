@@ -22,7 +22,7 @@ const ONLY = new Set((process.env.PARTBUDDY_SITE_SHOTS_ONLY ?? '').split(',').ma
 // What a step leaves behind for later pictures: the template projects, the cable clip and its
 // version, the first note, the inserted board, the answered questions, the seated screw.
 const LATER: Record<string, string[]> = {
-  projects: ['start', 'import'],
+  projects: ['start', 'import', 'printed'],
   clip: ['params', 'blocks', 'section', 'export', 'share', 'versions', 'model', 'start', 'view'],
   versions: ['start', 'view'],
   view: ['notes'],
@@ -331,7 +331,6 @@ test('website pictures', async () => {
       await pickFace(page, PLATE_TOP);
       await page.getByTestId('block-tile-insertSeat').click();
       await expect(page.getByTestId('block-status')).toHaveAttribute('data-ok', 'true', { timeout: 30_000 });
-      await panBesideDock(400);
       await shot('blocks');
       await page.keyboard.press('Escape');
       await page.keyboard.press('Escape');
@@ -410,8 +409,7 @@ test('website pictures', async () => {
       await expect(page.getByTestId('note-pin')).toHaveCount(1, { timeout: 15_000 });
       // The face picked again beside the pin: its name shows with the selection.
       await pickFace(page, FACE_GRID);
-      // The face's panel opens bottom right: the clip goes beside it, and no focus ring round the view.
-      await panBesideDock(350);
+      // The face's tools stand in the project panel, so the clip keeps the middle; no focus ring round the view.
       await blur();
       await shot('view');
       await page.keyboard.press('Escape');
@@ -747,24 +745,66 @@ test('website pictures', async () => {
     });
     await step('repeat', async () => {
       await design('Tray', [
-        { command: 'solid.box', params: { length: 40, width: 100, height: 10, operation: 'new', body_name: 'Tray' } },
-        { command: 'solid.box', params: { length: 28, width: 17, height: 4, corner: [6, 77, 6], operation: 'cut', targets: ['Tray'], name: 'Pocket' } },
-        { command: 'solid.fillet', params: { edges: [[6, 77, 8], [6, 94, 8], [34, 77, 8], [34, 94, 8]], radius: 4, body: 'Tray', name: 'Pocket corners' } },
+        { command: 'solid.box', params: { length: 95, width: 40, height: 10, operation: 'new', body_name: 'Tray' } },
+        { command: 'solid.box', params: { length: 17, width: 28, height: 4, corner: [6, 6, 6], operation: 'cut', targets: ['Tray'], name: 'Pocket' } },
+        { command: 'solid.fillet', params: { edges: [[6, 6, 8], [6, 34, 8], [23, 6, 8], [23, 34, 8]], radius: 4, body: 'Tray', name: 'Pocket corners' } },
       ]);
-      // From above, the row upright beside the dock.
-      await page.keyboard.press('7');
+      // The row runs to the right, beside its form in the project panel; +X is the form's first direction.
+      await page.keyboard.press('0');
       await cameraSettled(page);
-      await pan([0.6, 0.6], [0.28, 0.66], 350);
-      await page.mouse.click(...(await spotOf(page, [20, 85, 6])));
+      // A little smaller, clear of the view's edges.
+      await pan([0.5, 0.8], [0.48, 0.82], 250);
+      await page.mouse.click(...(await spotOf(page, [14.5, 20, 6])));
       await openForm('action-repeat', 'action-repeat-way');
-      await page.getByTestId('action-repeat-way').getByRole('button').click();
-      await page.getByRole('option', { name: '−Y' }).click();
       await page.getByTestId('action-count').getByRole('textbox').fill('4');
       await page.getByTestId('action-count').getByRole('textbox').press('Tab');
       await expect(page.getByTestId('action-status')).toHaveAttribute('data-ok', 'true', { timeout: 30_000 });
       await blur();
       await shot('repeat');
       await page.keyboard.press('Escape');
+    });
+    // Release 0.3.21: a vent cover with its pattern of openings being set, by the form or by the grips on the face.
+    await step('openings', async () => {
+      const corners = [[0, 0], [90, 0], [0, 60], [90, 60]] as const;
+      await design('Vent cover', [
+        { command: 'solid.box', params: { length: 90, width: 60, height: 4, operation: 'new', body_name: 'Vent cover' } },
+        { command: 'solid.fillet', params: { edges: corners.map(([x, y]) => [x, y, 2]), radius: 8, body: 'Vent cover', name: 'Corners' } },
+        ...corners.map(([x, y], i) => ({ command: 'solid.cylinder', params: { diameter: 3.4, height: 4, base: [x ? 83 : 7, y ? 53 : 7, 0], operation: 'cut', targets: ['Vent cover'], name: `Screw hole ${String(i + 1)}` } })),
+      ]);
+      await page.keyboard.press('0');
+      await cameraSettled(page);
+      await page.mouse.click(...(await spotOf(page, [45, 30, 4])));
+      await openForm('action-honeycomb', 'action-size');
+      await expect(page.getByTestId('action-status')).toHaveAttribute('data-ok', 'true', { timeout: 60_000 });
+      await expect(page.getByTestId('action-arrow-rim')).toBeVisible();
+      await clearChanges();
+      await blur();
+      await shot('openings');
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+    });
+    // Release 0.3.21: the housing as printed, its two parts in a filament and a colour of their own.
+    await step('printed', async () => {
+      await open('Housing');
+      await projectTab(page, 'structure');
+      const popover = page.getByTestId('body-colour');
+      for (const [body, kind, colour] of [['Housing', 'petg', ORANGE], ['Lid', 'matt', BLACK]] as const) {
+        await page.getByTestId('structure-body').filter({ hasText: body }).first().getByTestId('structure-body-colour').click();
+        await popover.locator(`[data-kind="${kind}"]`).click();
+        await expect(popover.locator(`[data-kind="${kind}"]`)).toHaveAttribute('aria-selected', 'true');
+        await popover.getByTestId('colour-palette').locator(`[data-fill="${colour}"]`).click();
+        await page.keyboard.press('Escape');
+        await expect(popover).toHaveCount(0);
+      }
+      await page.getByTestId('display-mode').click();
+      await page.getByRole('menuitemradio', { name: /As printed/ }).click();
+      await page.keyboard.press('0');
+      await cameraSettled(page);
+      await clearChanges();
+      await blur();
+      await shot('printed');
+      await page.getByTestId('display-mode').click();
+      await page.getByRole('menuitemradio', { name: 'Shaded with edges' }).click();
     });
     // 0.2.0's main feature: a logo and a text on the wall holder's plate, each picked with its own
     // controls in the dock. The fox is Twemoji (CC-BY 4.0, test/fixtures/svg/twemoji-fox.LICENSE).
@@ -925,6 +965,8 @@ test('website pictures', async () => {
   }
 });
 
+/* eslint-disable-next-line no-restricted-syntax -- two colours of the palette in BodyColour.tsx, as the design stores them */
+const [ORANGE, BLACK] = ['#d9541e', '#2b2e33'] as const;
 /** The wall holder's plate in its template view, beside the dock. */
 const PLATE_FRONT = [[0.36, 0.5], [0.38, 0.45], [0.34, 0.55]] as const;
 const PLATE_TOP = [[0.62, 0.72], [0.7, 0.74], [0.45, 0.74]] as const;
