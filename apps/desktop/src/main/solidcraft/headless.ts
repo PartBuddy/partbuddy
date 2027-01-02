@@ -72,7 +72,7 @@ export class HeadlessEngine {
   private untold = false;
   /** What SolidCraft said about the file it was started with. */
   openWarnings: string[] = [];
-  /** Requests that may change the design, counted as they are sent (see `changes`). */
+  /** Requests that may change the design (see `changes`). */
   private sent = 0;
   private closed = false;
 
@@ -132,9 +132,9 @@ export class HeadlessEngine {
   }
 
   /**
-   * How many requests that may change the design were sent so far: the assistant's tool calls and batches that are
-   * not taken back and hold a command beyond reading. A save that sees it move while it ran may not hold the change
-   * (review of BC-04, S1).
+   * How many requests that may change the design there were so far: the assistant's tool calls and batches that hold a
+   * command beyond reading, counted as they are sent; one with `rollback` once it is over, unless it was taken back. A
+   * save that sees it move while it ran may not hold the change (review of BC-04, S1).
    */
   get changes(): number {
     return this.sent;
@@ -208,8 +208,19 @@ export class HeadlessEngine {
       if (method === 'engine.batch') {
         // Paths are limited by --allow-path when the engine starts, not per request.
         const commands = (params.commands ?? []) as { command: string; params: Record<string, unknown> }[];
-        if (params.rollback !== true && commands.some((step) => !READS.has(step.command))) this.sent += 1;
-        return (await this.batch(commands, timeoutMs, params.rollback === true)) as T;
+        const rollback = params.rollback === true;
+        const writes = commands.some((step) => !READS.has(step.command));
+        if (writes && !rollback) this.sent += 1;
+        let takenBack = false;
+        try {
+          const body = await this.batch(commands, timeoutMs, rollback);
+          takenBack = body.failed !== undefined;
+          return body as T;
+        } finally {
+          // Only its answer says whether it was taken back; it comes before the revision a save beside it reads. Without an
+          // answer in time SolidCraft may still finish it.
+          if (writes && rollback && !takenBack) this.sent += 1;
+        }
       }
       throw new Error(`${method} is not available without the SolidCraft window`);
     },
