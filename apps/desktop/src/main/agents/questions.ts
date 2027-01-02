@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { placeWishSchema, type MeasurePlaceOn, type PlaceWishOf } from '../../shared/measurePlace';
-import { parameterNameSchema, type AgentEvent, type AgentQuestion, type MessageAnswer } from '../../shared/contract';
+import { parameterNameSchema, type AgentEvent, type AgentQuestion, type MessageAnswer, type StoredChatItem } from '../../shared/contract';
 import { STANDARD_TOPICS } from '../../shared/standards';
 import { ASSEMBLY_TOOL } from './assemblyTool';
 import { DESIGN_TOOL } from './designTool';
@@ -292,6 +292,9 @@ const sameMeasure = (a: MeasureAsked, b: MeasureAsked): boolean =>
 const measuresOf = (questions: z.infer<typeof askInput>['questions']): MeasureAsked[] =>
   questions.flatMap(({ question, measures }) => (measures ?? []).map(({ label, how, parameter, place }) => ({ label, how, parameter, question, of: place?.of })));
 
+/** So many answered rounds of a saved chat are known again: all go along each time the model is sent back. */
+const ROUNDS_KEPT = 8;
+
 export class Questions {
   private pending: AgentQuestion | null = null;
   private sequence = 0;
@@ -430,6 +433,23 @@ export class Questions {
     if (this.answered.length === 0) return '';
     const rounds = this.answered.map(({ asked, said }) => `to ${asked.map((one) => `"${one}"`).join(', ')} they said ${JSON.stringify(said)}`).join('; ');
     return ` The user has answered already: ${rounds}. Take that as given, a size they did not measure too: never ask for it again now, ask only what was not asked yet, and tell the user in one line what stays assumed.`;
+  }
+
+  /**
+   * The answered rounds of the saved chat that is shown again, after a restart or from the earlier ones: each with the
+   * user's message after it. Only while none is known, as the window also loads the chat again while the app runs.
+   */
+  restore(items: readonly StoredChatItem[]): void {
+    if (this.answered.length > 0) return;
+    let open: Extract<AgentQuestion, { kind: 'ask' }> | null = null;
+    for (const item of items) {
+      if (item.kind === 'question') open = item.question.kind === 'ask' ? item.question : null;
+      if (item.kind !== 'user' || !open) continue;
+      const measures = open.questions.flatMap((entry) => ('measures' in entry ? entry.measures.map(({ label, how, parameter, place }) => ({ label, how, parameter, question: entry.question, of: place?.on })) : []));
+      this.answered.push({ asked: open.questions.map((entry) => entry.question), said: item.text.slice(0, 1000), measures });
+      open = null;
+    }
+    this.answered = this.answered.slice(-ROUNDS_KEPT);
   }
 
   /** The user stopped the turn: a question not shown yet does not come after it. */

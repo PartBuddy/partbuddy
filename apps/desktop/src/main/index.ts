@@ -1540,6 +1540,7 @@ if (!app.requestSingleInstanceLock()) {
     chats = chatArchive;
     bridge.handle(invokeChannels.chatLoad, () => {
       const chat = chatArchive.load();
+      questions.restore(chat?.items ?? []);
       // Claude Code goes on with the chat's own conversation: the summary for a fresh one is not needed then.
       if (agent.resumeKept(chat?.claude ?? null)) chatArchive.takeDigest();
       return chat;
@@ -1562,6 +1563,7 @@ if (!app.requestSingleInstanceLock()) {
     bridge.handle(invokeChannels.chatReopen, async ({ id }) => {
       await endConversation();
       const chat = chatArchive.reopen(id);
+      questions.restore(chat?.items ?? []);
       if (agent.resumeKept(chat?.claude ?? null)) chatArchive.takeDigest();
       return chat;
     });

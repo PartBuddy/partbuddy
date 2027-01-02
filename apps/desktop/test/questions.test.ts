@@ -170,6 +170,36 @@ describe('questions and plans (M2a)', () => {
     expect(questions.known()).toBe('');
   });
 
+  it('still knows after a restart what the user answered in the last eight rounds of the saved chat', async () => {
+    const width = { label: 'Width', how: 'Caliper straight across' };
+    const options = [{ label: 'Clamp' }, { label: 'Screws' }];
+    const place = { on: 'scan-1', scan: true as const, from: [0, 0, 0] as [number, number, number], to: [1, 0, 0] as [number, number, number], along: [1, 0, 0] as [number, number, number] };
+    const round = (question: string, entry: object) => ({ kind: 'question' as const, question: { id: 'question-1', kind: 'ask' as const, questions: [{ question, ...entry }] }, choice: 'answered' });
+    const items = [
+      ...Array.from({ length: 8 }, (_, i) => [round(`Old ${String(i)}?`, { options }), { kind: 'user' as const, text: `old ${String(i)}` }]).flat(),
+      round('Your lid?', { measures: [{ ...width, unit: 'mm', place }] }),
+      { kind: 'assistant' as const, text: 'Measure it.' },
+      { kind: 'user' as const, text: 'Width: 70 mm' },
+      { kind: 'question' as const, question: { id: 'question-2', kind: 'plan' as const, summary: 'A lid', steps: ['Plate'] }, choice: 'go' },
+      { kind: 'user' as const, text: 'Go' },
+      // Left open when the app closed: nobody answered it.
+      round('How is it fixed?', { options }),
+    ].map((item) => storedChatItemSchema.parse(item));
+    const { questions, tools } = setup(() => true);
+    questions.restore(items);
+    expect(questions.known()).toContain('to "Your lid?" they said "Width: 70 mm"');
+    expect(questions.known()).toContain('"Old 1?"');
+    expect(questions.known()).not.toContain('"Old 0?"');
+    expect(questions.known()).not.toContain('Go');
+    const ask = async (question: string, entry: object) => (await tools.callTool(ASK_TOOL, { questions: [{ question, ...entry }] })).isError === true;
+    expect(await ask('And the lid again?', { measures: [{ ...width, label: 'Lid width', place: { of: 'scan-1', axis: 'x' } }] })).toBe(true);
+    expect(await ask('Old 7?', { options })).toBe(true);
+    // The window loads the chat again while the app runs: what it knows by then is newer.
+    questions.restore([]);
+    expect(questions.known()).toContain('Your lid?');
+    expect(await ask('How is it fixed?', { options })).toBe(false);
+  });
+
   it('holds back in that pass only what was asked: the same size of another thing is a new question', async () => {
     let back = false;
     const { questions, tools } = setup(() => back);
