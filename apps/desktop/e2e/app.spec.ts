@@ -2468,6 +2468,7 @@ test('bodies get a colour at their dot, several at once, and lose it again', asy
   await expect.poll(() => solidcraft.colours.get('CableClip')).toBe('#123456');
   await popover.getByTestId('colour-reset').click();
   await expect.poll(() => solidcraft.colours.size).toBe(0);
+  await expect(hex).toHaveValue(/^#d9541e$/i);
   await hex.fill('#123456');
   await hex.press('Enter');
   await expect.poll(() => solidcraft.colours.get('CableClip')).toBe('#123456');
