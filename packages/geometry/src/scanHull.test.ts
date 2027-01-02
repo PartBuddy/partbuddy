@@ -142,6 +142,15 @@ describe('scanHull', () => {
     expect(openEdges(mesh)).toBe(0);
   }, 60_000);
 
+  it('is closed at the opening where a rough scan is simplified the coarsest on a fine grid', async () => {
+    // The hull was the whole grid, open at the top: 27.6 mm wide round a sheet of 26.
+    const scan = wavySheet(150, 150, (u, v) => [u * 26, v * 26, 1.2 * Math.sin(u * 100) * Math.sin(v * 100)], false);
+    const { mesh } = await scanHull(scan, { clearance: 0.1, opening: [0, 0, 1], bridge: 1 });
+    expect(openEdges(mesh)).toBe(0);
+    expect(crossingCorners(mesh).size).toBe(0);
+    expect(Math.max(...mesh.positions.filter((_, i) => i % 3 === 0))).toBeLessThan(26.6);
+  }, 120_000);
+
   it('measures the room in what was cut, and where the thing runs into it', async () => {
     const { mesh } = await scanHull(box, { clearance: 0.4, opening: null, bridge: 6 });
     const good = pocketRoom(box, { ...mesh, index: mesh.index.slice().reverse() }, 0.4);

@@ -362,7 +362,8 @@ export function flood([nx, ny, nz]: Vec3, free: (i: number) => boolean): Uint8Ar
 
 /** Closes the hull at the top of the grid and fills hollows nothing gets into. */
 function fillHollows({ inside, counts, layer, step }: Grid): void {
-  inside.fill(step, inside.length - layer);
+  // Further out than the surface is ever drawn, or a hull simplified the coarsest would end at the grid, open.
+  inside.fill(Math.max(step, SLACKS.at(-1) ?? 0), inside.length - layer);
   const outside = flood(counts, (i) => (inside[i] ?? 0) > 0);
   for (let i = 0; i < inside.length; i += 1) if (!outside[i] && (inside[i] ?? 0) > 0) inside[i] = -step;
 }
