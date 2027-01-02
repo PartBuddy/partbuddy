@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.22](https://github.com/PartBuddy/partbuddy/compare/v0.3.21...v0.3.22) (2027-01-02)
+
+
+### Bug Fixes
+
+* **assistant:** tell the assistant how to take a whole call back ([#1087](https://github.com/PartBuddy/partbuddy/issues/1087)) ([3245640](https://github.com/PartBuddy/partbuddy/commit/324564039fe3311b7453d2f65ed5853a43e536fc))
+* **viewer:** keep what is picked when a click with Ctrl misses ([#1089](https://github.com/PartBuddy/partbuddy/issues/1089)) ([9fc4302](https://github.com/PartBuddy/partbuddy/commit/9fc4302da688844758e1542553f849899f4550ab))
+* **viewer:** keep what is picked when a note is saved ([#1086](https://github.com/PartBuddy/partbuddy/issues/1086)) ([ed8c4f0](https://github.com/PartBuddy/partbuddy/commit/ed8c4f02845beeaf0aabb257f13f788d34f56aaa))
+
 ## [0.3.21](https://github.com/PartBuddy/partbuddy/compare/v0.3.20...v0.3.21) (2027-01-02)
 
 
