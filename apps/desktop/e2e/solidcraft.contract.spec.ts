@@ -3774,16 +3774,23 @@ test('an SVG sent along is placed as a logo by partbuddy_place_drawing: engraved
     const view = await page.getByTestId('viewport').boundingBox();
     if (!view) throw new Error('viewport not visible');
     const panel = page.getByTestId('logo-move');
+    // From the middle of the view as it is now: a picked face opens its tools beside the view, which moves it in a narrow window.
+    const click = async ([dx, dy]: [number, number]) => {
+      const now = await page.getByTestId('viewport').boundingBox();
+      if (!now) throw new Error('viewport not visible');
+      await page.mouse.click(now.x + now.width / 2 + dx, now.y + now.height / 2 + dy);
+    };
     let spotOnLogo: [number, number] = [0, 0];
     const pickLogo = async () => {
       for (let y = 0.3; y <= 0.7; y += 0.04) {
         for (let x = 0.3; x <= 0.7; x += 0.04) {
-          await page.mouse.click(view.x + view.width * x, view.y + view.height * y);
+          const spot: [number, number] = [view.width * (x - 0.5), view.height * (y - 0.5)];
+          await click(spot);
           if (await panel.waitFor({ state: 'visible', timeout: 1500 }).then(() => true).catch(() => false)) {
             // The whole logo is picked: its name heads the dock, no face or edge, its contours drawn.
             await expect(page.getByTestId('logo-picked')).toBeVisible();
             await expect(page.getByTestId('selection-bar')).toHaveCount(0);
-            spotOnLogo = [view.x + view.width * x, view.y + view.height * y];
+            spotOnLogo = spot;
             return true;
           }
         }
@@ -3793,11 +3800,11 @@ test('an SVG sent along is placed as a logo by partbuddy_place_drawing: engraved
     expect(await pickLogo(), 'a click on the logo').toBe(true);
     // Alt+click on the same spot picks exactly the face or edge there, without the logo controls.
     await page.keyboard.down('Alt');
-    await page.mouse.click(...spotOnLogo);
+    await click(spotOnLogo);
     await page.keyboard.up('Alt');
     await expect(page.getByTestId('selection-bar')).toBeVisible();
     await expect(panel).toHaveCount(0);
-    await page.mouse.click(...spotOnLogo);
+    await click(spotOnLogo);
     await expect(panel).toBeVisible({ timeout: 10_000 });
     const across = page.getByTestId('logo-x').getByRole('textbox');
     await expect(across).toHaveValue('0');
@@ -4726,18 +4733,15 @@ test('a body is split along the one picked second, which goes unless it is kept'
     await page.keyboard.press('7');
     await page.keyboard.press('f');
     await page.waitForTimeout(1500);
-    const box = await page.getByTestId('viewport').boundingBox();
-    if (!box) throw new Error('viewport not visible');
-    const middle = [box.x + box.width / 2, box.y + box.height / 2] as const;
-    // The box's corner beside the ball, found from the middle outwards; then the ball.
-    const corners = [0.3, 0.34, 0.26, 0.38, 0.22];
-    let next = 0;
+    // The box's corner beside the ball, then the ball; the box's tools open beside the view and move it in a narrow window.
     await expect(async () => {
-      const out = (corners[next++ % corners.length] ?? 0.3) * box.height;
       await page.keyboard.press('Escape');
-      await page.mouse.click(middle[0] - out, middle[1] - out);
+      await page.waitForTimeout(300);
+      await page.mouse.click(...(await spotOf(page, [1.5, 1.5, 10])));
+      await expect(page.getByTestId('face-tools')).toBeVisible({ timeout: 1500 });
+      await page.waitForTimeout(300);
       await page.keyboard.down('Control');
-      await page.mouse.click(middle[0], middle[1]);
+      await page.mouse.click(...(await spotOf(page, [10, 10, 20])));
       await page.keyboard.up('Control');
       await page.getByTestId('action-combineSplit').click({ timeout: 1500 });
     }, 'the box and the ball picked').toPass({ timeout: 40_000, intervals: [300] });
@@ -4788,17 +4792,16 @@ test('a body is put against another by picking a face on each in the view', asyn
     await page.keyboard.press('7');
     await page.keyboard.press('f');
     await page.waitForTimeout(1500);
-    const view = await page.getByTestId('viewport').boundingBox();
-    if (!view) throw new Error('viewport not visible');
-    const at = (x: number, y: number) => [view.x + view.width * x, view.y + view.height * y] as const;
     // The box's top (left) first, then with Ctrl the cube's: the cube is put against the box, upside down on its top.
     await expect(async () => {
       await page.keyboard.press('Escape');
-      await page.mouse.click(...at(0.18, 0.5));
+      await page.mouse.click(...(await spotOf(page, [10, 10, 10])));
       await expect(page.getByTestId('action-extrude')).toBeVisible({ timeout: 1500 });
     }, 'the box top').toPass({ timeout: 30_000, intervals: [500] });
+    // The tools of the face opened beside the view, which moved it in a narrow window.
+    await page.waitForTimeout(300);
     await page.keyboard.down('Control');
-    await page.mouse.click(...at(0.85, 0.5));
+    await page.mouse.click(...(await spotOf(page, [60, 10, 20])));
     // The dock of the two lies over the part: with Ctrl held it fades and lets a click through to add more.
     await expect(page.getByTestId('selection-hud')).toHaveAttribute('data-pass-through', 'true');
     await page.screenshot({ path: test.info().outputPath('align-pass-through.png') });
@@ -6273,20 +6276,20 @@ test('a drawing goes where the face was clicked last, and one too large for the 
     await page.getByRole('button', { name: 'Send' }).click();
     await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
     await turnEnded(page);
-    const box = await page.getByTestId('viewport').boundingBox();
-    if (!box) throw new Error('viewport not visible');
+    await cameraSettled(page);
+    // A place on the box's top, where it shows now: the tools of a picked face move the view in a narrow window.
     const clickAt = async (x: number, y: number) => {
       await expect(async () => {
-        await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
+        await page.mouse.click(...(await spotOf(page, [x, y, 10])));
         await expect(page.getByTestId('block-tile-logo')).toBeVisible({ timeout: 1500 });
       }, 'a flat face of the box').toPass({ timeout: 30_000, intervals: [500] });
     };
-    await clickAt(0.5, 0.4);
+    await clickAt(10, 10);
     await page.getByTestId('block-tile-logo').click();
     const first = [await value('block-x'), await value('block-y')];
     await page.getByTestId('block-cancel').click();
     // Another spot, the dock staying open: the place follows the click.
-    await clickAt(0.42, 0.4);
+    await clickAt(6, 10);
     await page.getByTestId('block-tile-logo').click();
     expect([await value('block-x'), await value('block-y')]).not.toEqual(first);
 
