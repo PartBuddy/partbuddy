@@ -96,6 +96,7 @@ jobs:
           mkdir -p "$XDG_DATA_HOME" "$XDG_RUNTIME_DIR"
           chmod 700 "$XDG_RUNTIME_DIR"
           unset GNOME_KEYRING_CONTROL
+          # shellcheck disable=SC2016 # the inner shell expands these
           dbus-run-session -- bash -euo pipefail -c '
             # Empty stdin means no password, so a fresh runner never creates its login keyring.
             # This disposable password protects only the isolated test keyring.

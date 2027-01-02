@@ -117,6 +117,7 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$app"
           codesign -dv "$app" 2>&1 | grep 'Signature=adhoc'
           test "$(find "$app" -name 'keyring.darwin-*.node' | tee /dev/stderr | wc -l)" -eq 2
+          # shellcheck disable=SC2010 # a listing for the log, not parsed
           ls -la "$app/Contents/Resources" | grep -v lproj
           test "$(stat -f%z "$app/Contents/Resources/app.asar")" -gt 1000000
           ELECTRON_ENABLE_LOGGING=1 "$app/Contents/MacOS/PartBuddy" > start.log 2>&1 &
