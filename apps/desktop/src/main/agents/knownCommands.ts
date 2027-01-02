@@ -65,11 +65,14 @@ export const GROUP_EXCEPTIONS = new Set(['edit.undo', 'edit.redo', 'view.save', 
  * inspect.section.curves, inspect.undercuts, canvas.check_dimensions, timeline.inspect_pick and motion.motor_check (its
  * `output_path` is refused), the display switches body.visual_style, browser.see_through and browser.toggle_bodies, and
  * sketch.snap.hold, browser.name_order and occurrence.rename, which policy.ts refuses.
+ * 0.80.0 (1346, read on 2027-01-02) adds six in these groups and removes none: the read-only mesh.check and
+ * frame.joint_plate.joints, construct.plane.best_fit, sketch.fillet.edit and sketch.spline.rebuild, and inspect.weld_check,
+ * which policy.ts refuses. None reads or writes a file.
  * A command a later SolidCraft adds to one of those groups is refused until someone has looked at it and added it
  * here; the contract test "knows every command of the allowed groups" names it. Which of these are refused is
  * policy.ts's business.
  */
-export const KNOWN_COMMANDS_VERSION = '0.79.0';
+export const KNOWN_COMMANDS_VERSION = '0.80.0';
 
 export const KNOWN_COMMANDS: ReadonlySet<string> = new Set(
   `
@@ -182,6 +185,7 @@ parameters.group.rename parameters.group.delete parameters.group.assign inspect.
 inspect.section.measure
 body.visual_style browser.name_order browser.see_through browser.toggle_bodies canvas.check_dimensions inspect.section.curves
 inspect.undercuts inspect.value_at motion.motor_check occurrence.rename sketch.snap.hold timeline.inspect_pick
+construct.plane.best_fit frame.joint_plate.joints inspect.weld_check mesh.check sketch.fillet.edit sketch.spline.rebuild
 `
     .split(/\s+/)
     .filter(Boolean),
