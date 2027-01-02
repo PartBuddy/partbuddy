@@ -33,6 +33,8 @@ export const REVIEW_PROMPT =
 export interface OpenFinding {
   id: string;
   text: string;
+  /** The sizes a finding of assumed ones names. */
+  assumed?: string[];
 }
 
 /**
@@ -115,6 +117,8 @@ export class Review implements TurnReview {
   /** Rounds this turn went back for open findings, and the ids it went back with last. */
   private findingRounds = 0;
   private lastOpen: string | null = null;
+  /** Assumed sizes this conversation went back for: only the user settles one, so a further round for it brings nothing. */
+  private readonly assumedTold = new Set<string>();
 
   constructor(
     private readonly log: (line: string) => void,
@@ -148,6 +152,11 @@ export class Review implements TurnReview {
     this.waitedOut = false;
     this.findingRounds = 0;
     this.lastOpen = null;
+  }
+
+  /** Another conversation starts: it has not been told of any assumed size. */
+  clear(): void {
+    this.assumedTold.clear();
   }
 
   /** The model works on after a send-back, without a new word from the user. */
@@ -222,7 +231,7 @@ export class Review implements TurnReview {
   /** The prompt for the open findings of a turn that changed the design, or null: none open, rounds used up, no progress. */
   private findingsDue(): string | null {
     if (!this.touched) return null;
-    const open = this.open();
+    const open = this.toWorkOff();
     if (open?.length === 0) return null;
     const ids = open ? open.map((finding) => finding.id).join('\n') : null;
     if (this.findingRounds >= MAX_FINDING_ROUNDS) {
@@ -235,13 +244,21 @@ export class Review implements TurnReview {
     }
     this.findingRounds += 1;
     this.lastOpen = ids;
+    for (const name of open?.flatMap((finding) => finding.assumed ?? []) ?? []) this.assumedTold.add(name);
     this.sentBack = true;
     this.log(`the assistant is sent back for ${open ? String(open.length) : 'the'} open findings of the check (round ${String(this.findingRounds)})`);
     return findingsPrompt(open, this.known());
   }
 
+  /** The open findings without the assumed sizes the model was told of in this conversation. */
+  private toWorkOff(): readonly OpenFinding[] | null {
+    return this.open()?.filter(({ assumed }) => !assumed?.every((name) => this.assumedTold.has(name))) ?? null;
+  }
+
   private owed(): boolean {
-    return (this.changes > 0 || this.parameters > 1) && this.findings();
+    if (!(this.changes > 0 || this.parameters > 1) || !this.findings()) return false;
+    // With nothing open but sizes it was told of, the check counts as clean.
+    return !this.open()?.length || this.toWorkOff()?.length !== 0;
   }
 
   private forget(): void {

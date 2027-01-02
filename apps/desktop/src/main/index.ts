@@ -774,7 +774,7 @@ if (!app.requestSingleInstanceLock()) {
     const openFindings = () => {
       const current = printCheck;
       if (!current || mirrorBehind() || current.revision !== supervisor.currentRevision()?.revision || current.measuring) return null;
-      return current.findings.map((finding) => ({ id: findingId(finding), text: findingLine(finding, current.nozzle) }));
+      return current.findings.map((finding) => ({ id: findingId(finding), text: findingLine(finding, current.nozzle), ...(finding.kind === 'assumed' ? { assumed: finding.parameters.map(({ name }) => name) } : {}) }));
     };
     // The own loops drop the pictures of a tool's answer (loop.ts).
     const showsPictures = () => assistant?.conversation().route === 'claude-code';
@@ -1041,6 +1041,7 @@ if (!app.requestSingleInstanceLock()) {
       // The other route starts its own conversation, without the open question.
       if (questions.open) emitEvent({ type: 'answered', id: questions.open.id, choice: null });
       questions.clear();
+      review.clear();
       return agent.select(kind);
     });
     bridge.handle(invokeChannels.agentChooseModel, ({ choice, asDefault }) => agent.chooseModel(choice, asDefault));
@@ -1549,6 +1550,7 @@ if (!app.requestSingleInstanceLock()) {
       chatArchive.flush();
       await agent.newConversation();
       questions.clear();
+      review.clear();
       profileNote.forget();
       checkNote.forget();
     };
