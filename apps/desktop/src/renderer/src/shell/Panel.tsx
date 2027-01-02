@@ -20,7 +20,7 @@ export interface RailItem {
  * a divider on its inner edge to drag (double-click: standard width). Folded, it is a 48 px rail with the unfold
  * button and its views as icons, each of which unfolds it there; the content stays mounted, hidden. Both are F6 regions.
  */
-export function Panel({ id, title, rail, railExtra, actions, children }: { id: PanelId; title: string; rail: RailItem[]; railExtra?: ReactNode; actions?: ReactNode; children: ReactNode }) {
+export function Panel({ id, title, rail, railExtra, actions, cover, children }: { id: PanelId; title: string; rail: RailItem[]; railExtra?: ReactNode; actions?: ReactNode; /** Shown in place of the head and the content, which stay mounted. */ cover?: ReactNode; children: ReactNode }) {
   const { t } = useTranslation();
   const { shown, windowWidth } = useShownLayout();
   const setOpen = useLayout((s) => s.setOpen);
@@ -94,6 +94,8 @@ export function Panel({ id, title, rail, railExtra, actions, children }: { id: P
         data-testid={`panel-${id}`}
         data-width={width}
       >
+        {cover}
+        <div className={cover ? 'hidden' : 'contents'}>
         <header className="flex h-titlebar shrink-0 items-center gap-1 pr-2 pl-3">
           <h2 id={`${id}-title`} className="min-w-0 flex-1 truncate font-display text-lg font-semibold text-text">
             {title}
@@ -115,6 +117,7 @@ export function Panel({ id, title, rail, railExtra, actions, children }: { id: P
           </IconButton>
         </header>
         {children}
+        </div>
         {open ? (
           <ChatResizer
             edge={left ? 'right' : 'left'}

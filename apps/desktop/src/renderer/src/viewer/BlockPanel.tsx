@@ -25,6 +25,7 @@ import { boldable as canBold, FontChoice, setFont, useFontFaces } from './FontCh
 import { fieldLabelClass, NumberField, TextField } from '../ui/Field';
 import { Checkbox, chipToggleClass, Select as Choice } from '../ui/Choice';
 import { failureNotice } from '../ui/failure';
+import { columnFoot, columnForm } from './toolColumn';
 
 function Length({ label, value, onChange, testId }: { label: string; value: number; onChange: (value: number) => void; testId: string }) {
   const { t, i18n } = useTranslation();
@@ -158,24 +159,30 @@ function rootNote(root: { applied: number | null; wanted: number } | undefined, 
   return ` ${t(root.applied < ROOT_LEAST - 1e-9 ? 'blocks.rootTooSmall' : 'blocks.rootSmall', { applied: root.applied, wanted: root.wanted, least: ROOT_LEAST })}`;
 }
 
+/** A block as its form starts: the size kept where the kind has it, raised to what the printer prints. */
+function firstBlock(kind: BlockKind, face: { body: string; point: Vec; normal: Vec }, size: BlockSize, printer: ToolPrinter): FeatureBlock {
+  const sizes = sizesOf(kind);
+  return raisedBlock(defaultBlock(kind, face.body, face.point, sizes.includes(size) ? size : (sizes[2] ?? 'M3'), face.normal, printer), printer).block;
+}
+
 /**
  * Function blocks at a picked flat face (plan step F1): a tapped hole, a screw hole with room for
  * the head, a seat for a heat-set insert, a nut trap, a screw boss, a slot, text, a logo from an
  * SVG file, a lip or groove for a lid, and a snap fit. Sizes come from standard tables and stay editable; the ghost shows
  * the result before it is built.
  */
-export function BlockPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel[]; picks: Pick[]; busy: boolean; onGhost: (ghost: Uint8Array | null) => void }) {
+export function BlockPanel({ bodies, picks, busy, onGhost, start, onClose }: { bodies: BodyModel[]; picks: Pick[]; busy: boolean; onGhost: (ghost: Uint8Array | null) => void; /** The one block whose form is all it shows, in the tools' column. */ start?: BlockKind; onClose?: () => void }) {
   const { t, i18n } = useTranslation();
   const face = blockFace(bodies, picks);
   // A round wall has no flat frame to move along: the block sits where it was clicked.
   const round = face?.round === true;
-  const [open, setOpen] = useState(false);
-  // The block's values; body and point come from the picked face.
-  const [spec, setBlock] = useState<FeatureBlock>(() => defaultBlock('tappedHole', '', [0, 0, 0], 'M3'));
+  const [open, setOpen] = useState(start !== undefined);
   // The printer in use with the part's material: the form starts from standard sizes raised to what it prints, with the
   // material's fits, and checks by the assistant's limits; main builds with the same (index.ts, toolPrinter).
   const print = useStudio((s) => s.print);
   const printer = useMemo<ToolPrinter>(() => (print ? { ...print.printer, material: print.material } : DEFAULT_PRINTER), [print]);
+  // The block's values; body and point come from the picked face.
+  const [spec, setBlock] = useState<FeatureBlock>(() => (start && face ? firstBlock(start, face, 'M3', printer) : defaultBlock('tappedHole', '', [0, 0, 0], 'M3')));
   // What a snap arm may bend in the profile's material (mechanisms.ts snapLimit), for the strain line.
   const strainLimit = useMemo(() => snapLimit(printer.material), [printer]);
   // SolidCraft's answer for a block; only the answer for the block as it is now counts (a moved one is tried anew).
@@ -253,8 +260,7 @@ export function BlockPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel
   });
   if (!face || !block) return null;
   const kind = (next: BlockKind) => {
-    const sizes = sizesOf(next);
-    setBlock(raisedBlock(defaultBlock(next, face.body, face.point, sizes.includes(block.size) ? block.size : (sizes[2] ?? 'M3'), face.normal, printer), printer).block);
+    setBlock(firstBlock(next, face, block.size, printer));
     setStatus(null);
     setFileProblem(null);
     onGhost(null);
@@ -290,11 +296,11 @@ export function BlockPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel
   const close = () => {
     setOpen(false);
     onGhost(null);
+    onClose?.();
   };
   const apply = () => {
     if (!tried?.ok) return;
-    setOpen(false);
-    onGhost(null);
+    close();
     void platform()
       .design.applyBlock(sent(block))
       // A snap fit that came out without its root's radius: said after the form has closed (second review of BC-17).
@@ -309,8 +315,9 @@ export function BlockPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel
   const sizes = sizesOf(block.block, block.block === 'screwHole' ? block.head : 'none');
 
   return (
-    <div className="flex flex-col gap-2" data-testid="block-panel">
+    <div className={start ? columnForm : 'flex flex-col gap-2'} data-testid="block-panel">
       {/* The usual blocks as tiles of their own, the rest behind "More …" with its chooser. */}
+      {start ? null : (
       <div className="flex flex-wrap gap-1">
         {TILES.filter((tile) => !round || ROUND_KINDS.has(tile.kind)).map((tile) => (
           <Tip key={tile.kind} label={t(`blocks.tileHints.${tile.kind}`)}>
@@ -349,9 +356,10 @@ export function BlockPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel
           </Tip>
         )}
       </div>
+      )}
       {open ? (
         <div
-          className="flex flex-col gap-2 rounded-md border border-border bg-surface p-2"
+          className={start ? columnForm : 'flex flex-col gap-2 rounded-md border border-border bg-surface p-2'}
           data-testid="block-form"
           // Esc leaves the form and its preview, the face stays picked.
           onKeyDown={(event) => {
@@ -364,9 +372,9 @@ export function BlockPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel
           }}
         >
           {/* The tiles choose their own kind; the list holds only the kinds behind "More …" (audit B-06). */}
-          {tiled(block.block) && !hasSize(block.block) ? null : (
+          {(start ?? tiled(block.block)) && !hasSize(block.block) ? null : (
             <div className="grid grid-cols-2 gap-2">
-              {tiled(block.block) ? null : <Choice label={t('blocks.kind')} value={block.block} items={BLOCK_KINDS.filter((id) => !tiled(id)).map((id) => ({ id, label: t(`blocks.kinds.${id}`) }))} onChange={(id) => kind(id)} testId="block-kind" />}
+              {start ?? tiled(block.block) ? null : <Choice label={t('blocks.kind')} value={block.block} items={BLOCK_KINDS.filter((id) => !tiled(id)).map((id) => ({ id, label: t(`blocks.kinds.${id}`) }))} onChange={(id) => kind(id)} testId="block-kind" />}
               {hasSize(block.block) ? <Choice label={t('blocks.size')} value={block.size} items={sizes.map((id) => ({ id, label: id }))} onChange={(id) => size(id)} testId="block-size" /> : null}
             </div>
           )}
@@ -611,6 +619,7 @@ export function BlockPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel
             </div>
           )}
           <p className="text-xs text-text-subtle">{t(`blocks.hint.${block.block}`, { thread: THREAD_ALLOWANCE, shrink: holeRoom(3, printer.material), room: 2 * fitClearance('push', printer), din: (NUT_DIN_FLATS.M10 ?? 17) + 2 * fitClearance('push', printer), head: HEAD_ALLOWANCE.diameter, layer: printer.layer, depth: textDepth(printer), stroke: textStroke(printer) })}</p>
+          <div className={start ? columnFoot : 'contents'}>
           {waiting ? (
             <p className="text-xs text-text-muted" role="status" data-testid="block-status">
               {t('blocks.logoWaiting')}
@@ -625,6 +634,7 @@ export function BlockPanel({ bodies, picks, busy, onGhost }: { bodies: BodyModel
             <Button onPress={close} data-testid="block-cancel">
               {t('hud.cancel')}
             </Button>
+          </div>
           </div>
         </div>
       ) : null}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 
-import { clamp, DEFAULT_LAYOUT, other, PANEL_WIDTHS, resolveLayout, type LayoutState, type PanelId, type PanelState, type ProjectTab } from './layoutWidths';
+import { BOTH_PANELS_FROM, clamp, DEFAULT_LAYOUT, other, PANEL_WIDTHS, resolveLayout, type LayoutState, type PanelId, type PanelState, type ProjectTab } from './layoutWidths';
 
 export * from './layoutWidths';
 
@@ -43,6 +43,7 @@ interface LayoutStore extends LayoutState {
   /** The user works in a panel: it is the one kept open when room runs short. */
   use: (id: PanelId) => void;
   setTab: (tab: ProjectTab) => void;
+  setTools: (tools: boolean) => void;
   reset: () => void;
 }
 
@@ -55,10 +56,13 @@ export const useLayout = create<LayoutStore>((set, get) => {
     ...load(),
     setOpen: (id, open, windowWidth) => {
       const state = get();
-      const shown = resolveLayout(state, windowWidth);
+      // As it is without a face's tools, which leave no trace in what is kept.
+      const shown = resolveLayout({ ...state, tools: false }, windowWidth);
       const panels = { ...state.panels, [id]: { ...state.panels[id], open } };
       if (!open) panels[other(id)] = { ...panels[other(id)], open: shown[other(id)].open };
-      change({ panels, last: open ? id : state.last });
+      // Folding the project panel, or opening the chat where there is room for one, puts the tools away until the next pick.
+      const tools = state.tools === true && (id === 'project' ? open : !open || windowWidth >= BOTH_PANELS_FROM);
+      change({ panels, last: open ? id : state.last, tools });
     },
     setWidth: (id, width) => {
       const { min, max } = PANEL_WIDTHS[id];
@@ -66,10 +70,14 @@ export const useLayout = create<LayoutStore>((set, get) => {
       change({ panels: { ...state.panels, [id]: { ...state.panels[id], width: clamp(width, min, max) } } });
     },
     use: (id) => {
-      if (get().last !== id) change({ last: id });
+      // Work in a face's tools is none in the project panel: without them the chat comes back.
+      if (get().last !== id && !(id === 'project' && get().tools)) change({ last: id });
     },
     setTab: (tab) => {
       change({ tab });
+    },
+    setTools: (tools) => {
+      set({ tools });
     },
     reset: () => {
       change(DEFAULT_LAYOUT);
@@ -98,7 +106,8 @@ export function useShownLayout(): { shown: Record<PanelId, PanelState>; windowWi
   const panels = useLayout((s) => s.panels);
   const last = useLayout((s) => s.last);
   const tab = useLayout((s) => s.tab);
-  return { shown: resolveLayout({ panels, last, tab }, windowWidth), windowWidth };
+  const tools = useLayout((s) => s.tools === true);
+  return { shown: resolveLayout({ panels, last, tab, tools }, windowWidth), windowWidth };
 }
 
 /** F6 and Shift+F6 go round these regions (concept section 3); a region that is not there is skipped. */

@@ -7,7 +7,7 @@ import { COMMAND_GROUPS, GROUP_EXCEPTIONS, KNOWN_COMMANDS, KNOWN_COMMANDS_VERSIO
 import { cliBeside, findExecutable, systemEnvironment } from '../src/main/solidcraft/discovery';
 import { HeadlessEngine } from '../src/main/solidcraft/headless';
 import { launchApp, projectTab, showAssistant } from './launch';
-import { cameraSettled, spotOf } from './view';
+import { cameraSettled, openFaceTool, spotOf } from './view';
 
 /**
  * The assistant's turn is over. The user's own actions are refused while it works, and since PR 357 its tool's
@@ -2352,10 +2352,9 @@ test('sketched blocks and a lip are previewed and built: text, nut trap, slot, l
     await expect(async () => {
       const [x, y] = spots[spot++ % spots.length] ?? [0.5, 0.5];
       await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
-      await page.getByTestId('action-block').click({ timeout: 1500 });
+      await openFaceTool(page, 'block-tile-text', 1500);
       await expect(page.getByTestId('block-form')).toBeVisible({ timeout: 1000 });
     }, 'a flat face of the case and its form').toPass({ timeout: 45_000, intervals: [500] });
-    await page.getByTestId('block-tile-text').click();
     await expect(page.getByTestId('block-size')).toHaveCount(0);
     // In the face's middle: the pick can land near an edge, and SolidCraft 0.48 refuses a text that runs off its face.
     await page.getByTestId('block-centre-both').click();
@@ -2433,11 +2432,9 @@ test('a snap fit stands out of a face, its catch across the arm, with its strain
     await expect(async () => {
       const [x, y] = spots[spot++ % spots.length] ?? [0.5, 0.5];
       await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
-      await page.getByTestId('action-block').click({ timeout: 1500 });
+      await openFaceTool(page, 'block-tile-snapFit', 1500);
       await expect(page.getByTestId('block-form')).toBeVisible({ timeout: 1000 });
     }, 'a flat face of the box and its form').toPass({ timeout: 45_000, intervals: [500] });
-    await page.getByTestId('block-kind').getByRole('button').click();
-    await page.getByRole('option', { name: 'Snap fit' }).click();
     await expect(page.getByTestId('block-size')).toHaveCount(0);
     await expect(page.getByTestId('block-strain')).toHaveText('About 1 % strain when it snaps in; PartBuddy allows 1 % so the arm holds printed standing too (printed PLA takes 2 % lying), about 0.6 % when it snaps often');
     await page.getByTestId('block-length').getByRole('textbox').fill('6');
@@ -2539,12 +2536,11 @@ test('a logo from an SVG file is engraved and built up at a face, a ring keeping
     await expect(async () => {
       const [x, y] = spots[spot++ % spots.length] ?? [0.5, 0.5];
       await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
-      // The logo has a tile of its own in the dock's "Add" group.
-      await page.getByTestId('block-tile-logo').click({ timeout: 1500 });
+      await openFaceTool(page, 'block-tile-logo', 1500);
       await expect(page.getByTestId('block-form')).toBeVisible({ timeout: 1000 });
     }, 'a flat face of the box and its form').toPass({ timeout: 45_000, intervals: [500] });
     // A row of screw holes: a count across brings its spacing, the row is tried as one.
-    await page.getByTestId('block-tile-screwHole').click();
+    await openFaceTool(page, 'block-tile-screwHole');
     await expect(page.getByTestId('block-pitch-x')).toHaveCount(0);
     // Centred, so the row stays on the face; the clicked spot comes back for the logo (the middle holds a ring).
     const picked = [await page.getByTestId('block-x').getByRole('textbox').inputValue(), await page.getByTestId('block-y').getByRole('textbox').inputValue()];
@@ -2581,7 +2577,7 @@ test('a logo from an SVG file is engraved and built up at a face, a ring keeping
     await page.getByTestId('block-y').getByRole('textbox').fill(picked[1] ?? '0');
     await page.getByTestId('block-y').getByRole('textbox').press('Tab');
     // A text's font: every installed family, each listed in its own face (SolidCraft setting it: the sketched blocks test).
-    await page.getByTestId('block-tile-text').click();
+    await openFaceTool(page, 'block-tile-text');
     // In a low window the form scrolls to the field for the click, and a list closes when the page under it
     // scrolls: click again until it stays open.
     await expect(async () => {
@@ -2603,7 +2599,7 @@ test('a logo from an SVG file is engraved and built up at a face, a ring keeping
     await page.getByRole('option', { name: 'Impact', exact: true }).click();
     await expect(page.getByTestId('block-bold').getByRole('checkbox')).not.toBeChecked();
     await expect(page.getByTestId('block-bold').getByRole('checkbox')).toBeDisabled();
-    await page.getByTestId('block-tile-logo').click();
+    await openFaceTool(page, 'block-tile-logo');
     // A way back: Cancel and Esc close the form, the face stays picked, the tile opens it again.
     await page.getByTestId('block-cancel').click();
     await expect(page.getByTestId('block-form')).toHaveCount(0);
@@ -2747,10 +2743,9 @@ test('a logo in colours becomes a coloured body per fill, inlaid flush in the fa
     await expect(async () => {
       const [x, y] = spots[spot++ % spots.length] ?? [0.4, 0.75];
       await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
-      await page.getByTestId('action-block').click({ timeout: 1500 });
+      await openFaceTool(page, 'block-tile-logo', 1500);
       await expect(page.getByTestId('block-form')).toBeVisible({ timeout: 1000 });
     }, 'a side face of the box and its form').toPass({ timeout: 45_000, intervals: [500] });
-    await page.getByTestId('block-tile-logo').click();
     await page.getByTestId('block-logo').locator('input[type=file]').setInputFiles(join(__dirname, '..', 'test', 'fixtures', 'svg', 'twemoji-fox.svg'));
     await expect(page.getByTestId('block-logo-name')).toHaveText('twemoji-fox');
     await page.getByTestId('block-width').getByRole('textbox').fill('9');
@@ -4002,7 +3997,7 @@ for (const [what, words, faces] of [
       await expect(page.getByTestId('action-apply')).toBeDisabled();
       await ready();
       await page.screenshot({ path: test.info().outputPath('voronoi-shuffled.png') });
-      await page.getByTestId('action-honeycomb').click();
+      await openFaceTool(page, 'action-honeycomb');
       await ready();
       await page.screenshot({ path: test.info().outputPath('honeycomb.png') });
       await page.getByTestId('action-rim').fill('40');
@@ -4588,17 +4583,17 @@ test('a body is put against another by picking a face on each in the view', asyn
     const view = await page.getByTestId('viewport').boundingBox();
     if (!view) throw new Error('viewport not visible');
     const at = (x: number, y: number) => [view.x + view.width * x, view.y + view.height * y] as const;
-    // The box's top (left) first; the dock then opens over the cube (bottom right). With Ctrl held it fades and lets the
-    // click through, so the cube's top is added: the cube is put against the box, upside down on its top.
+    // The box's top (left) first, then with Ctrl the cube's: the cube is put against the box, upside down on its top.
     await expect(async () => {
       await page.keyboard.press('Escape');
       await page.mouse.click(...at(0.18, 0.5));
       await expect(page.getByTestId('action-extrude')).toBeVisible({ timeout: 1500 });
     }, 'the box top').toPass({ timeout: 30_000, intervals: [500] });
     await page.keyboard.down('Control');
+    await page.mouse.click(...at(0.85, 0.5));
+    // The dock of the two lies over the part: with Ctrl held it fades and lets a click through to add more.
     await expect(page.getByTestId('selection-hud')).toHaveAttribute('data-pass-through', 'true');
     await page.screenshot({ path: test.info().outputPath('align-pass-through.png') });
-    await page.mouse.click(...at(0.85, 0.5));
     await page.keyboard.up('Control');
     await expect(page.getByTestId('selection-hud')).not.toHaveAttribute('data-pass-through', 'true');
     await expect(page.getByTestId('hud-count')).toBeVisible();
@@ -5480,14 +5475,14 @@ test('the form puts text and a logo on a round wall: only those two are offered,
     await page.waitForTimeout(1000);
     const box = await page.getByTestId('viewport').boundingBox();
     if (!box) throw new Error('viewport not visible');
-    // A round wall offers text and logo only: no "More …", no part and no print face.
+    // A round wall offers text and logo only: no other block, no part and no print face.
     const spots = [[0.45, 0.65], [0.55, 0.65], [0.5, 0.7], [0.4, 0.6], [0.6, 0.6]] as const;
     let spot = 0;
     await expect(async () => {
       const [x, y] = spots[spot++ % spots.length] ?? [0.5, 0.65];
       await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
       await expect(page.getByTestId('block-tile-text')).toBeVisible({ timeout: 1000 });
-      await expect(page.getByTestId('action-block')).toHaveCount(0);
+      await expect(page.getByTestId('block-tile-tappedHole')).toHaveCount(0);
     }, 'the round wall of the cup and its tiles').toPass({ timeout: 45_000, intervals: [500] });
     await expect(page.getByTestId('block-tile-screwHole')).toHaveCount(0);
     await page.getByTestId('block-tile-text').click();
@@ -5495,7 +5490,7 @@ test('the form puts text and a logo on a round wall: only those two are offered,
     await expect(page.getByTestId('block-status')).toHaveAttribute('data-ok', 'true', { timeout: 60_000 });
     await page.screenshot({ path: test.info().outputPath('round-wall-text.png') });
     // One emboss per round wall (SolidCraft 0.49.0): the logo is built, the text only previewed.
-    await page.getByTestId('block-tile-logo').click();
+    await openFaceTool(page, 'block-tile-logo');
     await page.getByTestId('block-logo').locator('input[type=file]').setInputFiles({ name: 'ring.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(ring) });
     await expect(page.getByTestId('block-logo-name')).toHaveText('ring');
     await page.getByTestId('block-width').getByRole('textbox').fill('12');
@@ -5990,10 +5985,9 @@ test('a drawing adjusted in the form is built as adjusted, engraved and flush in
       await expect(async () => {
         const [x, y] = spots[spot++ % spots.length] ?? [0.4, 0.75];
         await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
-        await page.getByTestId('action-block').click({ timeout: 1500 });
+        await openFaceTool(page, 'block-tile-logo', 1500);
         await expect(page.getByTestId('block-form')).toBeVisible({ timeout: 1000 });
       }, 'a face of the box and its form').toPass({ timeout: 45_000, intervals: [500] });
-      await page.getByTestId('block-tile-logo').click();
       await page.getByTestId('block-logo').locator('input[type=file]').setInputFiles({ name: 'marks.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg) });
       await page.getByTestId('block-width').getByRole('textbox').fill('12');
       await page.getByTestId('block-width').getByRole('textbox').press('Tab');

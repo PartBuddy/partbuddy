@@ -21,10 +21,10 @@ import { ErrorState, Skeleton } from '../ui/Feedback';
  * SolidCraft's library, the size suggested from the hole's diameter. The part is a counterpart:
  * it shows in the view but is not exported or checked for printing.
  */
-export function PartPanel({ bodies, picks, busy }: { bodies: BodyModel[]; picks: Pick[]; busy: boolean }) {
+export function PartPanel({ bodies, picks, busy, onClose }: { bodies: BodyModel[]; picks: Pick[]; busy: boolean; /** In the tools' column: its form alone, open at once. */ onClose?: () => void }) {
   const { t } = useTranslation();
   const hole = holeDiameter(bodies, picks);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(onClose !== undefined);
   const [library, setLibrary] = useState<PartsLibrary | null>(null);
   const [family, setFamily] = useState<PartFamily>('socket_head_cap_screw');
   const [size, setSize] = useState<string | null>(null);
@@ -73,6 +73,7 @@ export function PartPanel({ bodies, picks, busy }: { bodies: BodyModel[]; picks:
   const insert = () => {
     if (!size || !point) return;
     setOpen(false);
+    onClose?.();
     void platform()
       .design.insertPart({ family, size, ...(length && library && hasLength(library, family) ? { length } : {}), point })
       .then((result) => {
@@ -85,6 +86,7 @@ export function PartPanel({ bodies, picks, busy }: { bodies: BodyModel[]; picks:
 
   return (
     <div className="flex flex-col gap-2" data-testid="part-panel">
+      {onClose ? null : (
       <Tip label={t('parts.hint')}>
         <ToggleButton
           isSelected={open}
@@ -99,8 +101,9 @@ export function PartPanel({ bodies, picks, busy }: { bodies: BodyModel[]; picks:
           <span className="text-text-muted tabular-nums">· {t('parts.fits', { diameter: new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(hole) })}</span>
         </ToggleButton>
       </Tip>
+      )}
       {open && !library ? (
-        <div className="rounded-md border border-border bg-surface p-2">
+        <div className={onClose ? '' : 'rounded-md border border-border bg-surface p-2'}>
           {failed === null ? (
             <Skeleton label={t('parts.loading')} rows={2} testId="part-loading" />
           ) : (
@@ -109,7 +112,7 @@ export function PartPanel({ bodies, picks, busy }: { bodies: BodyModel[]; picks:
         </div>
       ) : null}
       {open && library && entry ? (
-        <div className="flex flex-col gap-2 rounded-md border border-border bg-surface p-2" data-testid="part-form">
+        <div className={onClose ? 'flex flex-col gap-3' : 'flex flex-col gap-2 rounded-md border border-border bg-surface p-2'} data-testid="part-form">
           <p className="text-xs text-text-muted tabular-nums">{t('parts.hole', { diameter: new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(hole) })}</p>
           <div className="grid grid-cols-3 gap-2">
             <Choice

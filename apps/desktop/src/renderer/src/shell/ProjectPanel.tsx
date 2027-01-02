@@ -1,11 +1,14 @@
 import { IconHierarchy2, IconNote, IconTimeline, IconVariable } from '@tabler/icons-react';
-import type { ReactNode } from 'react';
+import { useEffect, useLayoutEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Tab, TabList, TabPanel, Tabs } from 'react-aria-components';
 
 import { NotesSection } from '../notes/NotesSection';
-import { useStudio } from '../state/store';
+import { useStudio, type BodyModel } from '../state/store';
 import { pressable } from '../ui/Button';
+import { SelectionDock } from '../viewer/DimensionHud';
+import { useSetToolPlace } from '../viewer/FaceTools';
+import { OPEN_ACTION_EVENT } from '../viewer/SelectionActions';
 import { useLayout, type ProjectTab } from './layout';
 import { NoPart } from './NoPart';
 import { Panel } from './Panel';
@@ -20,6 +23,8 @@ const TABS: { id: ProjectTab; icon: ReactNode }[] = [
   { id: 'parameters', icon: <IconVariable className="size-icon" aria-hidden /> },
   { id: 'notes', icon: <IconNote className="size-icon" aria-hidden /> },
 ];
+
+const NO_BODIES: BodyModel[] = [];
 
 /** Four short labels side by side in the narrowest panel: no padding of their own (`tabClass` has 12 px), the same states. */
 const tabClass = `-mb-px inline-flex h-control-lg shrink-0 cursor-default items-center border-b-2 border-transparent text-md whitespace-nowrap text-text-muted hover:border-border-strong hover:text-text pressed:text-text selected:border-accent selected:text-text ${pressable}`;
@@ -44,10 +49,33 @@ export function ProjectPanel() {
   const tab = useLayout((s) => s.tab);
   const setTab = useLayout((s) => s.setTab);
   const label = (id: ProjectTab) => t(`layout.tab.${id}`);
+  const bodies = useStudio((s) => (s.model.status === 'ready' ? s.model.bodies : NO_BODIES));
+  const picks = useStudio((s) => s.selections);
+  const place = useSetToolPlace();
+  const tooled = place === 'column';
+  // A new pick opens the panel for its tools, also after they were put away; while more is added to the pick it stays as it is.
+  const setTools = useLayout((s) => s.setTools);
+  const tools = useLayout((s) => s.tools === true);
+  useLayoutEffect(() => {
+    if (tooled) setTools(true);
+    else if (place === 'dock' && picks.length < 2) setTools(false);
+  }, [tooled, place, picks, setTools]);
+  // A change asked for from the 3D view's menu brings them back too.
+  useEffect(() => {
+    if (!tooled) return;
+    const show = () => {
+      setTools(true);
+    };
+    window.addEventListener(OPEN_ACTION_EVENT, show);
+    return () => {
+      window.removeEventListener(OPEN_ACTION_EVENT, show);
+    };
+  }, [tooled, setTools]);
   return (
     <Panel
       id="project"
       title={t('layout.project')}
+      cover={tooled && tools ? <SelectionDock bodies={bodies} column /> : undefined}
       rail={TABS.map((entry) => ({
         id: entry.id,
         label: label(entry.id),

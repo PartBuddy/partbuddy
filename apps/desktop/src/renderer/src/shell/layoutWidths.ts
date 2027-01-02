@@ -30,6 +30,8 @@ export interface LayoutState {
   /** The panel used last: it stays open when the window has room for one only. */
   last: PanelId;
   tab: ProjectTab;
+  /** The picked face's tools show in the project panel: it is open for them, whatever is kept; not stored. */
+  tools?: boolean;
 }
 
 export const DEFAULT_LAYOUT: LayoutState = {
@@ -52,8 +54,8 @@ export const clamp = (value: number, min: number, max: number) => Math.round(Mat
  * than 480 px; the concept folds both there, worth it once someone works that narrow.
  */
 export function resolveLayout(state: LayoutState, windowWidth: number): Record<PanelId, PanelState> {
-  const open = { project: state.panels.project.open, assistant: state.panels.assistant.open };
-  if (windowWidth < BOTH_PANELS_FROM && open.project && open.assistant) open[other(state.last)] = false;
+  const open = { project: state.tools === true || state.panels.project.open, assistant: state.panels.assistant.open };
+  if (windowWidth < BOTH_PANELS_FROM && open.project && open.assistant) open[other(state.tools ? 'project' : state.last)] = false;
   const room = (id: PanelId, width: number) => (open[id] ? width : RAIL_WIDTH);
   const fit = (id: PanelId, besides: number) => {
     const { min, max } = PANEL_WIDTHS[id];

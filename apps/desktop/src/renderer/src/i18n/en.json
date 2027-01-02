@@ -1006,6 +1006,34 @@
       "way": "Direction",
       "axis": "Axis"
     },
+    "tools": {
+      "back": "Back to the list",
+      "close": "Back to the project",
+      "search": "Search or describe …",
+      "searchClear": "Clear the search",
+      "where": "{name} · face {across, number} × {up, number} mm",
+      "whereRound": "{name} · round, Ø {diameter, number} mm",
+      "whereOther": "{name} · curved face, {area, number} mm²",
+      "hint": {
+        "tappedHole": "Hole with a thread, or a core hole to tap after printing; also as a row",
+        "nutTrap": "Hex pocket that holds a nut, with a through hole",
+        "boss": "Boss with a seat for a heat-set insert",
+        "slot": "Long hole that lets a screw be adjusted",
+        "lip": "Lip on the lower half or groove in the lid, so a housing closes",
+        "snapFit": "Springy arm with a catch that clips in"
+      },
+      "group": {
+        "decorate": "Decorate",
+        "holes": "Holes and screws",
+        "shape": "Change the shape",
+        "print": "Print"
+      },
+      "ask": "Let the assistant do it",
+      "note": "Keep as a note",
+      "none": "No function has that name.",
+      "printFace": "Print face",
+      "lip": "Lip or groove"
+    },
     "openings": {
       "web": "Wall between cells",
       "rim": "Distance to the edge",

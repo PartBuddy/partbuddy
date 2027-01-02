@@ -4,6 +4,7 @@ import { BlockPanel, blockFace, flatFace } from './BlockPanel';
 import { LogoPanel, logoTitleOf, useLogoSpot } from './LogoPanel';
 import { actionsFor } from './actionKinds';
 import { PartPanel } from './PartPanel';
+import { FaceTools, useToolPlace } from './FaceTools';
 import { PrintFaceButton } from './PrintFaceButton';
 import { ActionPanel, MeasureLine, OPEN_ACTION_EVENT } from './SelectionActions';
 import { MAX_NOTE_TEXT, useNoteCommand } from '../notes/NoteParts';
@@ -11,6 +12,7 @@ import { sendToAssistant } from '../assistant/send';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton } from 'react-aria-components';
+import { create } from 'zustand';
 import { BufferAttribute, BufferGeometry, type Color } from 'three';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -81,42 +83,40 @@ export function SelectionGhost({ color }: { color: Color }) {
 export const dockClass =
   'pointer-events-auto absolute right-3 bottom-3 z-40 flex max-h-[calc(100%_-_10rem)] w-dialog-sm max-w-[calc(100%_-_1.5rem)] animate-panel-in flex-col gap-2 overflow-y-auto rounded-lg border border-border bg-surface-raised p-3 shadow-2 @max-[40rem]:left-3 @max-[40rem]:max-h-[45%] @max-[40rem]:w-auto';
 
+/** Kept outside the docks: one that appears with a pick added by Ctrl must let the next click through too. */
+const useThrough = create(() => ({ through: false }));
+if (typeof window !== 'undefined') {
+  const typing = () => document.activeElement instanceof HTMLElement && document.activeElement.matches('input, textarea, [contenteditable="true"]');
+  const on = (event: KeyboardEvent) => {
+    // Off a Mac the Windows key adds nothing to a selection: Win+Shift+S takes a picture of the dock as it is.
+    const adding = onMac ? event.ctrlKey || event.shiftKey || event.metaKey : (event.ctrlKey || event.shiftKey) && !event.metaKey;
+    // Letting a key go never fades it: Shift is often the last one of Win+Shift+S.
+    useThrough.setState(({ through }) => ({ through: (event.type === 'keydown' || through) && adding && !typing() }));
+  };
+  window.addEventListener('keydown', on);
+  window.addEventListener('keyup', on);
+  window.addEventListener('blur', () => {
+    useThrough.setState({ through: false });
+  });
+}
+
 /**
  * While Ctrl, Shift or Cmd is held (a pick added to the selection) and no field is being typed in, the dock fades and lets
  * clicks through to the view: it sits over the part's bottom right, where a second face otherwise could not be added.
  */
 export function useDockPassThrough(): CSSProperties | undefined {
-  const [through, setThrough] = useState(false);
-  useEffect(() => {
-    const typing = () => document.activeElement instanceof HTMLElement && document.activeElement.matches('input, textarea, [contenteditable="true"]');
-    const on = (event: KeyboardEvent) => {
-      // Off a Mac the Windows key adds nothing to a selection: Win+Shift+S takes a picture of the dock as it is.
-      const adding = onMac ? event.ctrlKey || event.shiftKey || event.metaKey : (event.ctrlKey || event.shiftKey) && !event.metaKey;
-      // Letting a key go never fades it: Shift is often the last one of Win+Shift+S.
-      setThrough((was) => (event.type === 'keydown' || was) && adding && !typing());
-    };
-    const off = () => {
-      setThrough(false);
-    };
-    window.addEventListener('keydown', on);
-    window.addEventListener('keyup', on);
-    window.addEventListener('blur', off);
-    return () => {
-      window.removeEventListener('keydown', on);
-      window.removeEventListener('keyup', on);
-      window.removeEventListener('blur', off);
-    };
-  }, []);
-  return through ? { pointerEvents: 'none', opacity: 0.35 } : undefined;
+  return useThrough((s) => s.through) ? { pointerEvents: 'none', opacity: 0.35 } : undefined;
 }
 
-export function SelectionDock({ bodies }: { bodies: BodyModel[] }) {
+/** What is picked: one face has its tools in the project panel (`column`), everything else the dock in the view. */
+export function SelectionDock({ bodies, column = false }: { bodies: BodyModel[]; column?: boolean }) {
   const selection = useStudio((s) => s.selection);
   const selections = useStudio((s) => s.selections);
-  if (!selection) return null;
+  const place = useToolPlace();
+  if (!selection || place !== (column ? 'column' : 'dock')) return null;
   // A new selection gets a fresh dock that starts from its current size.
   const key = selections.map((pick) => `${pick.kind}:${pick.body}:${pick.kind === 'face' ? pick.face : pick.kind === 'edge' ? pick.edge : pick.vertex}`).join(',');
-  return <HudCard key={key} bodies={bodies} selection={selection} picks={selections} />;
+  return <HudCard key={key} bodies={bodies} selection={selection} picks={selections} column={column} />;
 }
 
 /** One group of the dock's actions under a small heading. */
@@ -165,7 +165,7 @@ function DockGroup({ title, children }: { title: string; children: React.ReactNo
   );
 }
 
-function HudCard({ bodies, selection, picks }: { bodies: BodyModel[]; selection: Pick; picks: Pick[] }) {
+function HudCard({ bodies, selection, picks, column }: { bodies: BodyModel[]; selection: Pick; picks: Pick[]; column: boolean }) {
   const { t, i18n } = useTranslation();
   const model = useStudio((s) => s.model);
   const setNotice = useStudio((s) => s.setNotice);
@@ -184,6 +184,7 @@ function HudCard({ bodies, selection, picks }: { bodies: BodyModel[]; selection:
   const [probe, setProbe] = useState<{ value: number; result: DimensionProbeResult } | null>(null);
   // The ghost of an open action, which takes the place of the dimension preview.
   const [actionGhost, setActionGhost] = useState<Uint8Array | null>(null);
+  const [dimensioned, setDimensioned] = useState(true);
   const [wish, setWish] = useState('');
   const [folded, setFolded] = useState(readFolded);
   // A change asked for from the bar at the selection or the menu opens in the dock: folded, it unfolds for it.
@@ -259,7 +260,7 @@ function HudCard({ bodies, selection, picks }: { bodies: BodyModel[]; selection:
     };
   }, [dimension, option, value, busy]);
   const optionGhost = option && choiceGhost?.value === value && choiceGhost.parameter === option.parameter ? choiceGhost.preview : null;
-  const ghost = actionGhost ?? (result?.mode === 'direct' ? result.preview : optionGhost);
+  const ghost = actionGhost ?? (!dimensioned ? null : result?.mode === 'direct' ? result.preview : optionGhost);
   const setSelectionGhost = useStudio((s) => s.setSelectionGhost);
   useEffect(() => {
     setSelectionGhost(ghost);
@@ -320,16 +321,18 @@ function HudCard({ bodies, selection, picks }: { bodies: BodyModel[]; selection:
     }
   };
 
-  const ask = () => {
-    const message = wish.trim();
+  const ask = (words = wish) => {
+    const message = words.trim();
     if (!message || !assistantReady) return;
     setWish('');
     void sendToAssistant(message, all);
   };
-  const keep = async () => {
-    const text = wish.trim();
-    if (!text || picks.length !== 1) return;
-    if (await runNote(() => platform().notes.add(current, text))) setWish('');
+  const keep = async (words = wish): Promise<boolean> => {
+    const text = words.trim();
+    if (!text || picks.length !== 1) return false;
+    const kept = await runNote(() => platform().notes.add(current, text));
+    if (kept) setWish('');
+    return kept;
   };
 
   // Enter and Esc as the register names them, platform and language alike (A19b).
@@ -340,6 +343,81 @@ function HudCard({ bodies, selection, picks }: { bodies: BodyModel[]; selection:
     else if (result.mode === 'direct') status = t('hud.direct', { label: result.label, ...keys });
     else if (result.mode === 'choice') status = option ? t('hud.direct', { label: option.label, ...keys }) : t('hud.choose', keys);
     else status = assistantReady ? t(`hud.assistant.${result.reason}`, keys) : t('hud.noAssistant');
+  }
+  const dimensionField = dimension && !logo ? (
+          <TextField
+            label={t(`hud.field.${dimension.shown}`)}
+            value={text}
+            onChange={setText}
+            inputMode="decimal"
+            isDisabled={busy}
+            disabledReason={t('reasons.assistantWorking')}
+            unit={t('units.mmShort')}
+            size="sm"
+            inputRef={field}
+            aria-keyshortcuts="ArrowUp ArrowDown"
+            className="w-field-dock"
+            testId="dimension-field"
+            onKeyDown={(event) => {
+                const stepped = stepLength(text, event.key, event, decimal);
+                if (stepped !== null) {
+                  event.preventDefault();
+                  setText(stepped);
+                } else if (event.key === 'Enter') {
+                  event.preventDefault();
+                  apply();
+                } else if (event.key === 'Escape' && changed) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setText(show(dimension.value));
+                } else passKey(event);
+              }}
+          />
+        ) : null;
+  const dimensionStatus = (
+    <>
+      {status && !logo ? (
+        <p className="flex items-center gap-1 text-xs text-text-muted" role="status" data-testid="dimension-status" data-mode={result?.mode ?? 'probing'}>
+          {result?.mode === 'direct' ? <IconBolt className="size-icon-sm text-accent" aria-hidden /> : null}
+          {result?.mode === 'assistant' ? <IconSparkles className="size-icon-sm text-accent" aria-hidden /> : null}
+          {status}
+        </p>
+      ) : null}
+      {result?.mode === 'choice' && !logo ? (
+        <RadioGroup
+          aria-label={t('hud.choose', keys)}
+          value={option?.parameter ?? null}
+          onChange={(parameter) => {
+            setChosen({ value, parameter });
+            // Back to the field, where Enter applies the pick.
+            field.current?.focus();
+          }}
+          isDisabled={busy}
+          testId="dimension-choice"
+        >
+          {result.options.map((entry) => (
+            <Radio key={entry.parameter} value={entry.parameter}>
+              {entry.label}
+            </Radio>
+          ))}
+        </RadioGroup>
+      ) : null}
+    </>
+  );
+  if (column) {
+    return (
+      <FaceTools
+        bodies={bodies}
+        picks={picks}
+        busy={busy}
+        assistantReady={assistantReady}
+        onGhost={setActionGhost}
+        onAsk={ask}
+        onKeep={keep}
+        onDimension={setDimensioned}
+        dimension={dimensionField ? <div className="flex flex-col gap-1">{dimensionField}{dimensionStatus}</div> : null}
+      />
+    );
   }
   return (
     <div
@@ -397,36 +475,7 @@ function HudCard({ bodies, selection, picks }: { bodies: BodyModel[]; selection:
       <DockHint />
       {picks.length === 2 ? <MeasureLine bodies={bodies} picks={picks} /> : null}
       <div className="flex flex-wrap items-start gap-3">
-        {dimension && !logo ? (
-          <TextField
-            label={t(`hud.field.${dimension.shown}`)}
-            value={text}
-            onChange={setText}
-            inputMode="decimal"
-            isDisabled={busy}
-            disabledReason={t('reasons.assistantWorking')}
-            unit={t('units.mmShort')}
-            size="sm"
-            inputRef={field}
-            aria-keyshortcuts="ArrowUp ArrowDown"
-            className="w-field-dock"
-            testId="dimension-field"
-            onKeyDown={(event) => {
-                const stepped = stepLength(text, event.key, event, decimal);
-                if (stepped !== null) {
-                  event.preventDefault();
-                  setText(stepped);
-                } else if (event.key === 'Enter') {
-                  event.preventDefault();
-                  apply();
-                } else if (event.key === 'Escape' && changed) {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  setText(show(dimension.value));
-                } else passKey(event);
-              }}
-          />
-        ) : null}
+        {dimensionField}
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           {/* What the pick allows, in three groups (decided 2026-11-09): change it, add to it, print on it. */}
           {logo === null && actionsFor(bodies, picks).length > 0 ? (
@@ -451,32 +500,7 @@ function HudCard({ bodies, selection, picks }: { bodies: BodyModel[]; selection:
         </div>
       </div>
       {logo ? <LogoPanel key={`${logo.logo}|${logo.origin.join()}|${String(logo.angle)}|${logo.box.join()}|${String(logo.depth?.value)}`} spot={logo} busy={busy} onGhost={setActionGhost} /> : null}
-      {status && !logo ? (
-        <p className="flex items-center gap-1 text-xs text-text-muted" role="status" data-testid="dimension-status" data-mode={result?.mode ?? 'probing'}>
-          {result?.mode === 'direct' ? <IconBolt className="size-icon-sm text-accent" aria-hidden /> : null}
-          {result?.mode === 'assistant' ? <IconSparkles className="size-icon-sm text-accent" aria-hidden /> : null}
-          {status}
-        </p>
-      ) : null}
-      {result?.mode === 'choice' && !logo ? (
-        <RadioGroup
-          aria-label={t('hud.choose', keys)}
-          value={option?.parameter ?? null}
-          onChange={(parameter) => {
-            setChosen({ value, parameter });
-            // Back to the field, where Enter applies the pick.
-            field.current?.focus();
-          }}
-          isDisabled={busy}
-          testId="dimension-choice"
-        >
-          {result.options.map((entry) => (
-            <Radio key={entry.parameter} value={entry.parameter}>
-              {entry.label}
-            </Radio>
-          ))}
-        </RadioGroup>
-      ) : null}
+      {dimensionStatus}
       {/* One field for what should happen here: done now by the assistant, or kept as a note on the spot. */}
       <div className="flex flex-col gap-1" data-testid="hud-wish">
         <TextArea
@@ -506,7 +530,7 @@ function HudCard({ bodies, selection, picks }: { bodies: BodyModel[]; selection:
             size="sm"
             isDisabled={busy || !assistantReady || wish.trim() === ''}
             disabledReason={busy ? t('reasons.assistantWorking') : !assistantReady ? t('reasons.assistantNotReady') : t('reasons.writeFirst')}
-            onPress={ask}
+            onPress={() => ask()}
             data-testid="hud-do"
           >
             <IconSparkles className="size-icon-sm" aria-hidden />

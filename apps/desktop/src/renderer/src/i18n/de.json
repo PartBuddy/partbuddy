@@ -1006,6 +1006,34 @@
       "way": "Richtung",
       "axis": "Achse"
     },
+    "tools": {
+      "back": "Zurück zur Liste",
+      "close": "Zurück zum Projekt",
+      "search": "Suchen oder beschreiben …",
+      "searchClear": "Suche leeren",
+      "where": "{name} · Fläche {across, number} × {up, number} mm",
+      "whereRound": "{name} · Rundung Ø {diameter, number} mm",
+      "whereOther": "{name} · gebogene Fläche, {area, number} mm²",
+      "hint": {
+        "tappedHole": "Loch mit Gewinde, oder ein Kernloch zum Schneiden nach dem Druck; auch als Reihe",
+        "nutTrap": "Sechskanttasche, in der eine Mutter sitzt, mit Durchgangsloch",
+        "boss": "Dom mit Sitz für eine Einschmelzmutter",
+        "slot": "Längliches Loch zum Verstellen einer Schraube",
+        "lip": "Lippe am Unterteil oder Nut im Deckel, damit ein Gehäuse schließt",
+        "snapFit": "Federnder Arm mit Rastnase zum Einklipsen"
+      },
+      "group": {
+        "decorate": "Verzieren",
+        "holes": "Löcher und Schrauben",
+        "shape": "Form ändern",
+        "print": "Drucken"
+      },
+      "ask": "Den Assistenten machen lassen",
+      "note": "Als Notiz merken",
+      "none": "Keine Funktion heißt so.",
+      "printFace": "Druckfläche",
+      "lip": "Lippe oder Nut"
+    },
     "openings": {
       "web": "Steg zwischen den Zellen",
       "rim": "Abstand zum Rand",
