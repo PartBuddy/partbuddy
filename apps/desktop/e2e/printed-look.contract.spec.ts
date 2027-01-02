@@ -300,6 +300,15 @@ test('bodies show as printed in the filament chosen for them, and the layer line
       await page.mouse.move(view.x + 5, view.y + view.height / 2);
       await shot(`${distance}-cf-black`);
       near[`${distance} cf black`] = await shimmer(page);
+      // On light plastic the strokes stand out more; from near they move along, as on black.
+      for (const colour of distance === 'mid' ? ['White', 'Silver', 'Red'] : []) {
+        await dot.click();
+        await kept(() => popover.getByTestId('colour-palette').getByRole('option', { name: colour, exact: true }).click());
+        await close();
+        await page.mouse.move(view.x + 5, view.y + view.height / 2);
+        await shot(`${distance}-cf-${colour.toLowerCase()}`);
+        near[`${distance} cf ${colour.toLowerCase()}`] = await shimmer(page);
+      }
       await dot.click();
       await popover.getByTestId('colour-palette').getByRole('option', { name: 'Orange' }).click();
       await expect(dot).toHaveAttribute('data-colour', '#d9541e', { timeout: 30_000 });
