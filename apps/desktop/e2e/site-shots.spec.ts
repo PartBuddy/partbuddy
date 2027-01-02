@@ -405,10 +405,16 @@ test('website pictures', async () => {
       await open('Cable clip');
       await pickFace(page);
       await page.getByTestId('hud-ask').fill('Keep 3 mm of wall here – the screw head sits on it.');
+      const revision = (await page.getByTestId('viewer').getAttribute('data-revision')) ?? '';
       await page.getByTestId('hud-note').click();
       await expect(page.getByTestId('note-pin')).toHaveCount(1, { timeout: 15_000 });
-      // The face picked again beside the pin: its name shows with the selection.
-      await pickFace(page, FACE_GRID);
+      // The note is saved in the design, and the revision that makes lets go of what is picked.
+      await expect(page.getByTestId('viewer')).not.toHaveAttribute('data-revision', revision, { timeout: 15_000 });
+      // The plate's top, for which every tool shows, right of the snap and clear of the screw hole.
+      await page.keyboard.press('Escape');
+      await page.mouse.click(...(await spotOf(page, [34, -10, 4])));
+      await expect(page.getByTestId('selected-face')).toContainText('78.4 × 30.4 mm');
+      await expect(page.getByTestId('print-check')).toContainText('Ready to print', { timeout: 30_000 });
       // The face's tools stand in the project panel, so the clip keeps the middle; no focus ring round the view.
       await blur();
       await shot('view');
