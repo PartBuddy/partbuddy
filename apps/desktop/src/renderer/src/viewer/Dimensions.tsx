@@ -382,6 +382,8 @@ function useLabelLayout(marks: readonly DimensionMark[], meshes: MeshList, plane
     const found = slots.get(id) ?? { wrapper: null, lines: null };
     slots.set(id, found);
     layout.current.dirty = true;
+    // Html mounts its label in a root of its own, on a busy computer after the last frame drew: ask for one, or the label stays hidden.
+    invalidate();
     return found;
   };
 }
