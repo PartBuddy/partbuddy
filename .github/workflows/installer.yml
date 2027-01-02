@@ -4,7 +4,7 @@ name: Installer
 # keeps them as workflow artifacts. Started by hand it publishes nothing unless "attach" is set; the
 # release workflow calls it to hang both installers, with build provenance, onto the new release
 # while that release is still a draft. Kept on GitHub-hosted runners, so a signing service can trust
-# the origin later; the self-hosted runners of ADR 0022 are not used here.
+# the origin later; the self-hosted Windows runner is not used here.
 
 on:
   workflow_dispatch:

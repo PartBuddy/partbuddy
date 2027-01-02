@@ -51,7 +51,7 @@ Only what the app does today goes into `site/site-content.json`. Check a change 
   `self-hosted`, `windows`, `partbuddy-shots`. Without it the `media` job waits in the queue; the
   content sync and the redeploy work regardless.
   On this server it is `partbuddy-srv-shots` (folder `Runner\partbuddy-shots` on the system drive), a Windows service running as
-  NetworkService (an exception to ADR 0022, since SolidCraft runs only on Windows). On a German Windows,
+  NetworkService (the only self-hosted runner, [ADR 0028](adr/0028-github-hosted-ci.md)). On a German Windows,
   `config.cmd --runasservice` writes the account as `NT-AUTORITÄT\Netzwerkdienst` and the service then fails
   with error 1068; fix: `sc.exe config <service> obj= "NT AUTHORITY\NetworkService" password= ""`.
   Remove it with `config.cmd remove --token <removal token>`.

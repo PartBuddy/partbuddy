@@ -1,7 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// The self-hosted CI runners give each instance its own port (tools/runner/provision.sh).
-const port = Number(process.env.CLICKDUMMY_PORT ?? 5180);
+const port = 5180;
 
 // Viewport 2027 measurement (e2e/viewport2027.spec.ts): real GPU through ANGLE/D3D11, adapter by PB_GPU.
 const measuring = Boolean(process.env.PB_VIEWPORT_MESSUNG);
