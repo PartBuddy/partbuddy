@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ToolResult, UpstreamTools } from '../src/main/agents/gateProxy';
-import { addedToHistory, phrasesText, WorkLog, type DesignHistory } from '../src/main/agents/workLog';
+import { addedToHistory, phrasesText, takeBackNote, UNDO_CAP, WorkLog, type DesignHistory } from '../src/main/agents/workLog';
 import { agentEventSchema, type AgentEvent } from '../src/shared/contract';
 import { describeToolCall, describeUserAction } from '../src/shared/stepPhrases';
 import { hasBuilt, reduce, type ConversationItem } from '../src/renderer/src/assistant/store';
@@ -74,6 +74,26 @@ const steps = (events: AgentEvent[]) => events.filter((event): event is Extract<
 const lastStates = (events: AgentEvent[]) => events.filter((event): event is Extract<AgentEvent, { type: 'steps' }> => event.type === 'steps').at(-1);
 
 describe('work log', () => {
+  it('says how to take back a call of several undo steps, and nothing for one', async () => {
+    const { design, tools } = setup();
+    const box = { command: 'solid.box', params: {} };
+    const said = async (name: string, args: Record<string, unknown>) => (await tools.callTool(name, args)).content.slice(1).map((part) => part.text);
+    expect(await said('execute', box)).toEqual([]);
+    expect(await said('batch', { commands: [box] })).toEqual([]);
+    expect(await said('batch', { commands: [box, box, box] })).toEqual([expect.stringContaining('send one `batch` of 3 `edit.undo`')]);
+    expect(await said('undo', {})).toEqual([]);
+
+    // At the cap the depth does not tell how many steps came.
+    const before = { ...(await design.history()), undo: UNDO_CAP, revision: 1 };
+    const after = { ...before, revision: 2 };
+    const batch = { commands: [box, box] };
+    expect(takeBackNote('batch', batch, before, before)).toBeNull();
+    expect(takeBackNote('batch', batch, before, after)).toContain('until `inspect_design` shows');
+    expect(takeBackNote('execute', box, { ...before, undo: UNDO_CAP - 1 }, after)).toBeNull();
+    // A batch that undid something itself cannot be taken back by undoing.
+    expect(takeBackNote('batch', { commands: [{ command: 'edit.undo' }, box, box, box] }, { ...before, undo: 5 }, { ...after, undo: 7 })).toBeNull();
+  });
+
   it('records a step for each changing tool call, with its undo depth and tool call', async () => {
     const { events, tools } = setup();
     await tools.callTool('execute', { command: 'solid.box', params: { length: 20, width: 20, height: 10 } }, 'call-1');
