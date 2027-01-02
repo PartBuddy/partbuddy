@@ -745,17 +745,17 @@ test('website pictures', async () => {
     });
     await step('repeat', async () => {
       await design('Tray', [
-        { command: 'solid.box', params: { length: 40, width: 100, height: 10, operation: 'new', body_name: 'Tray' } },
-        { command: 'solid.box', params: { length: 28, width: 17, height: 4, corner: [6, 77, 6], operation: 'cut', targets: ['Tray'], name: 'Pocket' } },
-        { command: 'solid.fillet', params: { edges: [[6, 77, 8], [6, 94, 8], [34, 77, 8], [34, 94, 8]], radius: 4, body: 'Tray', name: 'Pocket corners' } },
+        { command: 'solid.box', params: { length: 95, width: 40, height: 10, operation: 'new', body_name: 'Tray' } },
+        { command: 'solid.box', params: { length: 17, width: 28, height: 4, corner: [6, 6, 6], operation: 'cut', targets: ['Tray'], name: 'Pocket' } },
+        { command: 'solid.fillet', params: { edges: [[6, 6, 8], [6, 34, 8], [23, 6, 8], [23, 34, 8]], radius: 4, body: 'Tray', name: 'Pocket corners' } },
       ]);
-      // From above, the row upright beside its form in the project panel.
-      await page.keyboard.press('7');
+      // The row runs to the right, beside its form in the project panel; +X is the form's first direction.
+      await page.keyboard.press('0');
       await cameraSettled(page);
-      await page.mouse.click(...(await spotOf(page, [20, 85, 6])));
+      // A little smaller, clear of the view's edges.
+      await pan([0.5, 0.8], [0.48, 0.82], 250);
+      await page.mouse.click(...(await spotOf(page, [14.5, 20, 6])));
       await openForm('action-repeat', 'action-repeat-way');
-      await page.getByTestId('action-repeat-way').getByRole('button').click();
-      await page.getByRole('option', { name: '−Y' }).click();
       await page.getByTestId('action-count').getByRole('textbox').fill('4');
       await page.getByTestId('action-count').getByRole('textbox').press('Tab');
       await expect(page.getByTestId('action-status')).toHaveAttribute('data-ok', 'true', { timeout: 30_000 });
