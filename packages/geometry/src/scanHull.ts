@@ -111,6 +111,8 @@ function simplified(positions: Float32Array, index: Uint32Array, first: Uint32Ar
 
 /** So often the hull is moved off the scan: a round takes about a second for a scan of 760,000 triangles, and the first does most. */
 const ROUNDS = 6;
+/** So often a move that folds the hull is taken back a little further before the round is given up. */
+const RETREATS = 8;
 
 /**
  * The hull moved outwards where the scan has less than `least` mm to it: the simplifier keeps its bound on the whole only and
@@ -128,6 +130,8 @@ function widened(mesh: ScanMesh, scan: ScanMesh, least: number): ScanMesh {
   const way = new Vector3(0.3141, 0.5926, 0.7413).normalize();
   let positions = mesh.positions;
   let folds: Set<number> | null = null;
+  /** The scan's corners outside the hull, however far: looked for once, as the hull only grows. */
+  const outside = new Uint8Array(used.length);
   for (let round = 0; round < ROUNDS; round += 1) {
     // The tree puts the triangles in its own order.
     const ordered = index.slice();
@@ -138,10 +142,12 @@ function widened(mesh: ScanMesh, scan: ScanMesh, least: number): ScanMesh {
     for (let v = 0; v < used.length; v += 1) {
       if (!used[v]) continue;
       point.fromArray(scan.positions, v * 3);
-      if (distance(point.x, point.y, point.z, least) === Infinity) continue;
-      const near = tree.closestPointToPoint(point, hit);
-      if (!near) continue;
+      const close = distance(point.x, point.y, point.z, least) !== Infinity;
+      if (!close && round > 0 && !outside[v]) continue;
       const within = tree.raycast(new Ray(point, way), DoubleSide).length % 2 === 1;
+      outside[v] = within ? 0 : 1;
+      const near = within && !close ? null : tree.closestPointToPoint(point, hit);
+      if (!near) continue;
       // A little more than is missing, or the last of it would take many rounds.
       const by = least - (within ? near.distance : -near.distance) + 0.01;
       const corners = [0, 1, 2].map((k) => ordered[near.faceIndex * 3 + k] ?? 0);
@@ -158,10 +164,12 @@ function widened(mesh: ScanMesh, scan: ScanMesh, least: number): ScanMesh {
     const before = (folds ??= crossingCorners({ positions, index }));
     const moved = positions.slice();
     for (const [corner, { by, out }] of moves) point.fromArray(positions, corner * 3).addScaledVector(out.normalize(), by).toArray(moved, corner * 3);
-    const folded = () => [...crossingCorners({ positions: moved, index })].filter((corner) => !before.has(corner));
-    const back = folded();
-    for (const corner of back) moved.set(positions.subarray(corner * 3, corner * 3 + 3), corner * 3);
-    if (back.length > 0 && folded().length > 0) break;
+    for (let retreat = 0; ; retreat += 1) {
+      const crossing = [...crossingCorners({ positions: moved, index })];
+      if (crossing.every((corner) => before.has(corner))) break;
+      if (retreat === RETREATS) return { ...mesh, positions };
+      for (const corner of crossing) moved.set(positions.subarray(corner * 3, corner * 3 + 3), corner * 3);
+    }
     positions = moved;
   }
   return { ...mesh, positions };

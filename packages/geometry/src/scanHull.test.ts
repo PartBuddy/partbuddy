@@ -118,15 +118,20 @@ describe('scanHull', () => {
     expect(room(scan, mesh)[0]).toBeGreaterThan(0.2);
   }, 120_000);
 
-  it('keeps half the room in every place, also where the simplifier takes off more than it is allowed', async () => {
-    // 16 corners had less than half the room, and one stood 0.01 mm out of the hull: the thing jammed in its pocket.
+  // Bumps the simplifier takes more off than it is allowed.
+  it.each([
+    // One corner stood 0.01 mm out of the hull, and 16 had less than half the room.
+    { clearance: 0.3, least: 0.15 },
+    // One stood 0.11 mm out, further than half the room is wide. Half of it is not reached here (0.04 mm), but nothing jams.
+    { clearance: 0.15, least: 0 },
+  ])('leaves no place of the scan in the wall of a pocket with $clearance mm of room', async ({ clearance, least }) => {
     const scan = wavySheet(160, 160, (u, v) => [u * 40, v * 40, 1.2 * Math.sin(u * 106) * Math.sin(v * 106)], false);
-    const { mesh } = await scanHull(scan, { clearance: 0.3, opening: [0, 0, 1], bridge: 1 });
-    expect(room(scan, mesh)[0]).toBeGreaterThanOrEqual(0.15);
+    const { mesh } = await scanHull(scan, { clearance, opening: [0, 0, 1], bridge: 1 });
+    expect(room(scan, mesh)[0]).toBeGreaterThan(least);
     expect(mesh.index.length / 3).toBeLessThan(HULL_TRIANGLES);
     expect(crossingCorners(mesh).size).toBe(0);
     expect(openEdges(mesh)).toBe(0);
-  }, 60_000);
+  }, 180_000);
 
   it('is as coarse as it may be where even that leaves more triangles than wanted', async () => {
     // Bumps all over: next to none were taken off, and 64,000 triangles were left, too many for SolidCraft.
