@@ -1,5 +1,5 @@
 import { IconCircleCheckFilled, IconCircleDashed } from '@tabler/icons-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton, ToggleButton } from 'react-aria-components';
 
@@ -17,33 +17,20 @@ import { failureNotice } from '../ui/failure';
 export const NEW_PART: PartNote = { quantity: 1, printed: 0, filament: '', note: '' };
 
 /**
- * The parts list of the open project (P6), read again when another design opens. `save` keeps
- * one body's note together with the printed bodies of now, for the count on the start page.
+ * The parts list of the open project (P6), loaded with the design (`useProjectViewData`). `save` keeps the notes of one or
+ * more bodies together with the printed bodies of now, for the count on the start page.
  */
-export function useParts(documentId: string | null, printable: string[]): { parts: PartsState['parts']; save: (body: string, note: PartNote, bodies?: string[]) => void } {
+export function useParts(printable: string[]): { parts: PartsState['parts']; save: (notes: PartsState['parts'], bodies?: string[]) => void } {
   const { t } = useTranslation();
-  const [parts, setParts] = useState<PartsState['parts']>({});
-  useEffect(() => {
-    let live = true;
-    void platform()
-      .project.parts()
-      .then((state) => {
-        if (live) setParts(state.parts);
-      })
-      .catch(() => {
-        if (live) setParts({});
-      });
-    return () => {
-      live = false;
-    };
-  }, [documentId]);
+  const parts = useStudio((s) => s.parts);
   // `bodies` replaces the printed bodies of now when they just changed (a rename).
-  const save = (body: string, note: PartNote, bodies = printable) => {
-    setParts((current) => ({ ...current, [body]: note }));
-    void platform()
-      .project.setPart(body, note, bodies)
-      .then((state) => {
-        setParts(state.parts);
+  const save = (notes: PartsState['parts'], bodies = printable) => {
+    useStudio.setState((current) => ({ parts: { ...current.parts, ...notes } }));
+    void Promise.all(Object.entries(notes).map(([body, note]) => platform().project.setPart(body, note, bodies)))
+      .then((states) => {
+        // Sent and written in order: the last answer has them all.
+        const last = states.at(-1);
+        if (last) useStudio.setState({ parts: last.parts });
       })
       .catch((error: unknown) => {
         console.warn('PartBuddy: saving the parts list failed', error);
@@ -52,14 +39,13 @@ export function useParts(documentId: string | null, printable: string[]): { part
         void platform()
           .project.parts()
           .then((state) => {
-            setParts(state.parts);
+            useStudio.setState({ parts: state.parts });
           })
           .catch(() => undefined);
       });
   };
   return { parts, save };
 }
-
 
 /**
  * The printed switch beside a body: every copy printed, or none. A printed body shows its tick at all times (a state);

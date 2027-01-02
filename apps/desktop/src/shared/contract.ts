@@ -405,8 +405,8 @@ export type QualityLevel = Exclude<ViewportQuality, 'auto'>;
 /** How the 3D view projects: with depth, or true to scale (key 5); the settings choose the one it starts with (A14). */
 export const projectionSchema = z.enum(['perspective', 'orthographic']);
 export type Projection = z.infer<typeof projectionSchema>;
-/** How bodies are drawn (keys Shift+1 to Shift+5); the settings choose the one the 3D view starts with (A14). */
-export const displayModeSchema = z.enum(['shadedEdges', 'shaded', 'hiddenEdges', 'xray', 'wireframe']);
+/** How bodies are drawn (keys Shift+1 to Shift+6); the settings choose the one the 3D view starts with (A14). */
+export const displayModeSchema = z.enum(['shadedEdges', 'shaded', 'hiddenEdges', 'xray', 'wireframe', 'printed']);
 /** Mouse navigation in the 3D view like another program (UI 2027, B14); `partbuddy` is the one before. */
 export const navigationSchema = z.enum(['partbuddy', 'fusion', 'solidworks', 'onshape', 'blender', 'slicer']);
 export type Navigation = z.infer<typeof navigationSchema>;
@@ -1249,8 +1249,18 @@ export const visibilityCommandSchema = z
   .strict()
   .refine((command) => command.bodies.length + command.sketches.length > 0, 'nothing to show or hide');
 
-/** A colour for bodies; null takes theirs away, so they show in the theme's again. */
-export const colourCommandSchema = z.object({ bodies: z.array(bodyName).min(1).max(500), colour: z.string().regex(/^#[0-9a-f]{6}$/).nullable() }).strict();
+/**
+ * A colour or a filament for bodies, or both as one step. A null colour takes theirs away, so they show in the theme's again;
+ * an empty filament does the same for theirs. `printed`: the printed bodies, as the parts list keeps them.
+ */
+export const colourCommandSchema = z
+  .object({
+    bodies: z.array(bodyName).min(1).max(500),
+    colour: z.string().regex(/^#[0-9a-f]{6}$/).nullable().optional(),
+    filament: z.object({ text: partNoteSchema.shape.filament, printed: z.array(z.string().max(200)).max(500) }).strict().optional(),
+  })
+  .strict()
+  .refine((command) => command.colour !== undefined || command.filament !== undefined, 'nothing to change');
 
 /** Photos that go along with one message; four of about 3 MB stay well inside a request. */
 export const MAX_PHOTOS = 4;
@@ -1797,6 +1807,7 @@ export const eventContract = {
   [eventChannels.notesChanged]: notesStateSchema,
   [eventChannels.printChanged]: partPrintSchema,
   [eventChannels.assemblyChanged]: assemblyPlanSchema.nullable(),
+  [eventChannels.partsChanged]: partsStateSchema,
   [eventChannels.scansChanged]: scanListSchema,
   [eventChannels.filePicked]: z.null(),
   [eventChannels.scanAsk]: z.object({ id: z.number().int(), ask: scanAskSchema }).strict(),

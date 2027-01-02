@@ -122,6 +122,7 @@ export const COMMANDS = [
   command('view.display.hiddenEdges', 'view', 'viewport', [['shift', '3']]),
   command('view.display.xray', 'view', 'viewport', [['shift', '4']]),
   command('view.display.wireframe', 'view', 'viewport', [['shift', '5']]),
+  command('view.display.printed', 'view', 'viewport', [['shift', '6']]),
   // Hidden in the view only, as in Onshape (UI 2027 B8); not printing a body is the structure tree's.
   command('view.hide', 'view', 'viewport', [['h']]),
   command('view.isolate', 'view', 'viewport', [['i']]),

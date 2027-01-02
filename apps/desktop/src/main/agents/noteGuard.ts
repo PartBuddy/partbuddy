@@ -119,7 +119,7 @@ export function guardNotes(upstream: UpstreamTools, trial: TrialRun): UpstreamTo
           const touched = [...before].some(([key, value]) => after.get(key) !== value);
           if (touched) {
             return refusal(
-              "This undo would remove or change one of the user's notes, because the user's last change was a note. Do not undo; " +
+              "This undo would remove or change one of the user's notes or filament choices, because that was the user's last change. Do not undo; " +
                 'change the feature directly instead (timeline.edit, parameters.change or a new step).',
             );
           }

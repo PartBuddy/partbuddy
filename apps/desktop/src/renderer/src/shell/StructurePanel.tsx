@@ -130,7 +130,7 @@ export function StructurePanel() {
   const ready = model.status === 'ready' ? model : null;
   // The parts list (P6): printed bodies get a printed switch, every body its copies and a note.
   const printable = ready ? ready.structure.bodies.map((body) => body.name).filter((name) => ready.structure.standardParts?.includes(name) !== true) : [];
-  const { parts, save } = useParts(ready?.documentId ?? null, printable);
+  const { parts, save } = useParts(printable);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   // Whose colour is being picked, and for which bodies: a change of the design clears the faces picked in the view.
@@ -186,13 +186,9 @@ export function StructurePanel() {
   const pickedInView = new Set(picks.map((pick) => model.bodies[pick.body]?.name));
 
   const isPicked = (name: string) => treeBodies(treeSelection).includes(name) || pickedInView.has(name);
-  // Only what is printed has a colour to choose; a bought part comes as it is.
-  const used = [...new Set(bodies.flatMap((body) => (printable.includes(body.name) && body.colour ? [body.colour] : [])))];
-  const colouredTogether = (name: string) => (colouring?.body === name ? colouring.bodies : [name]);
-  const sharedColour = (names: string[]) => {
-    const colours = new Set(bodies.filter((body) => names.includes(body.name)).map(shownColour));
-    return colours.size === 1 ? [...colours][0] : undefined;
-  };
+  // Only what is printed has a colour and a filament to choose; a bought part comes as it is.
+  const printedIn = (body: (typeof bodies)[number]) => ({ colour: shownColour(body), filament: filamentOf(parts, body.name).trim() });
+  const used = bodies.filter((body) => printable.includes(body.name) && (body.colour || filamentOf(parts, body.name).trim())).map((body) => ({ ...printedIn(body), colour: body.colour }));
   const openColour = (name: string) => {
     setColouring({ body: name, bodies: isPicked(name) ? printable.filter(isPicked) : [name] });
   };
@@ -218,7 +214,7 @@ export function StructurePanel() {
       .then(() => {
         // The parts list is kept by body name; its note moves with the body.
         const filament = filamentOf(parts, body);
-        if (parts[body] || filament) save(name, { ...(parts[body] ?? NEW_PART), filament }, printable.map((entry) => (entry === body ? name : entry)));
+        if (parts[body] || filament) save({ [name]: { ...(parts[body] ?? NEW_PART), filament } }, printable.map((entry) => (entry === body ? name : entry)));
         if (treeSelection?.kind === 'body' && treeSelection.name === body) selectInTree({ kind: 'body', name });
         // Open details stay open under the new name.
         setExpanded((open) => (open === body ? name : open));
@@ -271,7 +267,7 @@ export function StructurePanel() {
             const placeholder = model.structure.placeholders?.includes(body.name) === true;
             const note = { ...(parts[body.name] ?? NEW_PART), filament: filamentOf(parts, body.name) };
             const keep = (next: typeof note) => {
-              save(body.name, next);
+              save({ [body.name]: next });
             };
             const open = expanded === body.name;
             // One symbol per kind (audit SH-396): modelled, imported, mesh, standard part.
@@ -384,7 +380,7 @@ export function StructurePanel() {
                 <TreeItem
                   id={`body:${body.name}`}
                   // The name says what the row shows, its kind too (WCAG 2.5.3 label in name, usability U-27).
-                  label={`${standard ? `${body.name} ${t('structure.standardPart')}` : kind === 'mesh' ? `${body.name} ${t('structure.mesh')}` : body.name}${body.visible || standard ? '' : ` ${t('structure.notPrinted')}`}`}
+                  label={`${standard ? `${body.name} ${t('structure.standardPart')}` : kind === 'mesh' ? `${body.name} ${t('structure.mesh')}` : body.name}${body.visible || standard ? '' : ` ${t('structure.notPrinted')}`}${standard || !note.filament ? '' : ` ${note.filament}`}`}
                   selected={isPicked(body.name)}
                   dimmed={!shown}
                   expanded={open}
@@ -429,6 +425,14 @@ export function StructurePanel() {
                       <span className="shrink-0 text-sm font-normal text-text-muted">{t('structure.notPrinted')}</span>
                     </>
                   )}
+                  {standard || !note.filament ? null : (
+                    <>
+                      {' '}
+                      <span className="max-w-2/5 truncate text-sm font-normal text-text-muted" data-testid="structure-body-filament">
+                        {note.filament}
+                      </span>
+                    </>
+                  )}
                   {standard ? (
                     // As wide as the dot, so every row's words end in one column.
                     <span aria-hidden className="w-control-sm shrink-0" />
@@ -436,9 +440,10 @@ export function StructurePanel() {
                     <BodyColour
                       body={body.name}
                       colour={shownColour(body)}
-                      bodies={colouredTogether(body.name)}
+                      bodies={colouring?.body === body.name ? colouring.bodies : [body.name]}
                       used={used}
-                      chosen={sharedColour(colouredTogether(body.name))}
+                      now={bodies.filter((entry) => (colouring?.body === body.name ? colouring.bodies.includes(entry.name) : entry === body)).map(printedIn)}
+                      printed={printable}
                       isOpen={colouring?.body === body.name}
                       onOpenChange={(next) => {
                         if (next) openColour(body.name);

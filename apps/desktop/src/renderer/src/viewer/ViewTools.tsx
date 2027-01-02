@@ -57,7 +57,7 @@ function Tip(props: Omit<TipProps, 'placement'>) {
   return <UiTip placement="bottom" {...props} />;
 }
 
-export const DISPLAY_MODES: DisplayMode[] = ['shadedEdges', 'shaded', 'hiddenEdges', 'xray', 'wireframe'];
+export const DISPLAY_MODES: DisplayMode[] = ['shadedEdges', 'shaded', 'hiddenEdges', 'xray', 'wireframe', 'printed'];
 
 /** How the bodies are drawn (UI upgrade step 9): a menu with one choice. */
 function DisplayModeMenu() {
@@ -79,11 +79,13 @@ function DisplayModeMenu() {
   );
 }
 
-/** The five display modes, one chosen, and the camera's settings: in the bar's menu and in the 3D view's menu. */
+/** The six display modes, one chosen, and the camera's settings: in the bar's menu and in the 3D view's menu. */
 export function DisplayModeList() {
   const { t } = useTranslation();
   const mode = useStudio((s) => s.displayMode);
   const setMode = useStudio((s) => s.setDisplayMode);
+  // The layers "As printed" draws, from the printer's profile.
+  const layer = useStudio((s) => s.print?.printer.layer);
   return (
     <Menu
       aria-label={t('viewer.display.title')}
@@ -96,9 +98,14 @@ export function DisplayModeList() {
         if (DISPLAY_MODES.includes(key as DisplayMode)) setMode(key as DisplayMode);
       }}
     >
-      {DISPLAY_MODES.map((id) => (
-        <MenuItem key={id} id={id} label={t(`viewer.display.${id}`)} command={`view.display.${id}`} />
-      ))}
+      <MenuSection heading={t('viewer.display.title')}>
+        {DISPLAY_MODES.filter((id) => id !== 'printed').map((id) => (
+          <MenuItem key={id} id={id} label={t(`viewer.display.${id}`)} command={`view.display.${id}`} />
+        ))}
+      </MenuSection>
+      <MenuSection aria-label={t('viewer.display.printed')}>
+        <MenuItem id="printed" label={t('viewer.display.printed')} command="view.display.printed" detail={layer === undefined ? undefined : t('viewer.display.layer', { height: layer })} />
+      </MenuSection>
       <CameraSections />
     </Menu>
   );
@@ -676,7 +683,7 @@ export function ViewTools() {
   };
 
   // Keys as in Blender's number pad, which many makers know: 1 front, 3 right, 7 top, 0 iso, 5 projection;
-  // Ctrl with them looks from the opposite side. Shift with 1 to 5 picks a display mode.
+  // Ctrl with them looks from the opposite side. Shift with 1 to 6 picks a display mode.
   useCommand('view.fit', () => {
     requestView('fit');
   });
@@ -729,6 +736,9 @@ export function ViewTools() {
   });
   useCommand('view.display.wireframe', () => {
     setDisplayMode('wireframe');
+  });
+  useCommand('view.display.printed', () => {
+    setDisplayMode('printed');
   });
   const measuring = useStudio((s) => s.measuring);
   const scan = useStudio((s) => s.scanGuide.open && s.scans.some(({ status }) => status === 'ready'));

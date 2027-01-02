@@ -46,7 +46,7 @@ export const SETTINGS: readonly SettingEntry[] = [
   ...PRINT_HINTS.map((hint) => ({ id: `hints.${hint}`, section: 'print' as const, group: 'checks', label: `print.hints.${hint}.label`, hint: `print.hints.${hint}.hint` })),
   { id: 'viewportQuality', section: 'viewport', group: 'display', label: 'settings.viewportQuality.title', hint: 'settings.viewportQuality.hint', keywords: 'settings.keywords.viewportQuality' },
   { id: 'projection', section: 'viewport', group: 'display', label: 'settings.projection.title', hint: 'settings.projection.hint', keys: { keys: 'view.projection' }, keywords: 'settings.keywords.projection' },
-  { id: 'displayMode', section: 'viewport', group: 'display', label: 'settings.displayMode.title', hint: 'settings.displayMode.hint', keys: { first: 'view.display.shadedEdges', last: 'view.display.wireframe' }, keywords: 'settings.keywords.displayMode' },
+  { id: 'displayMode', section: 'viewport', group: 'display', label: 'settings.displayMode.title', hint: 'settings.displayMode.hint', keys: { first: 'view.display.shadedEdges', last: 'view.display.printed' }, keywords: 'settings.keywords.displayMode' },
   { id: 'navigation', section: 'viewport', group: 'navigation', label: 'settings.navigation.title', hint: 'settings.navigation.hint', keywords: 'settings.keywords.navigation' },
   { id: 'touchpadGestures', section: 'viewport', group: 'navigation', label: 'settings.touchpadGestures.title', hint: 'settings.touchpadGestures.hint', keywords: 'settings.keywords.touchpadGestures' },
   { id: 'spaceMouse', section: 'viewport', group: 'navigation', label: 'settings.spaceMouse.title', hint: 'settings.spaceMouse.hint', keywords: 'settings.keywords.spaceMouse' },

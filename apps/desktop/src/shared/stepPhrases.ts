@@ -65,6 +65,8 @@ export const STEP_PHRASE_KEYS = [
   // The face a body lies on in the slicer (B8).
   'printFace',
   'printFaceCleared',
+  'filament',
+  'filamentCleared',
   // Function blocks (F1).
   'tappedHole',
   'screwHole',
@@ -366,6 +368,7 @@ export function describeUserAction(
     | { kind: 'repairBody' | 'convertMesh' | 'scanPocket'; body: string }
     | { kind: 'standardPart' | 'scanSketch' | 'scanFreeform' | 'scanPiece' | 'scanInsert'; name: string }
     | { kind: 'printFace'; cleared: boolean }
+    | { kind: 'filament'; filament: string }
     | { kind: 'jointMove'; name: string; value: number; unit: 'deg' | 'mm' }
     | { kind: 'mirror' }
     | { kind: 'pattern'; count: number },
@@ -404,6 +407,8 @@ export function describeUserAction(
       return { key: action.kind, values: { name: action.name.slice(0, 60) } };
     case 'printFace':
       return { key: action.cleared ? 'printFaceCleared' : 'printFace', values: {} };
+    case 'filament':
+      return action.filament ? { key: 'filament', values: { name: action.filament.slice(0, 60) } } : { key: 'filamentCleared', values: {} };
     case 'action':
       switch (action.action) {
         case 'fillet':
@@ -502,6 +507,8 @@ export const stepMessages: Record<'en' | 'de', Record<StepPhraseKey, string>> = 
     standardPart: 'Standard part {name} seated',
     printFace: 'Print face set',
     printFaceCleared: 'Print face cleared',
+    filament: 'Filament {name} chosen',
+    filamentCleared: 'Filament cleared',
     tappedHole: 'Tapped hole {thread}',
     screwHole: 'Screw hole {size}',
     boss: 'Screw boss ⌀ {diameter} mm',
@@ -585,6 +592,8 @@ export const stepMessages: Record<'en' | 'de', Record<StepPhraseKey, string>> = 
     standardPart: 'Normteil {name} eingesetzt',
     printFace: 'Druckfläche festgelegt',
     printFaceCleared: 'Druckfläche zurückgesetzt',
+    filament: 'Filament {name} gewählt',
+    filamentCleared: 'Filament zurückgesetzt',
     tappedHole: 'Gewindebohrung {thread}',
     screwHole: 'Schraubenloch {size}',
     boss: 'Schraubdom ⌀ {diameter} mm',

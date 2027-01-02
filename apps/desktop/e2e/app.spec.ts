@@ -2330,6 +2330,13 @@ test('a pattern of openings is set by shape, slider, field and the grips on the 
   await expect(page.getByTestId('action-reroll')).toHaveCount(0);
   // The preview stands in the part's place, so its openings are open; without it the part is back.
   await expect.poll(() => drawnBodies(page), { timeout: 15_000 }).toEqual({ real: 0, previews: 1 });
+  // As printed too, where the faces have a material of their own.
+  await page.getByTestId('display-mode').click();
+  await page.getByRole('menuitemradio', { name: /As printed/ }).click();
+  await expect(page.getByTestId('display-mode')).toHaveAttribute('aria-expanded', 'false');
+  await expect.poll(() => drawnBodies(page)).toEqual({ real: 0, previews: 1 });
+  await page.screenshot({ path: test.info().outputPath('openings-printed.png') });
+  await expect(page.getByTestId('action-cancel')).toBeVisible();
   await page.getByTestId('action-cancel').click();
   await expect(page.getByTestId('action-arrow-rim')).toHaveCount(0);
   await expect.poll(() => drawnBodies(page)).toEqual({ real: 1, previews: 0 });
@@ -2534,7 +2541,7 @@ test('bodies get a colour at their dot, several at once, and lose it again', asy
   await page.keyboard.press('Control+Enter');
   await expect(tree.locator('[data-testid="structure-body"][aria-selected="true"]')).toHaveCount(2);
   await page.keyboard.press('Shift+F10');
-  await page.getByRole('menuitem', { name: 'Colour …' }).press('Enter');
+  await page.getByRole('menuitem', { name: 'Colour and filament …' }).press('Enter');
   await expect(popover.getByRole('heading', { name: '2 bodies' })).toBeVisible();
   const palette = popover.getByTestId('colour-palette');
   await expect(async () => {

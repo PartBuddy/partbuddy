@@ -11,7 +11,7 @@ export const Printability = { None: 0, Borderline: 1, Support: 2, ThinWall: 3, B
 export type Printability = (typeof Printability)[keyof typeof Printability];
 
 /** The nozzle reckoned with when no printer is chosen yet. */
-const DEFAULT_NOZZLE = 0.4;
+export const DEFAULT_NOZZLE = 0.4;
 
 /**
  * Per body (as `bodies` lists them) a class per render vertex: overhang near or past the material's limit as the body
@@ -120,7 +120,7 @@ export function useWallTints(bodies: readonly BodyModel[], classes: readonly (Ui
 }
 
 /** The bodies as the print check lays them: every joint as designed, on their print face, a print-in-place piece on one bed. */
-function useLaidBodies(bodies: readonly BodyModel[]): (BodyModel & { printFace: string | undefined; group: string | undefined })[] {
+export function useLaidBodies(bodies: readonly BodyModel[]): (BodyModel & { printFace: string | undefined; group: string | undefined })[] {
   const printFaces = useStudio((s) => s.printFaces);
   const groups = useStudio((s) => (s.model.status === 'ready' ? s.model.structure.printGroups : undefined));
   const joints = useStudio((s) => (s.model.status === 'ready' ? s.model.structure.joints : undefined));

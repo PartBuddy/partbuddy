@@ -1,6 +1,6 @@
 name: SolidCraft contract tests
 
-# The desktop app against a real SolidCraft (apps/desktop/e2e/solidcraft.contract.spec.ts, scan.contract.spec.ts). They need
+# The desktop app against a real SolidCraft (apps/desktop/e2e/solidcraft.contract.spec.ts, scan.contract.spec.ts, printed-look.contract.spec.ts). They need
 # SolidCraft and a Windows desktop, so the pull request CI leaves them out; without a regular run a
 # broken flow stays unnoticed (colour logo, found 2026-11-10, red since #201). Run by hand when a change
 # touches SolidCraft and before a release (decided 2026-11-10: not every night).
@@ -65,7 +65,7 @@ jobs:
       - name: Run the contract tests
         run: |
           $only = if ($env:ONLY) { @('--grep', $env:ONLY) } else { @() }
-          pnpm --filter @partbuddy/desktop exec playwright test e2e/solidcraft.contract.spec.ts e2e/scan.contract.spec.ts --reporter=line @only
+          pnpm --filter @partbuddy/desktop exec playwright test e2e/solidcraft.contract.spec.ts e2e/scan.contract.spec.ts e2e/printed-look.contract.spec.ts --reporter=line @only
         env:
           PARTBUDDY_E2E_SOLIDCRAFT: "1"
           PARTBUDDY_E2E_SOLIDCRAFT_WINDOW: ${{ inputs.window && '1' || '' }}

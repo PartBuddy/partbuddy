@@ -151,6 +151,19 @@ describe('work log', () => {
     expect(design.undo).toBe(6);
   });
 
+  it('keeps a change without a step of its own behind the step before it', async () => {
+    const { design, log } = setup();
+    const order: string[] = [];
+    const change = (name: string, wait: number) => async () => {
+      await new Promise((done) => setTimeout(done, wait));
+      design.change();
+      order.push(name);
+    };
+    // A filament with its colour, then at once another colour: the later one stays.
+    await Promise.all([log.recordUser(describeUserAction({ kind: 'filament', filament: 'PETG' }), change('filament', 20), true), log.serial(change('colour', 0))]);
+    expect(order).toEqual(['filament', 'colour']);
+  });
+
   it('follows undo from elsewhere and forgets steps of another design', async () => {
     const { design, events, tools, log } = setup();
     await tools.callTool('execute', { command: 'solid.box', params: {} }, 'c1');

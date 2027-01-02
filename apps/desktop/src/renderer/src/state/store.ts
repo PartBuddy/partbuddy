@@ -29,7 +29,7 @@ import type { SnapKind } from '../viewer/measure';
 import type { AssemblyPlan } from '../../../shared/assembly';
 import type { FormAsk, ScanControl, ScanFollows } from '../../../shared/scan';
 import { apartAccepted, type AcceptedFinding } from '../../../shared/acceptedFindings';
-import type { ConnectionStatus, DimensionMark, DisplayMode, ExportFormat, MirroredSketch, Navigation, NotesState, PartPrint, Projection, SavedView, SpaceMouseSpeed, Structure, ViewportQuality } from '../../../shared/contract';
+import type { ConnectionStatus, DimensionMark, DisplayMode, ExportFormat, MirroredSketch, Navigation, NotesState, PartPrint, PartsState, Projection, SavedView, SpaceMouseSpeed, Structure, ViewportQuality } from '../../../shared/contract';
 
 /**
  * The ready-to-print check of one revision of one design (M7). `measuring`: SolidCraft still measures gaps and the
@@ -424,6 +424,8 @@ export interface StudioState {
   setAssembly: (plan: AssemblyPlan | null) => void;
   /** The print face of each body, by face name, as PartBuddy set it (B8); bodies without one lie as designed. */
   printFaces: Record<string, string>;
+  /** The parts list of the open project by body (P6): copies, filament, note. */
+  parts: PartsState['parts'];
   setPrintFaces: (faces: Record<string, string>) => void;
   connection: ConnectionStatus;
   history: History;
@@ -725,6 +727,7 @@ export const useStudio = create<StudioState>()((set, get) => ({
     set({ assembly });
   },
   printFaces: {},
+  parts: {},
   setPrintFaces: (printFaces) => {
     set({ printFaces });
   },

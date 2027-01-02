@@ -171,6 +171,7 @@ export const eventChannels = {
   notesChanged: 'notes:changed',
   printChanged: 'print:changed',
   assemblyChanged: 'assembly:changed',
+  partsChanged: 'project:parts-changed',
   scansChanged: 'scan:changed',
   filePicked: 'project:file-picked',
   scanAsk: 'scan:ask',

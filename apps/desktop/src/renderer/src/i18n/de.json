@@ -133,7 +133,9 @@
       "shaded": "Schattiert",
       "xray": "Röntgen",
       "wireframe": "Drahtgitter",
-      "hiddenEdges": "Verdeckte Kanten"
+      "hiddenEdges": "Verdeckte Kanten",
+      "printed": "Wie gedruckt",
+      "layer": "{height, number} mm"
     },
     "section": {
       "title": "Schnitt",
@@ -1674,10 +1676,21 @@
     "notPrinted": "wird nicht gedruckt",
     "placeholderOn": "Als Kaufteil markieren (nicht drucken)",
     "placeholderOff": "Wieder drucken",
+    "filament": {
+      "title": "Filament",
+      "name": {
+        "basic": "PLA",
+        "matt": "PLA matt",
+        "silk": "PLA Silk",
+        "petg": "PETG",
+        "asa": "ASA / ABS",
+        "cf": "Carbon"
+      }
+    },
     "colour": {
-      "menu": "Farbe …",
+      "menu": "Farbe und Filament …",
       "title": "Farbe",
-      "of": "Farbe von {name}",
+      "of": "Farbe und Filament von {name}",
       "several": "{count, plural, one {# Körper} other {# Körper}}",
       "inProject": "In diesem Projekt",
       "own": "Eigene Farbe",
@@ -2104,7 +2117,7 @@
       "viewportQuality": "Automatisch Qualität Leistung schnell langsam Auflösung Kantenglättung Antialiasing Schatten Profil",
       "layout": "layout paneele seitenleiste breite zurücksetzen standard einklappen leiste",
       "projection": "Perspektive perspektivisch orthografisch ortho parallel Projektion Kamera",
-      "displayMode": "Darstellung Kanten schattiert Röntgen Drahtgitter verdeckt Ansicht",
+      "displayMode": "Darstellung Kanten schattiert Röntgen Drahtgitter verdeckt Ansicht gedruckt Filament Schichten",
       "printerInUse": "Bambu, Prusa, Bauraum, Düse, printer, nozzle",
       "tolerance": "Toleranz, Passung, Spiel, kalibrieren, Prüfkörper, tolerance, fit, calibrate",
       "navigation": "Maus Maustaste Navigation drehen schieben zoomen Mausrad Fusion SolidWorks Onshape Blender Slicer Bambu Orca Prusa",
@@ -3296,6 +3309,10 @@
         "wireframe": {
           "label": "Darstellung: Drahtgitter",
           "keywords": "Darstellung, Drahtmodell, Gitter, wireframe, display"
+        },
+        "printed": {
+          "label": "Darstellung: wie gedruckt",
+          "keywords": "Darstellung, Filament, Material, Schichtlinien, as printed, layers, display"
         }
       },
       "rotate": {

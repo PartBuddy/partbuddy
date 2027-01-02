@@ -136,7 +136,8 @@ brought it to the level of Onshape and Fusion:
 * Grid cells follow the part's size (1, 2 or 5 times a power of ten, about a sixth of its radius),
   a section line every five cells, fading out at six radii.
 * Display modes: shaded with edges, shaded, hidden edges (dashed in `viewer-hidden-edge` behind
-  the faces), X-ray and wireframe; Shift+1 to 5. The section plane shows faint in `viewer-section`.
+  the faces), X-ray, wireframe and as printed (the filament's gloss and the layer lines of the printer profile along
+  the print direction, `viewer/layerLines.ts`, without edges); Shift+1 to 6. The section plane shows faint in `viewer-section`.
 * Plate view: the bed in `viewer-bed` with a `viewer-bed-edge` outline and its size on two edges;
   a part that does not fit tinted with `viewer-misfit`. The bar at the bottom (plate of plates,
   build volume, misfits) replaces the selection dock while it is open, as does the assembly player

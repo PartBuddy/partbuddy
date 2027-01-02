@@ -249,7 +249,8 @@ export class WorkLog {
     this.options.emit({ type: 'steps', states, current });
   }
 
-  private serial<T>(work: () => Promise<T>): Promise<T> {
+  /** Runs `work` after the steps and the Undo or Redo before it, which read the history around theirs. */
+  serial<T>(work: () => Promise<T>): Promise<T> {
     const run = this.queue.then(work, work);
     this.queue = run.catch(() => undefined);
     return run;

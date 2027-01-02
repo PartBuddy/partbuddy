@@ -1729,9 +1729,15 @@ export class SolidCraftSupervisor {
     return this.run({ command: 'body.rename', params: { body, name } });
   }
 
-  /** Gives bodies a colour; without one SolidCraft clears theirs (0.79.0). */
-  colour({ bodies, colour }: ColourCommand): Promise<void> {
-    return this.run({ command: 'appearance.assign', params: { bodies, color: colour } });
+  /** Gives bodies a colour, for null SolidCraft clears theirs (0.79.0), and sets metadata keys along with it: both or neither. */
+  async colour({ bodies, colour }: Pick<ColourCommand, 'bodies' | 'colour'>, metadata?: Record<string, object>): Promise<void> {
+    if (!metadata && colour === undefined) return;
+    await this.probing;
+    await this.actions.applySteps([
+      ...(metadata ? [{ command: 'document.metadata.set', params: { values: metadata } }] : []),
+      ...(colour === undefined ? [] : [{ command: 'appearance.assign', params: { bodies, color: colour } }]),
+    ]);
+    await this.engine?.changed();
   }
 
   /** Shows or hides bodies and sketches; the mirror shows only visible ones. */

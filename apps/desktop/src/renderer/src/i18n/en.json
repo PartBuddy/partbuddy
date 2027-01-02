@@ -133,7 +133,9 @@
       "shaded": "Shaded",
       "xray": "X-ray",
       "wireframe": "Wireframe",
-      "hiddenEdges": "Hidden edges"
+      "hiddenEdges": "Hidden edges",
+      "printed": "As printed",
+      "layer": "{height, number} mm"
     },
     "section": {
       "title": "Section",
@@ -1674,10 +1676,21 @@
     "notPrinted": "not printed",
     "placeholderOn": "Mark as bought part (don't print)",
     "placeholderOff": "Print again",
+    "filament": {
+      "title": "Filament",
+      "name": {
+        "basic": "PLA",
+        "matt": "PLA matte",
+        "silk": "PLA Silk",
+        "petg": "PETG",
+        "asa": "ASA / ABS",
+        "cf": "Carbon"
+      }
+    },
     "colour": {
-      "menu": "Colour …",
+      "menu": "Colour and filament …",
       "title": "Colour",
-      "of": "Colour of {name}",
+      "of": "Colour and filament of {name}",
       "several": "{count, plural, one {# body} other {# bodies}}",
       "inProject": "In this project",
       "own": "Own colour",
@@ -2104,7 +2117,7 @@
       "viewportQuality": "automatic quality performance speed resolution anti-aliasing shadow slow profile",
       "layout": "layout panels sidebar width reset standard fold rail",
       "projection": "perspective orthographic ortho parallel projection camera",
-      "displayMode": "display edges shaded x-ray wireframe hidden view",
+      "displayMode": "display edges shaded x-ray wireframe hidden view printed filament layers",
       "printerInUse": "Bambu, Prusa, build volume, nozzle, Drucker, Düse",
       "tolerance": "tolerance, fit, clearance, calibrate, test pieces, Toleranz, Passung",
       "navigation": "mouse button navigation rotate orbit pan zoom wheel Fusion SolidWorks Onshape Blender slicer Bambu Orca Prusa",
@@ -3296,6 +3309,10 @@
         "wireframe": {
           "label": "Display: wireframe",
           "keywords": "render mode, wire, mesh, Drahtgitter"
+        },
+        "printed": {
+          "label": "Display: as printed",
+          "keywords": "render mode, filament, material, layer lines, wie gedruckt, Darstellung"
         }
       },
       "rotate": {

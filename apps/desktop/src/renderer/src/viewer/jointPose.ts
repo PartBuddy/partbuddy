@@ -196,6 +196,15 @@ export function unposed(move: JointMove, point: Vec3): Vec3 {
 }
 
 /**
+ * Where the layers of a body stack up, as the view shows it: away from the bed (`down` as it prints, -Z without a print
+ * face), turned back by the move that takes it from the view to where it prints.
+ */
+export function buildUp(down: Vec3 | undefined, move: JointMove | undefined): Vec3 {
+  const up: Vec3 = down ? [-down[0], -down[1], -down[2]] : [0, 0, 1];
+  return move ? unposed({ ...move, position: [0, 0, 0] }, up) : up;
+}
+
+/**
  * The value within the range that brings the grabbed point nearest to the pointer: `off` is their distance on screen at
  * a value. Searched from where the joint stands, so a turn follows the pointer round and does not jump to the far side
  * of its circle where that looks as near.
