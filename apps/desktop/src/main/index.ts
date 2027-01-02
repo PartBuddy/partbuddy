@@ -1489,6 +1489,7 @@ if (!app.requestSingleInstanceLock()) {
       return undefined;
     });
     bridge.handle(invokeChannels.designMeasure, ({ items }) => supervisor.measure(items));
+    bridge.handle(invokeChannels.designWallAt, ({ body, point }) => supervisor.wallAt(body, point));
     bridge.handle(invokeChannels.designClearance, async ({ bodies, gap }) => {
       const measured = await supervisor.clearance(bodies, gap);
       // With the measures go the loads PartBuddy wrote down as it built, for the check of loads across the layers.

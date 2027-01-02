@@ -19,7 +19,7 @@ import type { BodyMove } from '../../shared/scan';
 import { ControlClient, ControlError } from './controlClient';
 import { execCli } from './execCli';
 import { cliBeside, endpointForPort, findExecutable, findRunning, type ControlEndpoint, type Environment } from './discovery';
-import type { ClearanceResult, ColourCommand, DesignAction, JointSweep, JointSweepResult, MeasureItem, MeasureResult, PartInsert, PartsLibrary, TimelineCommand, VisibilityCommand } from '../../shared/contract';
+import type { ClearanceResult, ColourCommand, DesignAction, JointSweep, JointSweepResult, MeasureItem, MeasureResult, PartInsert, PartsLibrary, TimelineCommand, VisibilityCommand, WallResult } from '../../shared/contract';
 import { ActionService, flatNormal, type ActionPreview, type ExplodedBody, type FitPiece, type GifStudy, type JointDrive } from './actions';
 import { plannedBlock } from '../../shared/intent';
 import { watchBuild, type KeepIntent } from '../projects/intent';
@@ -1406,6 +1406,10 @@ export class SolidCraftSupervisor {
 
   measure(items: MeasureItem[]): Promise<MeasureResult> {
     return this.trial('measure', () => this.actions.measure(items));
+  }
+
+  wallAt(body: string, point: [number, number, number]): Promise<WallResult> {
+    return this.trial('wall', () => this.actions.wallAt(body, point));
   }
 
   /** Drives one value of a joint (ADR 0027); SolidCraft clamps it to the limits and the mirror shows where the parts stand. */

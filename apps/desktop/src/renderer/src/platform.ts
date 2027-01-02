@@ -96,6 +96,7 @@ const WAITS: { project: Waits<PartBuddyApi['project']>; design: Waits<PartBuddyA
     logoAt: null,
     partsLibrary: null,
     measure: null,
+    wallAt: null,
     clearance: null,
     sweepJoints: null,
     parameters: null,

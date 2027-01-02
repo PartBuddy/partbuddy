@@ -49,6 +49,7 @@ import { SectionHandle } from './SectionHandle';
 import { MeasureAsk } from './MeasureAsk';
 import { MeasureLayer, snapOfPick } from './MeasureTool';
 import { Printability, usePrintability, useWallTints } from './printability';
+import { measureWall } from './wallAt';
 import { beforeTone } from './wallTint';
 import { SectionCut } from './SectionCut';
 import { LiveBar } from './LiveBar';
@@ -61,7 +62,8 @@ import { edgeLookFor, gridStep, lineScaleFor, needsReframe, type EdgeLook } from
 import { pickBox, selectionBox, VIEW_DIRECTIONS, type PickArrays } from './camera';
 import { ViewTools } from './ViewTools';
 import { JointDrag } from './JointDrag';
-import { pickerLink, SelectionBarSync, ViewportControls } from './ViewportMenu';
+import { pickerLink } from './pickerLink';
+import { SelectionBarSync, ViewportControls } from './ViewportMenu';
 import { StatsOverlay, StatsProbe } from './ViewportStats';
 import { readGraphics } from './readGraphics';
 import { QUALITY, qualityLevel } from './quality';
@@ -793,9 +795,11 @@ function Picker({ bodies, meshes, scanGroup }: { bodies: BodyModel[]; meshes: Me
         return !hit || hit.distance >= along - tolerance;
       };
 
-      // Vertices first, then edges: the nearest visible candidate over all bodies wins.
+      // Vertices first, then edges: the nearest visible candidate over all bodies wins. A wall is measured under a face only.
       let best: { pick: Pick; pixels: number } | null = null;
-      for (const [index, body] of bodies.entries()) {
+      const { measuring, measureMode } = useStudio.getState();
+      const snapped = measuring && measureMode === 'wall' ? [] : [...bodies.entries()];
+      for (const [index, body] of snapped) {
         for (const candidate of nearVertices(body.model.vertices, region, project, pointer, PICK_PIXELS.vertex).slice(0, 4)) {
           if (best !== null && best.pixels <= candidate.pixels) break;
           if (visible(candidate.point)) {
@@ -805,7 +809,7 @@ function Picker({ bodies, meshes, scanGroup }: { bodies: BodyModel[]; meshes: Me
         }
       }
       if (best !== null) return best.pick;
-      for (const [index, body] of bodies.entries()) {
+      for (const [index, body] of snapped) {
         for (const candidate of nearSegments(body.model.edgeSegments, region, project, pointer, PICK_PIXELS.edge).slice(0, 6)) {
           if (best !== null && best.pixels <= candidate.pixels) break;
           if (visible(candidate.point)) {
@@ -952,6 +956,10 @@ function Picker({ bodies, meshes, scanGroup }: { bodies: BodyModel[]; meshes: Me
       const found = pickAt(event.clientX, event.clientY);
       // The measure tool takes the point instead (B11); a click into empty space sets nothing.
       if (useStudio.getState().measuring) {
+        if (useStudio.getState().measureMode === 'wall') {
+          measureWall(bodies, found);
+          return;
+        }
         const end = found ? snapOfPick(bodies, found) : onScan ? ({ kind: 'face', point: onScan.point } as const) : null;
         if (end) useStudio.getState().measureAt(end);
         return;

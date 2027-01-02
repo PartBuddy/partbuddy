@@ -50,7 +50,7 @@ function keep(views: SavedView[], t: TFunction): void {
 /** The view on screen now under `name`. */
 export function captureView(name: string): SavedView {
   const { projection, displayMode, section, extraSections, viewHidden, measurements } = useStudio.getState();
-  return { name, ...currentCamera(), projection, displayMode, section: section ?? null, extraSections: section ? [...extraSections] : [], hidden: [...viewHidden], measurements: [...measurements] };
+  return { name, ...currentCamera(), projection, displayMode, section: section ?? null, extraSections: section ? [...extraSections] : [], hidden: [...viewHidden], measurements: measurements.flatMap(({ kind, points }) => (kind === 'wall' ? [] : [{ kind, points }])) };
 }
 
 /** "View N" with the first N no saved view has. */

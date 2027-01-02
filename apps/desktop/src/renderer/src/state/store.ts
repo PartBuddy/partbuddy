@@ -299,11 +299,13 @@ export interface MeasureEnd {
   point: Vec3;
   kind: SnapKind;
 }
-export type MeasureMode = 'distance' | 'angle';
-/** A finished measure: a distance from the first point to the second, or the angle at the second of three (W5). */
+export type MeasureMode = 'distance' | 'angle' | 'wall';
+/** A finished measure: a distance from the first point to the second, or the angle at the second of three (W5), or a wall. */
 export interface Measurement {
   kind: MeasureMode;
   points: MeasureEnd[];
+  /** Of a wall (from its surface to the other side): its thickness in mm, `exact` once SolidCraft measured it. */
+  wall?: { value: number; exact: boolean };
 }
 
 /** At most three section planes: `section` and two more. */
@@ -642,7 +644,8 @@ export const useStudio = create<StudioState>()((set, get) => ({
   },
   measuring: false,
   setMeasuring: (measuring) => {
-    set(measuring ? { measuring, selection: null, selections: [], treeSelection: null } : { measuring, measurePoints: [] });
+    // The wall has a key of its own; the measure tool opens with the way it was last used for.
+    set((state) => (measuring ? { measuring, selection: null, selections: [], treeSelection: null } : { measuring, measurePoints: [], measureMode: state.measureMode === 'wall' ? 'distance' : state.measureMode }));
   },
   measureMode: 'distance',
   setMeasureMode: (measureMode) => {
@@ -873,12 +876,12 @@ export const useStudio = create<StudioState>()((set, get) => ({
   },
   setModel: (model) => {
     // Face indices change on every rebuild (ADR 0004), so a selection does not survive one.
-    set((state) => ({ model, colourTrial: trialAfter(state.colourTrial, state.model, model), hover: null, selection: null, selections: [], ...(sameDesign(model) ? {} : { viewHidden: [], measurePoints: [], measurements: [] }) }));
+    set((state) => ({ model, colourTrial: trialAfter(state.colourTrial, state.model, model), hover: null, selection: null, selections: [], ...(sameDesign(model) ? withoutWalls(state.measurements) : { viewHidden: [], measurePoints: [], measurements: [] }) }));
   },
   showRevision: (model, changes, named, latency) => {
     // The save that names a design and changes nothing on it (B2) keeps what the user selected;
     // anything else starts without a selection.
-    const hidden = sameDesign(model) ? {} : { viewHidden: [], measurePoints: [], measurements: [] };
+    const hidden = sameDesign(model) ? (named ? {} : withoutWalls(useStudio.getState().measurements)) : { viewHidden: [], measurePoints: [], measurements: [] };
     set((state) => {
       const colourTrial = trialAfter(state.colourTrial, state.model, model);
       return named ? { model, latency, colourTrial, ...hidden } : { model, changes, colourTrial, latency, hover: null, selection: null, selections: [], ...hidden };
@@ -895,8 +898,10 @@ export const useStudio = create<StudioState>()((set, get) => ({
     set({ followChanges });
   },
   setHover: (hover) => {
-    // Pointer moves report the same pick many times; only a different one re-renders.
-    if (!samePick(hover, useStudio.getState().hover)) set({ hover });
+    // Pointer moves report the same pick many times; only a different one re-renders. While measuring the point counts too: its mark stands there.
+    const { hover: shown, measuring } = useStudio.getState();
+    const stays = !measuring || hover?.kind !== 'face' || shown?.kind !== 'face' || hover.point.every((value, i) => value === shown.point[i]);
+    if (!samePick(hover, shown) || !stays) set({ hover });
   },
   select: (selection) => {
     set({ selection, selections: selection ? [selection] : [], treeSelection: null });
@@ -949,6 +954,8 @@ export function samePick(a: Pick | null, b: Pick | null): boolean {
 /** The colour shown before SolidCraft has it, once `model` follows `before`: kept while its revision is still to come. */
 export const trialAfter = (trial: StudioState['colourTrial'], before: ModelState, model: ModelState): StudioState['colourTrial'] =>
   trial?.until !== undefined && before.status === 'ready' && model.status === 'ready' && before.documentId === model.documentId && trial.until > model.revision ? trial : null;
+/** A wall measured before a change may no longer be that thick: it goes, the other measures stay where they are. */
+const withoutWalls = (measurements: Measurement[]) => ({ measurements: measurements.filter(({ kind }) => kind !== 'wall') });
 
 /** Whether what is hidden in the view stays with `model`: it does for the same design, another one shows every body. */
 function sameDesign(model: ModelState): boolean {

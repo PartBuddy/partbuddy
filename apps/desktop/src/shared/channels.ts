@@ -89,6 +89,7 @@ export const invokeChannels = {
   designFitTest: 'design:fit-test',
   designAssemblySheet: 'design:assembly-sheet',
   designMeasure: 'design:measure',
+  designWallAt: 'design:wallAt',
   designClearance: 'design:clearance',
   designDriveJoint: 'design:drive-joint',
   designSweepJoints: 'design:sweep-joints',

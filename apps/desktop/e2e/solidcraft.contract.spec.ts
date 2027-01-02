@@ -7,7 +7,7 @@ import { COMMAND_GROUPS, GROUP_EXCEPTIONS, KNOWN_COMMANDS, KNOWN_COMMANDS_VERSIO
 import { cliBeside, findExecutable, systemEnvironment } from '../src/main/solidcraft/discovery';
 import { HeadlessEngine } from '../src/main/solidcraft/headless';
 import { launchApp, projectTab, showAssistant } from './launch';
-import { cameraSettled, openFaceTool, spotOf } from './view';
+import { cameraOf, cameraSettled, openFaceTool, spotOf } from './view';
 
 /**
  * The assistant's turn is over. The user's own actions are refused while it works, and since PR 357 its tool's
@@ -6207,6 +6207,53 @@ test('a drawing goes where the face was clicked last, and one too large for the 
     await expect(page.getByTestId('block-status')).toContainText('does not fit');
     await expect(page.getByTestId('block-apply')).toBeDisabled();
     await page.screenshot({ path: test.info().outputPath('large-svg.png') });
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
+test('the wall under a click is the exact one of SolidCraft, on a flat face and on a round one', async () => {
+  test.setTimeout(120_000);
+  const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-wall-'));
+  const design = join(work, 'Tube.sc');
+  const script = join(work, 'tube.json');
+  const tube = (diameter: number, operation: string) => ({ command: 'solid.cylinder', params: { diameter: `${String(diameter)} mm`, height: '36 mm', base: [0, 0, 4], axis: [0, 0, 1], operation, targets: ['Tube'] } });
+  // A plate 4 mm thick with a tube on it, its wall 2.35 mm.
+  writeFileSync(script, JSON.stringify([{ command: 'solid.box', params: { length: 90, width: 60, height: 4, corner: [-45, -30, 0], operation: 'new', body_name: 'Tube' } }, tube(40, 'join'), tube(35.3, 'cut')]));
+  execFileSync(cliBeside(findExecutable(systemEnvironment) ?? ''), ['run', script, '--save', design], { windowsHide: true });
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7981',
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { page } = launched;
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.evaluate((path) => (globalThis as unknown as { partbuddy: { project: { import(path: string): Promise<unknown> } } }).partbuddy.project.import(path), design);
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body', { timeout: 30_000 });
+    await cameraSettled(page);
+    await page.getByTestId('viewport').hover();
+    await page.keyboard.press('w');
+    const exact = page.locator('[data-testid="measure-label"][data-exact="true"]');
+    // On the plate, and on the tube where it faces the camera.
+    const eye = (await cameraOf(page))?.position ?? [1, -1, 1];
+    const far = Math.hypot(eye[0], eye[1]);
+    for (const [i, place] of ([[38, -24, 4], [(20 * eye[0]) / far, (20 * eye[1]) / far, 24]] as [number, number, number][]).entries()) {
+      await page.mouse.click(...(await spotOf(page, place)));
+      await expect(exact).toHaveCount(i + 1, { timeout: 20_000 });
+    }
+    await expect(exact.nth(0)).toHaveText('Wall 4 mm');
+    await expect(exact.nth(1)).toHaveText('Wall 2.35 mm');
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      await page.screenshot({ path: test.info().outputPath(`wall-${colorScheme}.png`) });
+    }
   } finally {
     await launched.close();
     rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });

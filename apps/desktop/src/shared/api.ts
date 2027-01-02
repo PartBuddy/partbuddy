@@ -47,6 +47,7 @@ import type {
   ShareResult,
   MeasureItem,
   MeasureResult,
+  WallResult,
   ClearanceResult,
   JointDrive,
   JointSweep,
@@ -272,6 +273,8 @@ export interface PartBuddyApi {
     insertPart(part: PartInsert): Promise<{ body: string | null }>;
     /** Distance and angle between two selections. */
     measure(items: MeasureItem[]): Promise<MeasureResult>;
+    /** The exact wall under a point on a body; null where SolidCraft has none to tell. */
+    wallAt(body: string, point: [number, number, number]): Promise<WallResult>;
     /** Overlaps and narrow gaps between printed bodies (F2), measured by SolidCraft. */
     clearance(bodies: string[], gap: number): Promise<ClearanceResult>;
     /** Moves a joint to a value (ADR 0027); SolidCraft keeps it within its limits. */

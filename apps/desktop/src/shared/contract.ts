@@ -1179,6 +1179,10 @@ export const logoMoveSchema = z
   );
 export const measureItemSchema = z.object({ type: z.enum(['face', 'edge', 'vertex']), body: bodyName, point: point3 }).strict();
 export const measureRequestSchema = z.object({ items: z.array(measureItemSchema).min(1).max(2) }).strict();
+/** One point of a body's surface, for the wall under it. */
+export const wallRequestSchema = z.object({ body: bodyName, point: point3 }).strict();
+/** SolidCraft's exact wall at that point, and where it ends on the other side; null where it has none to tell (a mesh body, before 0.79). */
+export const wallResultSchema = z.object({ thickness: finite.positive(), to: point3 }).strict().nullable();
 export const measureResultSchema = z.object({ distance: finite.nullable(), angle: finite.nullable() }).strict();
 /** The printed bodies whose clearance SolidCraft measures (F2); standard parts stay out. */
 /** One part too: its screw holes are checked for a driver's way (2026-12-12); a pair is measured from two. */
@@ -1690,6 +1694,7 @@ export const invokeContract = {
     response: z.object({ file: z.string().max(400) }).strict(),
   },
   [invokeChannels.designMeasure]: { request: measureRequestSchema, response: measureResultSchema },
+  [invokeChannels.designWallAt]: { request: wallRequestSchema, response: wallResultSchema },
   [invokeChannels.designClearance]: { request: clearanceRequestSchema, response: clearanceResultSchema },
   [invokeChannels.designDriveJoint]: { request: jointDriveSchema, response: none },
   [invokeChannels.designSweepJoints]: { request: jointSweepRequestSchema, response: jointSweepResultSchema },
@@ -1869,6 +1874,7 @@ export type DesignAction = z.infer<typeof designActionSchema>;
 export type ActionPreviewResult = z.infer<typeof actionPreviewSchema>;
 export type MeasureItem = z.infer<typeof measureItemSchema>;
 export type MeasureResult = z.infer<typeof measureResultSchema>;
+export type WallResult = z.infer<typeof wallResultSchema>;
 export type ClearanceResult = z.infer<typeof clearanceResultSchema>;
 export type TimelineFeature = z.infer<typeof timelineFeatureSchema>;
 export type Structure = z.infer<typeof structureSchema>;

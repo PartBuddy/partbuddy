@@ -1907,6 +1907,61 @@ test('the measure tool snaps, draws a line with distance and axis parts, copies 
   await expect(page.getByTestId('measure-label')).toHaveCount(0);
 });
 
+test('a click or the arrow keys measure the wall at a point: at once from the mesh, then as SolidCraft has it, until the part changes', async () => {
+  const { app, fake: solidcraft } = await connectedApp();
+  const { page } = app;
+  await expect(page.getByTestId('mesh-summary')).toContainText('41 faces');
+  await cameraSettled(page);
+  await page.keyboard.press('w');
+  await expect(page.getByTestId('measure-mode-wall')).toHaveAttribute('aria-checked', 'true');
+  const view = await page.getByTestId('viewport').boundingBox();
+  if (!view) throw new Error('viewport not visible');
+  // A SolidCraft that does not know the command: the value from the mesh stays, and says that it is one.
+  const label = page.getByTestId('measure-label');
+  await page.mouse.click(view.x + view.width * 0.3, view.y + view.height * 0.55);
+  await expect(label).toHaveText(/^≈ Wall \d+(\.\d+)? mm$/);
+  await expect(label).not.toHaveAttribute('data-exact', 'true');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(label).toHaveCount(0);
+  // One that does: its value takes the place of the first.
+  let asked: Record<string, unknown> = {};
+  solidcraft.answers['inspect.value_at'] = (params) => {
+    asked = params;
+    return { at: params.at, normal: [0, 0, 1], thickness_mm: 2.456 };
+  };
+  await page.keyboard.press('w');
+  await page.mouse.click(view.x + view.width * 0.3, view.y + view.height * 0.55);
+  await expect(label).toHaveText('Wall 2.46 mm');
+  expect(asked).toMatchObject({ values: ['thickness'], method: 'ray' });
+  await page.screenshot({ path: test.info().outputPath('wall.png') });
+  // By keys: the point moves with the arrows, Enter measures there, and the value is said.
+  const here = page.getByTestId('measure-wall-here');
+  await here.focus();
+  const first = asked.at;
+  // The point starts in the middle of the view; the mark follows a frame later from where the mouse had it.
+  const markAt = async () => {
+    const box = await page.getByTestId('measure-snap').boundingBox();
+    return box ? box.x + box.width / 2 : 0;
+  };
+  const middle = view.x + view.width / 2;
+  await expect.poll(async () => Math.abs((await markAt()) - middle)).toBeLessThan(3);
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Shift+ArrowLeft');
+  await expect.poll(async () => Math.abs((await markAt()) - (middle - 46))).toBeLessThan(3);
+  await page.keyboard.press('Enter');
+  await expect(label).toHaveCount(2);
+  await expect.poll(() => asked.at).not.toEqual(first);
+  await expect(page.getByTestId('measure-wall-said')).toHaveText('Wall 2.46 mm');
+  // A change may have made the wall another: the measures of it go.
+  solidcraft.change();
+  await expect(label).toHaveCount(0);
+  // D goes on with distances, and closed the tool opens with them again.
+  await page.getByTestId('viewport').hover();
+  await page.keyboard.press('d');
+  await expect(page.getByTestId('measure-mode-distance')).toHaveAttribute('aria-checked', 'true');
+});
+
 test('the printability colours show overhang by angle and thin walls with a legend, O turns them on and off (UI 2027, B12)', async () => {
   const { app } = await connectedApp();
   const { page } = app;

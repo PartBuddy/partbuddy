@@ -2,7 +2,7 @@ import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { rootOutcome, rootSteps, cutsThrough, roundLogo, roundText, splitPieceSteps, stepsOf, throughReach, throughTrial, type FeatureBlock } from '../../shared/blocks';
-import type { ClearanceResult, DesignAction, JointSweep, JointSweepResult, MeasureItem, MeasureResult, VideoSave } from '../../shared/contract';
+import type { ClearanceResult, DesignAction, JointSweep, JointSweepResult, MeasureItem, MeasureResult, VideoSave, WallResult } from '../../shared/contract';
 
 /** A motion study for a GIF, as the joint panel builds it (jointPose.ts gifStudy). */
 export type GifStudy = NonNullable<VideoSave['gif']>;
@@ -644,6 +644,14 @@ export class ActionService {
       distance: typeof result.distance_mm === 'number' ? result.distance_mm : null,
       angle: typeof result.angle_deg === 'number' ? result.angle_deg : null,
     };
+  }
+
+  /** The wall under a point, straight through the material (`inspect.value_at`, 0.79); null where it is refused (a mesh body, an older SolidCraft). */
+  async wallAt(body: string, point: [number, number, number]): Promise<WallResult> {
+    const reply = await this.batch([{ command: 'inspect.value_at', params: { body, at: point, values: ['thickness'], method: 'ray', edge_margin: 0 } }], false);
+    const { at, normal, thickness_mm: thickness } = (reply.failed ? {} : (reply.results?.[0] ?? {})) as { at?: [number, number, number]; normal?: [number, number, number] | null; thickness_mm?: number | null };
+    if (!at || !normal || !thickness) return null;
+    return { thickness, to: [at[0] - normal[0] * thickness, at[1] - normal[1] * thickness, at[2] - normal[2] * thickness] };
   }
 
   /**

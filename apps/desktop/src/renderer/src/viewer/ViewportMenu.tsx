@@ -19,14 +19,12 @@ import { printFaceOf, setPrintFace } from './PrintFaceButton';
 import { placeBar, rimPoints, selectionPoints, type Rect, type Vec3 } from './selectionBar';
 import { fitBoxes } from './fitTest';
 import { bodiesBox, faceSection } from './section';
+import { pickerLink } from './pickerLink';
 import { platform } from '../platform';
 import { failureNotice } from '../ui/failure';
 import { useToolPlace } from './FaceTools';
 import { ACTION_ICONS, requestAction, useActionKinds } from './SelectionActions';
 import { DisplayModeList, rowSections, type ToolRow } from './ViewTools';
-
-/** Picking for the 3D view's menu: the view's Picker lends it while it is mounted (not in the exploded view or on the plate). */
-export const pickerLink: { pickAt: ((clientX: number, clientY: number) => Pick | null) | null } = { pickAt: null };
 
 /** Short words under the menu's symbols for commands whose names are long. */
 const SHORT: Partial<Record<CommandId, string>> = { 'selection.moveBody': 'moveBody', 'view.selection': 'selection', 'selection.clear': 'clear' };

@@ -29,12 +29,14 @@ export function snapOfPick(bodies: BodyModel[], pick: Pick): MeasureEnd {
 
 /**
  * "42.0 mm · ΔX 40.0 · ΔZ 12.8": a distance, then the parts along the axes that are not nought; "90.0°": an angle at its
- * middle point.
+ * middle point; "Wall 2.45 mm", "≈" in front until SolidCraft measured it.
  */
 export function useMeasureText(): (measurement: Measurement) => string {
   const { t, i18n } = useTranslation();
   const number = new Intl.NumberFormat(i18n.language, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  return ({ kind, points }) => {
+  const fine = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
+  return ({ kind, points, wall }) => {
+    if (wall) return `${wall.exact ? '' : '≈ '}${t('measure.wall', { value: fine.format(wall.value) })}`;
     const [a, b, c] = points.map((end) => end.point) as [Vec3, Vec3, Vec3 | undefined];
     if (kind === 'angle' && c) return t('measure.degrees', { value: number.format(angleOf(a, b, c)) });
     const span = spanOf(a, b);
@@ -203,8 +205,8 @@ function AngleArc({ points: [a, b, c], others, color, halo, width }: { points: [
   );
 }
 
-/** A finished measure's React key and label slot: its place in the list and its points. */
-const keyOf = (measurement: Measurement, i: number) => `${String(i)}-${measurement.points.map((end) => end.point.join()).join('|')}`;
+/** A finished measure's React key and label slot: its place in the list and its points; a wall's first alone, the exact value moves the other. */
+const keyOf = (measurement: Measurement, i: number) => `${String(i)}-${measurement.points.slice(0, measurement.wall ? 1 : undefined).map((end) => end.point.join()).join('|')}`;
 
 interface LabelSlot {
   label: HTMLElement | null;
@@ -348,13 +350,15 @@ export function MeasureLayer({ bodies, color, halo }: { bodies: BodyModel[]; col
   const started = useStudio((s) => s.measurePoints);
   const measurements = useStudio((s) => s.measurements);
   const drop = useStudio((s) => s.dropMeasure);
+  // A scan has no wall to measure.
+  const walls = useStudio((s) => s.measureMode === 'wall');
   const text = useMeasureText();
   const slot = useMeasureLabels(measurements);
   // The measure whose label is under the pointer or holds the focus: its lines drawn bolder over the others and its end marks
   // filled, so a row of a callout stack shows which of the measures lying almost on one another it belongs to (B11).
   const [hot, setHot] = useState<string | null>(null);
   if (!measuring && measurements.length === 0) return null;
-  const snap = !measuring ? null : hover ? snapOfPick(bodies, hover) : scanHover ? snapOf('face', scanHover.point) : null;
+  const snap = !measuring ? null : hover ? snapOfPick(bodies, hover) : scanHover && !walls ? snapOf('face', scanHover.point) : null;
   const last = started[started.length - 1];
   return (
     <group name="measurements">
@@ -403,6 +407,7 @@ export function MeasureLayer({ bodies, color, halo }: { bodies: BodyModel[]; col
                   className="group pointer-events-auto absolute left-0 top-0 flex w-max items-center whitespace-nowrap rounded-md border border-border bg-surface-raised px-2 py-hairline text-sm tabular-nums text-text shadow-1 hover:border-accent focus-within:border-accent"
                   data-testid="measure-label"
                   data-kind={measurement.kind}
+                  data-exact={measurement.wall?.exact}
                   onPointerEnter={() => {
                     setHot(key);
                   }}
