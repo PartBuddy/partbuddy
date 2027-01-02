@@ -2373,7 +2373,7 @@ if (!app.requestSingleInstanceLock()) {
       assistantIdle();
       await supervisor.colour(command);
       log('coloured bodies');
-      return undefined;
+      return (await supervisor.history()).revision;
     });
     bridge.handle(invokeChannels.designVisibility, async (command) => {
       // Visibility decides what is mirrored, checked and exported, like a change of the design (audit G7).

@@ -1752,7 +1752,7 @@ export const invokeContract = {
   [invokeChannels.chatSave]: { request: chatSaveSchema, response: none },
   [invokeChannels.designVisibility]: { request: visibilityCommandSchema, response: none },
   [invokeChannels.designRenameBody]: { request: z.object({ body: bodyName, name: bodyName }).strict(), response: none },
-  [invokeChannels.designColour]: { request: colourCommandSchema, response: none },
+  [invokeChannels.designColour]: { request: colourCommandSchema, response: z.number().int().nonnegative() },
   [invokeChannels.designInsert]: { request: importRequestSchema, response: insertResultSchema },
   [invokeChannels.designRepair]: { request: repairRequestSchema, response: repairResultSchema },
   [invokeChannels.designRepairBody]: { request: repairRequestSchema, response: repairBodyResultSchema },

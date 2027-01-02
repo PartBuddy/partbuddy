@@ -547,7 +547,7 @@ export interface StudioState {
   treeSelection: TreeSelection | null;
   selectInTree: (item: TreeSelection | null) => void;
   /** A colour being tried on bodies (null: none of their own), shown until the design has it or refused it. */
-  colourTrial: { bodies: string[]; colour: string | null } | null;
+  colourTrial: { bodies: string[]; colour: string | null; /** Kept: shown until this revision is here, as the one before may still arrive. */ until?: number } | null;
   changes: LiveChanges | null;
   /**
    * How strongly the faces the latest step changed are tinted, 0 to 1: a short glow after each
@@ -873,13 +873,16 @@ export const useStudio = create<StudioState>()((set, get) => ({
   },
   setModel: (model) => {
     // Face indices change on every rebuild (ADR 0004), so a selection does not survive one.
-    set({ model, colourTrial: null, hover: null, selection: null, selections: [], ...(sameDesign(model) ? {} : { viewHidden: [], measurePoints: [], measurements: [] }) });
+    set((state) => ({ model, colourTrial: trialAfter(state.colourTrial, state.model, model), hover: null, selection: null, selections: [], ...(sameDesign(model) ? {} : { viewHidden: [], measurePoints: [], measurements: [] }) }));
   },
   showRevision: (model, changes, named, latency) => {
     // The save that names a design and changes nothing on it (B2) keeps what the user selected;
     // anything else starts without a selection.
     const hidden = sameDesign(model) ? {} : { viewHidden: [], measurePoints: [], measurements: [] };
-    set(named ? { model, latency, colourTrial: null, ...hidden } : { model, changes, colourTrial: null, latency, hover: null, selection: null, selections: [], ...hidden });
+    set((state) => {
+      const colourTrial = trialAfter(state.colourTrial, state.model, model);
+      return named ? { model, latency, colourTrial, ...hidden } : { model, changes, colourTrial, latency, hover: null, selection: null, selections: [], ...hidden };
+    });
   },
   markGhost: null,
   setMarkGhost: (markGhost) => {
@@ -942,6 +945,10 @@ export function samePick(a: Pick | null, b: Pick | null): boolean {
   if (a === null || b === null) return a === b;
   return a.kind === b.kind && a.body === b.body && pickIndex(a) === pickIndex(b);
 }
+
+/** The colour shown before SolidCraft has it, once `model` follows `before`: kept while its revision is still to come. */
+export const trialAfter = (trial: StudioState['colourTrial'], before: ModelState, model: ModelState): StudioState['colourTrial'] =>
+  trial?.until !== undefined && before.status === 'ready' && model.status === 'ready' && before.documentId === model.documentId && trial.until > model.revision ? trial : null;
 
 /** Whether what is hidden in the view stays with `model`: it does for the same design, another one shows every body. */
 function sameDesign(model: ModelState): boolean {

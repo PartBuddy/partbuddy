@@ -6,7 +6,7 @@ import { Button as AriaButton, ColorArea, ColorField, ColorSlider, ColorSwatch, 
 
 import { partOf } from '../../../shared/partNotes';
 import { platform } from '../platform';
-import { useStudio } from '../state/store';
+import { trialAfter, useStudio } from '../state/store';
 import { Button, IconButton, pressable } from '../ui/Button';
 import { failureNotice } from '../ui/failure';
 import { fieldLabelClass, inputClass } from '../ui/Field';
@@ -125,34 +125,41 @@ export function BodyColour({ body, colour, bodies, used, chosen, isOpen, onOpenC
   const [own, setOwn] = useState(false);
   const label = t('structure.colour.of', { name: body });
   // On every copy of the parts, as SolidCraft colours them.
-  const attempt = (next: string | null) => {
+  const attempt = (next: string | null, until?: number) => {
     useStudio.setState(({ model }) => {
       const parts = new Set(bodies.map(partOf));
-      return { colourTrial: { bodies: model.status === 'ready' ? model.structure.bodies.map((entry) => entry.name).filter((name) => parts.has(partOf(name))) : bodies, colour: next } };
+      return { colourTrial: { bodies: model.status === 'ready' ? model.structure.bodies.map((entry) => entry.name).filter((name) => parts.has(partOf(name))) : bodies, colour: next, ...(until === undefined ? {} : { until }) } };
     });
   };
   // What was sent last, until the design shows it: the mirror still has the colour before.
-  const sent = useRef<{ model: unknown; bodies: string; colour: string | null } | null>(null);
+  const sent = useRef<{ bodies: string; colour: string | null; until: number } | null>(null);
   const waiting = useRef<{ timer: ReturnType<typeof setTimeout>; send: () => void } | null>(null);
   const keep = (next: string | null) => {
     clearTimeout(waiting.current?.timer);
     waiting.current = null;
     const { model, setNotice } = useStudio.getState();
     const now = model.status === 'ready' ? model.structure.bodies.filter((entry) => bodies.includes(entry.name)) : [];
-    const pending = sent.current?.model === model && sent.current.bodies === bodies.join('|') ? sent.current : null;
+    const pending = sent.current && model.status === 'ready' && sent.current.until > model.revision && sent.current.bodies === bodies.join('|') ? sent.current : null;
     // Nothing to change: no step that Undo would take back without a trace.
     if (pending ? pending.colour === next : now.every((entry) => (entry.colour ?? null) === next)) {
       if (pending) {
-        attempt(next);
+        attempt(next, pending.until);
         return;
       }
       useStudio.setState({ colourTrial: null });
       return;
     }
-    attempt(next);
-    sent.current = { model, bodies: bodies.join('|'), colour: next };
+    attempt(next, Infinity);
+    const latest = { bodies: bodies.join('|'), colour: next, until: Infinity };
+    sent.current = latest;
     void platform()
       .design.colour({ bodies, colour: next })
+      .then((revision) => {
+        latest.until = revision;
+        // Another choice since then waits for its own revision.
+        if (sent.current !== latest) return;
+        useStudio.setState(({ colourTrial, model: shown }) => (colourTrial?.until === Infinity ? { colourTrial: trialAfter({ ...colourTrial, until: revision }, shown, shown) } : {}));
+      })
       .catch((error: unknown) => {
         sent.current = null;
         useStudio.setState({ colourTrial: null });

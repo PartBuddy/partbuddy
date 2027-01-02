@@ -2874,16 +2874,13 @@ test('a logo of one colour goes in flush and to the slicer as one object with it
 
 test('the copies of a part share their colour and filament, and one slot in the slicer', async () => {
   test.setTimeout(120_000);
-  const { mkdtempSync, readFileSync, rmSync } = await import('node:fs');
+  const { mkdtempSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
-  const { ControlClient } = await import('../src/main/solidcraft/controlClient');
   const work = mkdtempSync(join(tmpdir(), 'partbuddy-copies-'));
-  const controlDir = join(work, 'control');
-  const port = '7950';
   const env = {
-    SOLIDCRAFT_CONTROL_DIR: controlDir,
-    PARTBUDDY_SOLIDCRAFT_PORT: port,
+    SOLIDCRAFT_CONTROL_DIR: join(work, 'control'),
+    PARTBUDDY_SOLIDCRAFT_PORT: '7950',
     PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
     PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
     PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
@@ -2898,13 +2895,11 @@ test('the copies of a part share their colour and filament, and one slot in the 
     await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
     await turnEnded(page);
     const copy = async (x: number) => {
-      const client = await ControlClient.open({ port: Number(port), token: readFileSync(join(controlDir, `${port}.token`), 'utf8').trim() });
-      try {
-        const made = await client.request<{ failed?: unknown }>('engine.batch', { commands: [...(x > 30 ? [] : [{ command: 'component.from_bodies', params: { bodies: ['Body1'] } }]), { command: 'occurrence.copy', params: { component: 'Body1', translate: [x, 0, 0] } }], rollback: false });
-        expect(made.failed).toBeUndefined();
-      } finally {
-        client.close();
-      }
+      const commands = [...(x > 30 ? [] : [{ command: 'component.from_bodies', params: { bodies: ['Body1'] } }]), { command: 'occurrence.copy', params: { component: 'Body1', translate: [x, 0, 0] } }];
+      await page.getByRole('textbox', { name: 'Message to the assistant' }).fill(`Run the steps ${JSON.stringify(commands)}`);
+      await page.getByRole('button', { name: 'Send' }).click();
+      await turnEnded(page);
+      await expect(page.getByTestId('conversation')).toContainText('Steps: done');
     };
     await copy(30);
     await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
