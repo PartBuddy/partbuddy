@@ -16,7 +16,7 @@
 - **The assistant asks once:** what you answered on a measuring sheet, or left empty, it does not ask again when the print check sends it back to work, not even after a restart or in an earlier chat you open again, as far as the last eight rounds of answers go. For a size that is only assumed it goes back once in a conversation instead of after every change; the print check stays yellow until you confirm it. Sizes you typed but never sent are still lost on a restart. Not tried with a real assistant yet.
 - **Dimension lines that stay:** when the assistant asks for sizes a second time, the lines on the model now also show when the scan was put into its holder in between. Where PartBuddy is not sure of a place, the assistant has to name it again instead of drawing a line in the wrong spot.
 - **The model that answers:** with a part open that already has bodies, the chat names the model your next message really goes to. Before, it could show the one for planning.
-- **Models from the Strata app:** a model loaded in the Strata desktop app shows under "Local model". Before, PartBuddy only found a Strata started in the terminal. It looks at the app's standard port and cannot send an API key yet. Not tried with the running app yet.
+- **Models from the Strata app:** a model loaded in the Strata desktop app shows under "Local model". Before, PartBuddy only found a Strata started in the terminal. It looks at the app's standard port and cannot send an API key yet.
 - **Moving parts:** "Back to the designed position" takes every joint back, also one you moved just before. A joint that stopped where two parts touch moves back from there when you play it again, instead of jumping to its other end.
 - **One Esc closes a menu:** also while a tooltip shows.
 
