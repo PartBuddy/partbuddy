@@ -12,7 +12,7 @@ import { SKETCH_LIST } from '../agents/sketchNote';
 import { composeMessage } from '../agents/viewContext';
 import { contextFor, findOllama, LOCAL_CONTEXT, MIN_CONTEXT, OLLAMA_URL, type OllamaFound } from './ollama';
 import { findOpenAiServers, loadInLmStudio, OPENAI_SERVERS, type OpenAiServer } from './openaiServers';
-import { findStrata, STRATA_EFFORTS, STRATA_URL, type StrataFound } from './strata';
+import { findStrata, findStrataApp, STRATA_EFFORTS, STRATA_URL, type StrataFound } from './strata';
 
 /**
  * A local model in PartBuddy's own agent loop (plan step F8, ADR 0011): Ollama through its own API
@@ -33,6 +33,7 @@ export interface LocalAgentOptions {
   fetch?: typeof fetch;
   /** Where the servers listen; tests point them elsewhere. */
   url?: string;
+  /** With an address of its own the desktop app is not looked for. */
   strataUrl?: string;
   openAiServers?: { name: OpenAiServer['name']; url: string }[];
 }
@@ -98,7 +99,7 @@ const windowOf = (context: number | null) => (context ? { context } : {});
 const contextNote = (context: number | null) => (context ? `${String(Math.round(context / 1024))}K context` : null);
 
 /** The models an agent session can use: they call tools (or are still to be tested) and have room for SolidCraft's tools. */
-export function usableModels(ollama: OllamaFound | null, strata: StrataFound | null = null, servers: OpenAiServer[] = [], failed: ReadonlySet<string> = new Set()): Runnable[] {
+export function usableModels(ollama: OllamaFound | null, strata: readonly StrataFound[] = [], servers: OpenAiServer[] = [], failed: ReadonlySet<string> = new Set()): Runnable[] {
   const runnable: Runnable[] = (ollama?.models ?? [])
     .filter((model) => model.tools && contextFor(model) !== null)
     .map((model) => ({
@@ -118,20 +119,23 @@ export function usableModels(ollama: OllamaFound | null, strata: StrataFound | n
       loadAt: null,
     }));
   // Strata declares tool calling for every model it serves; a known context below the floor is refused.
-  if (strata && !strata.keyNeeded && (strata.context === null || strata.context >= MIN_CONTEXT)) {
+  for (const found of strata) {
+    const id = `strata:${found.model}`.slice(0, 80);
+    // The same name from the terminal and the app: one of them will do, as the choice is kept by name.
+    if (found.keyNeeded || (found.context !== null && found.context < MIN_CONTEXT) || runnable.some((entry) => entry.option.id === id)) continue;
     runnable.push({
       option: {
-        id: `strata:${strata.model}`.slice(0, 80),
-        name: `${strata.model} · Strata`.slice(0, 80),
+        id,
+        name: `${found.model} · Strata`.slice(0, 80),
         efforts: STRATA_EFFORTS,
-        ...describe([strata.busy && 'Busy with another request', strata.loaded ? 'In memory' : 'Loads on first use', contextNote(strata.context), !strata.vision && 'Cannot see pictures']),
-        ...windowOf(strata.context),
+        ...describe([found.busy && 'Busy with another request', found.loaded ? 'In memory' : 'Loads on first use', contextNote(found.context), !found.vision && 'Cannot see pictures']),
+        ...windowOf(found.context),
       },
       server: 'Strata',
-      vision: strata.vision,
+      vision: found.vision,
       numCtx: null,
-      openAiBase: `${STRATA_URL}/v1`,
-      serverModel: strata.model,
+      openAiBase: `${found.url}/v1`,
+      serverModel: found.model,
       toolTest: false,
       loadAt: null,
     });
@@ -174,6 +178,7 @@ const PING = 'partbuddy_ping';
 export class LocalAgent implements AgentBackend {
   private ollama: OllamaFound | null = null;
   private strata: StrataFound | null = null;
+  private strataApp: Awaited<ReturnType<typeof findStrataApp>> = null;
   private servers: OpenAiServer[] = [];
   private probed = false;
   private choice: ModelChoice | null = null;
@@ -194,7 +199,7 @@ export class LocalAgent implements AgentBackend {
   constructor(private readonly options: LocalAgentOptions) {}
 
   private runnable(): Runnable[] {
-    return usableModels(this.ollama, this.strata, this.servers, this.failed);
+    return usableModels(this.ollama, [...(this.strata ? [this.strata] : []), ...(this.strataApp?.models ?? [])], this.servers, this.failed);
   }
 
   private models(): ModelOption[] {
@@ -205,14 +210,18 @@ export class LocalAgent implements AgentBackend {
     const status: AgentStatus = { agent: 'local', state: 'checking' };
     if (this.probed) {
       const chosen = this.runnable().find((entry) => entry.option.id === this.choice?.model);
-      if (!this.ollama && !this.strata && this.servers.length === 0) {
+      if (!this.ollama && !this.strata && !this.strataApp && this.servers.length === 0) {
         status.state = 'unavailable';
         status.detail = 'No local model server answers. Start Ollama, Strata, LM Studio, llama.cpp or vLLM and press Check again.';
       } else if (!chosen) {
         status.state = 'unavailable';
         status.detail = this.strata?.keyNeeded
           ? 'Strata asks for an API key, which PartBuddy cannot send yet. Serve it without a key on this computer ("api_key": "none").'
-          : 'No local model can call tools with enough context. Load one, for example: ollama pull qwen3.5:9b';
+          : this.strataApp?.keyNeeded
+            ? 'The Strata app asks for an API key, which PartBuddy cannot send yet. Remove the API key in Strata, under API, and press Check again.'
+            : this.strataApp?.models.length === 0
+              ? 'The Strata app is open, but no model is loaded in it. Load one there and press Check again.'
+              : 'No local model can call tools with enough context. Load one, for example: ollama pull qwen3.5:9b';
       } else {
         status.state = this.busy ? 'busy' : 'ready';
         status.account = chosen.server;
@@ -226,17 +235,19 @@ export class LocalAgent implements AgentBackend {
   async refresh(): Promise<AgentStatus> {
     const fetchFn = this.options.fetch ?? fetch;
     const strataUrl = this.options.strataUrl ?? STRATA_URL;
-    const [ollama, strata] = await Promise.all([
+    const [ollama, strata, strataApp] = await Promise.all([
       findOllama(fetchFn, this.options.url).catch((error: unknown) => {
         this.options.log(`Ollama could not be read: ${(error as Error).message}`);
         return null;
       }),
       findStrata(fetchFn, strataUrl),
+      this.options.strataUrl ? null : findStrataApp(fetchFn),
     ]);
     // Strata and llama.cpp share port 8080; a Strata found there is not asked again as llama.cpp.
     this.servers = await findOpenAiServers(fetchFn, strata ? [strataUrl] : [], this.options.openAiServers ?? OPENAI_SERVERS);
     this.ollama = ollama;
     this.strata = strata;
+    this.strataApp = strataApp;
     this.probed = true;
     const models = this.models();
     this.choice = allowedChoice(models, this.choice ?? this.options.choices.get('local')) ?? allowedChoice(models, models[0] ? { model: models[0].id, effort: null } : null);
@@ -325,8 +336,7 @@ export class LocalAgent implements AgentBackend {
     const fetchOption = this.options.fetch ? { fetch: this.options.fetch } : {};
     if (model.openAiBase) {
       // A local server needs no key on this computer; the SDK wants one, so it gets a placeholder.
-      const base = model.server === 'Strata' && this.options.strataUrl ? `${this.options.strataUrl}/v1` : model.openAiBase;
-      const server = createOpenAI({ baseURL: base, apiKey: 'none', ...fetchOption });
+      const server = createOpenAI({ baseURL: model.openAiBase, apiKey: 'none', ...fetchOption });
       return {
         model: server.chat(model.serverModel),
         providerOptions: { openai: model.server === 'Strata' && this.choice?.effort ? { reasoningEffort: this.choice.effort } : {} },
