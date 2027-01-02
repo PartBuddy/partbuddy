@@ -2894,16 +2894,19 @@ test('the copies of a part share their colour and filament, and one slot in the 
     await page.getByRole('button', { name: 'Send' }).click();
     await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
     await turnEnded(page);
+    const done = page.getByText('Steps: done');
     const copy = async (x: number) => {
       const commands = [...(x > 30 ? [] : [{ command: 'component.from_bodies', params: { bodies: ['Body1'] } }]), { command: 'occurrence.copy', params: { component: 'Body1', translate: [x, 0, 0] } }];
+      await showAssistant(page);
+      const before = await done.count();
       await page.getByRole('textbox', { name: 'Message to the assistant' }).fill(`Run the steps ${JSON.stringify(commands)}`);
       await page.getByRole('button', { name: 'Send' }).click();
+      await expect(done).toHaveCount(before + 1, { timeout: 30_000 });
       await turnEnded(page);
-      await expect(page.getByTestId('conversation')).toContainText('Steps: done');
+      await projectTab(page, 'structure');
     };
     await copy(30);
     await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
-    await projectTab(page, 'structure');
     const rows = page.getByTestId('structure-body');
     const details = page.getByTestId('part-details');
     const filament = details.getByTestId('part-filament');
