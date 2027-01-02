@@ -4418,7 +4418,7 @@ test('title bar and status bar keep the order of the target picture and fit a wi
   await expect(page.getByTestId('print-check')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeVisible();
   // The versions give their word first; the save state keeps its own (A11 review).
-  expect((await page.getByTestId('versions-button').boundingBox())?.width).toBeLessThanOrEqual(28);
+  await expect.poll(async () => (await page.getByTestId('versions-button').boundingBox())?.width).toBeLessThanOrEqual(28);
   // Without its word the button keeps its name as tooltip (A11 review, round 2).
   await expect(await hoverTip(page, page.getByTestId('versions-button'))).toContainText('Versions');
   await page.mouse.move(500, 300);
