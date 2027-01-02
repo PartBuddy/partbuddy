@@ -74,23 +74,24 @@ function lit(corners: Float32Array): BufferGeometry {
   return geometry;
 }
 
+const openProject = () => {
+  const { model } = useStudio.getState();
+  return model.status === 'ready' ? model.documentId : null;
+};
+
 /** Runs one piece of work on a scan at a time, `doing` says what (ScanReading.tsx); a failure shows as a notice, unless the project it belongs to is no longer open. */
 export async function work(t: TFunction, doing: ScanDoing, run: () => Promise<void>): Promise<void> {
   if (useStudio.getState().scanBusy) return;
-  const open = () => {
-    const { model } = useStudio.getState();
-    return model.status === 'ready' ? model.documentId : null;
-  };
-  const project = open();
+  const project = openProject();
   const { scanGuide: before } = useStudio.getState();
   try {
     await busy(doing, run);
-    if (open() !== project) return;
+    if (openProject() !== project) return;
     // The panel, or the tool in it, was put away meanwhile: what was worked out for it would stay in the view with nothing to take it off.
     const { open: shown, tool } = useStudio.getState().scanGuide;
     if ((before.open && !shown) || (before.tool !== null && tool === null)) leaveScanTools();
   } catch (error) {
-    if (error instanceof ScanGone || open() !== project) return;
+    if (error instanceof ScanGone || openProject() !== project) return;
     useStudio.getState().setNotice(failureNotice(error, t));
   }
 }
@@ -567,11 +568,22 @@ export function attach(id: string, body: BodyModel): void {
   });
 }
 
+/** Says the room the scan `id` has in `body`: in its panel, or as a notice when that was left meanwhile, or nobody would hear that the thing jams. */
+function sayRoom(id: string, body: string, { least, low, tight }: NonNullable<ScanAnswers['room']>, clearance: number, view: 'pocket' | 'insert', t: TFunction): void {
+  const { treeSelection, scanGuide, model, setNotice } = useStudio.getState();
+  if (model.status !== 'ready') return;
+  const jams = tight.length > 0;
+  if (treeSelection?.kind === 'scan' && treeSelection.id === id && scanGuide.open && scanGuide.tool === view)
+    useStudio.setState({ scanRoom: { ...(view === 'insert' ? { insert: true } : {}), revision: model.revision, least, low, clearance, tight: jams ? lit(tight) : null } });
+  else setNotice({ tone: jams ? 'warning' : 'info', text: t(`scan.pocket.meanwhile.${least < 0 ? 'collides' : jams ? 'tight' : 'free'}`, { body, least: Math.abs(least), low, wanted: clearance }) });
+}
+
 /** Cuts the hull shown out of a body, then measures the room the scan really has in it. */
 export function cutPocket(id: string, body: string, t: TFunction): Promise<void> {
   return work(t, 'pocket', async () => {
     const { scanHull: hull } = useStudio.getState();
     if (!hull) return;
+    const project = openProject();
     const { clearance } = hull;
     const cut = await platform().scans.pocket(body, hull.stl);
     if (!cut.ok) {
@@ -584,18 +596,9 @@ export function cutPocket(id: string, body: string, t: TFunction): Promise<void>
     if (!now || !index) return;
     const room = await askScanWorker({ call: 'room', scan: id, positions: Float32Array.from(now.model.geometry.getAttribute('position').array), index: Uint32Array.from(index.array), clearance });
     if (room) attach(id, now);
-    const { treeSelection, model: after } = useStudio.getState();
-    if (after.status !== 'ready') return;
-    if (!room) {
-      useStudio.getState().setNotice({ tone: 'info', text: t('scan.pocket.apart', { body }) });
-      return;
-    }
-    useStudio.setState({ scanRoom: { revision: after.revision, least: room.least, low: room.low, clearance, tight: room.tight.length > 0 ? lit(room.tight) : null } });
-    // The panel of the scan says it; with something else selected meanwhile nobody would hear that the thing jams.
-    if (treeSelection?.kind === 'scan' && treeSelection.id === id) return;
-    const { least, low } = room;
-    const jams = room.tight.length > 0;
-    useStudio.getState().setNotice({ tone: jams ? 'warning' : 'info', text: t(`scan.pocket.meanwhile.${least < 0 ? 'collides' : jams ? 'tight' : 'free'}`, { body, least: Math.abs(least), low, wanted: clearance }) });
+    if (openProject() !== project) return;
+    if (room) sayRoom(id, body, room, clearance, 'pocket', t);
+    else useStudio.getState().setNotice({ tone: 'info', text: t('scan.pocket.apart', { body }) });
   });
 }
 
