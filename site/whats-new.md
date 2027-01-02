@@ -1,6 +1,7 @@
 <!-- v0.3.21 -->
 ## What's new
 
+<!-- shot: openings -->
 - **The tools of a face, in one list:** pick a face, and everything you can do with it stands in the project panel, sorted by purpose: decorate, holes and screws, change the shape, print. A click opens the form in the same place; Esc goes back to the list, then to the project. Search for a tool by its name or what it does, and hand what it does not know to the assistant or keep it as a note. It all works by keyboard too, and in a narrow window the tools take the chat's place while a face is picked. Edges, several picks and logos that are already built keep their tools in the 3D view.
 - **See what will be built:** a change you try out now stands in the part's place instead of lying half see-through over it, so you look right through the openings of a pattern. What is new is marked. Put a body against another, and the preview shows where it goes. Trying a parameter shows one body only: a second one it also changes stays as it was until you apply the value.
 - **Patterns of openings, set on the face:** besides honeycomb and Voronoi there are squares, triangles and circles. Set the size of the cells, the wall between them and the distance to the edge by slider, by number or by pulling grips right on the face. Cells at the edge are now cut to an even rim that follows the outline of the face and its holes; choose "Whole only" to leave them out as before. Where a face takes no even rim, PartBuddy says so and what helps.
