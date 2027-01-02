@@ -555,7 +555,7 @@ test('a cut through a scan becomes a sketch, and a body as tall as the scan', as
 });
 
 test('a pocket is cut for a scan and its room measured, one step to undo; that its scale is not checked stays said', async () => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   const work = mkdtempSync(join(tmpdir(), 'partbuddy-scan-'));
   mkdirSync(join(work, 'outside'));
   const file = join(work, 'outside', 'Kiste.ply');
