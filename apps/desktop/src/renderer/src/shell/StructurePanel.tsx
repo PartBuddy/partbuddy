@@ -15,6 +15,7 @@ import { NoChevron, RenameField, Tree, TreeEmpty, TreeExtra, TreeItem, TreeSecti
 import { NoPart } from './NoPart';
 import { useDeleteStep } from './Timeline';
 import type { TimelineCommand } from '../../../shared/contract';
+import { filamentOf } from '../../../shared/partNotes';
 import { platform } from '../platform';
 import { treeBodies, useStudio, type ModelState } from '../state/store';
 import { Button, IconButton, iconButtonClass } from '../ui/Button';
@@ -216,8 +217,8 @@ export function StructurePanel() {
       .design.renameBody(body, name)
       .then(() => {
         // The parts list is kept by body name; its note moves with the body.
-        const note = parts[body];
-        if (note) save(name, note, printable.map((entry) => (entry === body ? name : entry)));
+        const filament = filamentOf(parts, body);
+        if (parts[body] || filament) save(name, { ...(parts[body] ?? NEW_PART), filament }, printable.map((entry) => (entry === body ? name : entry)));
         if (treeSelection?.kind === 'body' && treeSelection.name === body) selectInTree({ kind: 'body', name });
         // Open details stay open under the new name.
         setExpanded((open) => (open === body ? name : open));
@@ -268,7 +269,7 @@ export function StructurePanel() {
             const kind = bodyKindOf(body, model.structure.features);
             const standard = model.structure.standardParts?.includes(body.name) === true;
             const placeholder = model.structure.placeholders?.includes(body.name) === true;
-            const note = parts[body.name] ?? NEW_PART;
+            const note = { ...(parts[body.name] ?? NEW_PART), filament: filamentOf(parts, body.name) };
             const keep = (next: typeof note) => {
               save(body.name, next);
             };

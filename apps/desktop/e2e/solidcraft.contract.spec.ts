@@ -2872,6 +2872,92 @@ test('a logo of one colour goes in flush and to the slicer as one object with it
   }
 });
 
+test('the copies of a part share their colour and filament, and one slot in the slicer', async () => {
+  test.setTimeout(120_000);
+  const { mkdtempSync, readFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { ControlClient } = await import('../src/main/solidcraft/controlClient');
+  const work = mkdtempSync(join(tmpdir(), 'partbuddy-copies-'));
+  const controlDir = join(work, 'control');
+  const port = '7950';
+  const env = {
+    SOLIDCRAFT_CONTROL_DIR: controlDir,
+    PARTBUDDY_SOLIDCRAFT_PORT: port,
+    PARTBUDDY_PROJECTS_DIR: join(work, 'projects'),
+    PARTBUDDY_KEYRING_SERVICE: 'PartBuddy-e2e',
+    PARTBUDDY_CLAUDE_COMMAND: JSON.stringify([process.execPath, join(__dirname, '..', 'test', 'fakeClaude.mjs')]),
+  };
+  const launched = await launchApp({ isolated: false, work, env });
+  const { app, page } = launched;
+  type Bridge = { partbuddy: { design: { slicers(): Promise<{ id: string }[]>; sendToSlicer(id: string): Promise<unknown> } } };
+  try {
+    await expect(page.getByTestId('connection-status')).toHaveAttribute('data-engine', 'headless', { timeout: 30_000 });
+    await page.getByRole('textbox', { name: 'Message to the assistant' }).fill('Build a box');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByTestId('mesh-summary')).toContainText('1 body · 6 faces', { timeout: 30_000 });
+    await turnEnded(page);
+    const copy = async (x: number) => {
+      const client = await ControlClient.open({ port: Number(port), token: readFileSync(join(controlDir, `${port}.token`), 'utf8').trim() });
+      try {
+        const made = await client.request<{ failed?: unknown }>('engine.batch', { commands: [...(x > 30 ? [] : [{ command: 'component.from_bodies', params: { bodies: ['Body1'] } }]), { command: 'occurrence.copy', params: { component: 'Body1', translate: [x, 0, 0] } }], rollback: false });
+        expect(made.failed).toBeUndefined();
+      } finally {
+        client.close();
+      }
+    };
+    await copy(30);
+    await expect(page.getByTestId('mesh-summary')).toContainText('2 bodies', { timeout: 30_000 });
+    await projectTab(page, 'structure');
+    const rows = page.getByTestId('structure-body');
+    const details = page.getByTestId('part-details');
+    const filament = details.getByTestId('part-filament');
+
+    // Given to the second copy, both stand at the first as well.
+    await rows.nth(1).getByTestId('part-expand').click();
+    await filament.fill('PETG');
+    await filament.press('Tab');
+    await rows.nth(1).getByTestId('structure-body-colour').click();
+    await page.getByTestId('colour-palette').getByRole('option', { name: 'Orange' }).click();
+    await page.getByTestId('body-colour-close').click();
+    // eslint-disable-next-line no-restricted-syntax -- a filament colour as the design stores it
+    const orange = page.locator('[data-testid="structure-body-colour"][data-colour="#d9541e"]');
+    await expect(orange).toHaveCount(2);
+    await rows.nth(0).getByTestId('part-expand').click();
+    await expect(filament).toHaveValue('PETG');
+
+    // A copy made later has them too.
+    await copy(60);
+    await expect(page.getByTestId('mesh-summary')).toContainText('3 bodies', { timeout: 30_000 });
+    await expect(orange).toHaveCount(3);
+    await rows.nth(2).getByTestId('part-expand').click();
+    await expect(filament).toHaveValue('PETG');
+    await page.screenshot({ path: test.info().outputPath('copies.png') });
+
+    const slicer = (await page.evaluate(() => (globalThis as unknown as Bridge).partbuddy.design.slicers())).find((entry) => /bambu|orca/i.test(entry.id));
+    test.skip(!slicer, 'neither Bambu Studio nor OrcaSlicer is installed');
+    // The slicer's window stays shut.
+    await app.evaluate(() => {
+      const processes = process.getBuiltinModule('node:child_process');
+      const { EventEmitter } = process.getBuiltinModule('node:events');
+      processes.spawn = (() => {
+        const child = Object.assign(new EventEmitter(), { unref: () => undefined });
+        setImmediate(() => child.emit('spawn'));
+        return child;
+      }) as unknown as typeof processes.spawn;
+      process.getBuiltinModule('node:module').syncBuiltinESMExports();
+    });
+    const sent = (await page.evaluate((id) => (globalThis as unknown as Bridge).partbuddy.design.sendToSlicer(id), slicer?.id ?? '')) as { needs?: { colour: string; filament: string; bodies: string[] }[] };
+    expect(sent.needs).toHaveLength(1);
+    // eslint-disable-next-line no-restricted-syntax -- a filament colour as the design stores it
+    expect(sent.needs?.[0]).toMatchObject({ colour: '#d9541e', filament: 'PETG' });
+    expect(sent.needs?.[0]?.bodies).toHaveLength(3);
+  } finally {
+    await launched.close();
+    rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+});
+
 test('the light measures parts against each other: an overlap and a gap under the push fit (F2)', async () => {
   test.setTimeout(240_000);
   const { mkdtempSync, rmSync } = await import('node:fs');

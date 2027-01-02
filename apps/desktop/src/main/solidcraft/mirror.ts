@@ -6,6 +6,7 @@ import { faceTableFromModelFaces, sketchFromInspect, tessellateSketch, type Face
 import type { Joint, MirroredBody, MirroredSketch, MirrorRevision, Structure } from '../../shared/contract';
 import { isLogoColourBody } from '../../shared/drawingPlacement';
 import { TOGETHER_KEY } from '../../shared/mechanisms';
+import { partOf } from '../../shared/partNotes';
 import { cliBeside, findExecutable, systemEnvironment } from './discovery';
 import { keepMeshes, meshKey, readMesh } from './meshCache';
 import { cliReferences, faceCount, faceSteps, sameShape, shapeOf, type PartReference, type ReferenceReader, type ReferenceState } from './partReference';
@@ -567,7 +568,7 @@ export function withColours(structure: Structure, listing: unknown): Structure {
     ...structure,
     bodies: structure.bodies.map((body) => {
       // A further copy of a part placed more than once ("<body> (<occurrence>:2)") is listed under its first body only.
-      const colour = (assigned[body.name] ?? assigned[body.name.replace(/ \([^()]+:\d+\)$/, '')])?.color;
+      const colour = (assigned[body.name] ?? assigned[partOf(body.name)])?.color;
       return typeof colour === 'string' && /^#[0-9a-f]{6}$/i.test(colour) ? { ...body, colour: colour.toLowerCase() } : body;
     }),
   };

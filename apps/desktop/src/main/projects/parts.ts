@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { partNoteSchema, type PartNote, type PartsState } from '../../shared/contract';
 import { logoFill } from '../../shared/drawingPlacement';
+import { filamentOf, partOf } from '../../shared/partNotes';
 
 /**
  * The parts list of a project (plan step P6, decided 2026-11-07: in the structure tree): per body
@@ -38,11 +39,15 @@ export function readParts(folder: string): PartsState {
   return { parts, bodies };
 }
 
-/** Keeps one body's note and the printed bodies as they are now; the file is replaced in one step. */
+/** Keeps one body's note, its filament for every copy of the part, and the printed bodies as they are now; the file is replaced in one step. */
 export function writePart(folder: string, body: string, note: PartNote, bodies: string[]): PartsState {
   const raw = readRaw(folder);
   const current = readParts(folder);
-  const next = { ...raw, schema: typeof raw.schema === 'number' ? raw.schema : 1, parts: { ...current.parts, [body]: { ...note, printed: Math.min(note.printed, note.quantity) } }, bodies: bodies.slice(0, MAX_PARTS) };
+  const part = partOf(body);
+  const parts = Object.fromEntries(Object.entries(current.parts).map(([name, entry]) => [name, partOf(name) === part ? { ...entry, filament: note.filament } : entry]));
+  // At the first copy even without an entry of its own: there it is found for copies made later.
+  if (note.filament) parts[part] ??= { quantity: 1, printed: 0, filament: note.filament, note: '' };
+  const next = { ...raw, schema: typeof raw.schema === 'number' ? raw.schema : 1, parts: { ...parts, [body]: { ...note, printed: Math.min(note.printed, note.quantity) } }, bodies: bodies.slice(0, MAX_PARTS) };
   const file = join(folder, PARTS_FILE);
   writeFileSync(`${file}.tmp`, `${JSON.stringify(next, null, 2)}\n`);
   renameSync(`${file}.tmp`, file);
@@ -67,7 +72,7 @@ export interface SlotNeed {
 export function filamentSlots(bodies: readonly string[], parts: Readonly<Record<string, PartNote>>, sketches: readonly string[] = [], colours: Readonly<Record<string, string>> = {}): { slots: Record<string, number>; needs: SlotNeed[] } {
   const needs = new Map<string, SlotNeed>();
   const keys = bodies.map((body) => {
-    const filament = (parts[body]?.filament ?? '').trim().replace(/\s+/g, ' ');
+    const filament = filamentOf(parts, body).trim().replace(/\s+/g, ' ');
     const colour = (colours[body] ?? logoFill(body, sketches))?.toLowerCase() ?? null;
     const key = `${colour ?? ''} ${filament.toLowerCase()}`;
     const need = needs.get(key) ?? { colour, filament, bodies: [] };

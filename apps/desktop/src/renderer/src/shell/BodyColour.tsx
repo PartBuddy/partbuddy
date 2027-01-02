@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button as AriaButton, ColorArea, ColorField, ColorSlider, ColorSwatch, ColorSwatchPicker, ColorSwatchPickerItem, ColorThumb, Dialog, DialogTrigger, Heading, Input, Popover, SliderTrack, parseColor, type Color } from 'react-aria-components';
 
+import { partOf } from '../../../shared/partNotes';
 import { platform } from '../platform';
 import { useStudio } from '../state/store';
 import { Button, IconButton, pressable } from '../ui/Button';
@@ -123,7 +124,13 @@ export function BodyColour({ body, colour, bodies, used, chosen, isOpen, onOpenC
   const { t } = useTranslation();
   const [own, setOwn] = useState(false);
   const label = t('structure.colour.of', { name: body });
-  const attempt = (next: string | null) => useStudio.setState({ colourTrial: { bodies, colour: next } });
+  // On every copy of the parts, as SolidCraft colours them.
+  const attempt = (next: string | null) => {
+    useStudio.setState(({ model }) => {
+      const parts = new Set(bodies.map(partOf));
+      return { colourTrial: { bodies: model.status === 'ready' ? model.structure.bodies.map((entry) => entry.name).filter((name) => parts.has(partOf(name))) : bodies, colour: next } };
+    });
+  };
   // What was sent last, until the design shows it: the mirror still has the colour before.
   const sent = useRef<{ model: unknown; bodies: string; colour: string | null } | null>(null);
   const waiting = useRef<{ timer: ReturnType<typeof setTimeout>; send: () => void } | null>(null);

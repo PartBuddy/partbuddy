@@ -73,6 +73,7 @@ import { LogFile } from './logFile';
 import { keepSketch, listSketches, loadSketch } from './projects/sketches';
 import { summarizeComparison } from './projects/versionCompare';
 import { gramsOf } from '../shared/mass';
+import { filamentOf } from '../shared/partNotes';
 import { VersionStore, type VersionReason } from './projects/versionStore';
 import { readVersion } from './solidcraft/engineVersion';
 import { safeDesignFileName } from './solidcraft/headless';
@@ -1341,7 +1342,7 @@ if (!app.requestSingleInstanceLock()) {
                 // The mass from the ready-to-print check's shell estimate, when the check is of this revision.
                 const measured = printCheck?.revision === supervisor.currentRevision()?.revision ? printCheck?.bodies?.find((entry) => entry.name === body.name) : undefined;
                 const grams = measured && print.material.density ? gramsOf(measured.shell, print.material.density) : undefined;
-                return { ...body, quantity: parts[body.name]?.quantity ?? 1, filament: parts[body.name]?.filament ?? '', down: downs[body.name], grams };
+                return { ...body, quantity: parts[body.name]?.quantity ?? 1, filament: filamentOf(parts, body.name), down: downs[body.name], grams };
               }),
             )
             .catch(() => []),
