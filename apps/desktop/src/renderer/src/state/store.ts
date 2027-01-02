@@ -580,7 +580,7 @@ export interface StudioState {
   latency: MirrorLatency | null;
   setConnection: (status: ConnectionStatus) => void;
   setModel: (model: ModelState) => void;
-  showRevision: (model: ModelState, changes: LiveChanges | null, named: boolean, latency: MirrorLatency) => void;
+  showRevision: (model: ModelState, changes: LiveChanges | null, unchanged: boolean, latency: MirrorLatency) => void;
   /** The ghost of a value typed into a dimension label's field. */
   markGhost: Uint8Array | null;
   setMarkGhost: (ghost: Uint8Array | null) => void;
@@ -896,13 +896,13 @@ export const useStudio = create<StudioState>()((set, get) => ({
     // Face indices change on every rebuild (ADR 0004), so a selection does not survive one.
     set((state) => ({ model, ...NO_PREVIEW, colourTrial: trialAfter(state.colourTrial, state.model, model), hover: null, selection: null, selections: [], ...(sameDesign(model) ? withoutWalls(state.measurements) : { viewHidden: [], measurePoints: [], measurements: [] }) }));
   },
-  showRevision: (model, changes, named, latency) => {
-    // The save that names a design and changes nothing on it (B2) keeps what the user selected;
+  showRevision: (model, changes, unchanged, latency) => {
+    // A save that only names the design (B2) or a note changes nothing on the part and keeps what the user selected;
     // anything else starts without a selection.
-    const hidden = sameDesign(model) ? (named ? {} : withoutWalls(useStudio.getState().measurements)) : { viewHidden: [], measurePoints: [], measurements: [] };
+    const hidden = sameDesign(model) ? (unchanged ? {} : withoutWalls(useStudio.getState().measurements)) : { viewHidden: [], measurePoints: [], measurements: [] };
     set((state) => {
       const colourTrial = trialAfter(state.colourTrial, state.model, model);
-      return named ? { model, latency, colourTrial, ...hidden } : { model, ...NO_PREVIEW, changes, colourTrial, latency, hover: null, selection: null, selections: [], ...hidden };
+      return unchanged ? { model, changes, latency, colourTrial, ...hidden } : { model, ...NO_PREVIEW, changes, colourTrial, latency, hover: null, selection: null, selections: [], ...hidden };
     });
   },
   markGhost: null,

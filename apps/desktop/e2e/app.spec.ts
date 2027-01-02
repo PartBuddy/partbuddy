@@ -614,6 +614,47 @@ test('a tool of a face opens on the first click after another one was open, and 
   await expect(page.getByTestId('project-tab-structure')).toBeVisible();
 });
 
+test('a face stays picked with its tools while a note is saved, changed and deleted, and goes with a change of the part', async () => {
+  const { app, fake } = await connectedApp();
+  const { page } = app;
+  let metadata: Record<string, unknown> = {};
+  fake.answers['document.metadata'] = () => ({ metadata });
+  fake.answers['document.metadata.set'] = ({ values }) => {
+    metadata = Object.fromEntries(Object.entries({ ...metadata, ...(values as Record<string, unknown>) }).filter(([, value]) => value !== null));
+    setTimeout(() => {
+      fake.change();
+    }, 0);
+    return {};
+  };
+  await expect(page.getByTestId('mesh-summary')).toContainText('1 body');
+  await pickFlatFace(page);
+  const name = (await page.getByTestId('selected-face').getAttribute('data-name')) ?? '';
+  // Each revision is waited for, drawn: what is picked went with it, not with the command.
+  const stays = async (revision: number) => {
+    await expect(page.getByTestId('viewer')).toHaveAttribute('data-revision', String(revision), { timeout: 15_000 });
+    await expect(page.getByTestId('selected-face')).toHaveAttribute('data-name', name);
+    await expect(page.getByTestId('face-tools')).toBeVisible();
+  };
+  await page.getByTestId('hud-ask').fill('Wall 2 mm here');
+  await page.getByTestId('hud-note').click();
+  await expect(page.getByTestId('note-pin')).toHaveCount(1);
+  await stays(2);
+  await page.getByTestId('note-pin').click();
+  await page.getByTestId('note-edit-start').click();
+  await page.getByTestId('note-edit').getByRole('textbox').fill('Wall 3 mm here');
+  await page.keyboard.press('Control+Enter');
+  await expect(page.getByTestId('note-text')).toHaveText('Wall 3 mm here');
+  await stays(3);
+  await page.getByTestId('note-delete').click();
+  await expect(page.getByTestId('note-pin')).toHaveCount(0);
+  await stays(4);
+
+  fake.change({ moveFaces: ['F1:+z'] });
+  await expect(page.getByTestId('viewer')).toHaveAttribute('data-revision', '5', { timeout: 15_000 });
+  await expect(page.getByTestId('selected-face')).toHaveCount(0);
+  await expect(page.getByTestId('face-tools')).toHaveCount(0);
+});
+
 test("a face's tools take the chat's place in a narrow window and give it back", async () => {
   const { app } = await connectedApp();
   const { page } = app;

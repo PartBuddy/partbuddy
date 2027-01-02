@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 
 import i18n from 'i18next';
 
-import type { ConnectionStatus, MirroredSketch, MirrorRevision } from '../../../shared/contract';
+import type { ConnectionStatus, MirroredSketch, MirrorRevision, Structure } from '../../../shared/contract';
 import { platform } from '../platform';
 import { useStudio, type BodyChanges, type BodyModel, type LiveChanges, type SketchChanges } from '../state/store';
 import type { ParseRequest, ParseResponse } from '../workers/protocol';
@@ -69,6 +69,16 @@ export function sameParts(previous: Shown, next: Shown): boolean {
 }
 
 /**
+ * Whether a revision left the part alone to the last digit, as one that only saves, changes or deletes a note does.
+ * Stricter than `sameParts`, whose tolerance lets a small change of a size pass. How long a step took to rebuild tells nothing.
+ */
+export function untouched(previous: Shown & { structure: Structure | null }, next: Shown & { structure: Structure }): boolean {
+  const all = ({ bodies, sketches, structure }: Shown & { structure: Structure | null }) =>
+    JSON.stringify([structure, sketches, bodies.map((body) => body.model.table)], (key, value: unknown) => (key === 'ms' || key === 'positions' ? undefined : value));
+  return sameParts(previous, next) && all(previous) === all(next);
+}
+
+/**
  * Faces and sketch curves that changed against the previous revision of the same design (faces
  * matched by body and face name, ADR 0004; curves by sketch and curve id). The first revision
  * PartBuddy shows of a design highlights nothing.
@@ -108,7 +118,7 @@ export function useMirror(): void {
     const worker = new Worker(new URL('../workers/geometry.worker.ts', import.meta.url), { type: 'module' });
     let nextId = 1;
     let newest = 0;
-    let shown: Shown = { bodies: [], sketches: [] };
+    let shown: Shown & { structure: Structure | null } = { bodies: [], sketches: [], structure: null };
     let shownDocument: string | null = null;
     let shownName: string | null = null;
     const postedAt = new Map<number, number>();
@@ -128,16 +138,19 @@ export function useMirror(): void {
       const { sketches } = pending;
       const previous = shown;
       const sameDesign = shownDocument === pending.documentId;
-      shown = { bodies, sketches };
+      const next = { bodies, sketches, structure: pending.structure };
+      shown = next;
       shownDocument = pending.documentId;
-      // Only the save that names a new part keeps the selection. Any other revision ends it, as a note pinned from the dock does: the dock would cover its pin.
-      const named = sameDesign && pending.designName !== shownName && sameParts(previous, shown);
+      // The save that names a new part keeps the selection, and so does a revision that left the part alone (a note). Any other ends it.
+      const named = sameDesign && pending.designName !== shownName && sameParts(previous, next);
+      const unchanged = named || (sameDesign && untouched(previous, next));
       shownName = pending.designName;
-      const changes = sameDesign ? liveChanges(previous, shown) : null;
+      // The name comes right after the step that built the part: what that step changed stays told.
+      const changes = named ? useStudio.getState().changes : sameDesign ? liveChanges(previous, next) : null;
       useStudio.getState().showRevision(
         { status: 'ready', documentId: pending.documentId, revision: pending.revision, designName: pending.designName, bodies, sketches, structure: pending.structure },
         changes,
-        named,
+        unchanged,
         { mirrorMs: pending.mirrorMs, parseMs: Math.round(performance.now() - (postedAt.get(response.id) ?? performance.now())) },
       );
       for (const body of previous.bodies) disposeViewerModel(body.model);
