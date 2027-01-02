@@ -1,0 +1,22 @@
+name: Test fixtures
+description: Checks out the Git LFS fixtures, from the Actions cache when it has them
+
+# GitHub Free includes 10 GiB of Git LFS downloads a month and blocks LFS after that; the cache is free.
+# caches.yml fills it on main, where every pull request can read it.
+runs:
+  using: composite
+  steps:
+    - name: Name the cache after the LFS objects
+      id: lfs
+      shell: bash
+      run: echo "key=lfs-$(git lfs ls-files --long | sort | sha256sum | cut -c1-32)" >> "$GITHUB_OUTPUT"
+
+    - name: Restore the LFS objects
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .git/lfs
+        key: ${{ steps.lfs.outputs.key }}
+
+    - name: Check out the LFS files
+      shell: bash
+      run: git lfs pull

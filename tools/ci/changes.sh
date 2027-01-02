@@ -5,7 +5,7 @@ set -euo pipefail
 
 changed=$(cat)
 # Files every package build and test depends on; a change to ci.yml runs all of ci.yml.
-shared='^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.node-version|\.github/workflows/ci\.yml)$'
+shared='^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.node-version|\.github/workflows/ci\.yml|\.github/actions/.*)$'
 
 any() { if grep -qE "$1" <<<"$changed"; then echo true; else echo false; fi; }
 

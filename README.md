@@ -125,7 +125,7 @@ packages/      geometry (meshes, ready-to-print check), design tokens
 prototypes/    the early click dummy, never imported by the app
 docs/          architecture, ADRs, feature catalogue, design system, brand, engineering notes
 site/          content of the website, kept in step with the app
-tools/         brand assets, licence notices, privacy scan, CI runner, test version, templates
+tools/         brand assets, licence notices, privacy scan, test version, templates
 ```
 
 How it fits together: [architecture](docs/architecture.md) and the

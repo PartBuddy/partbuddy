@@ -478,9 +478,6 @@ release candidate on 0.40.1 when a step touches it.
   folder); the SolidCraft contract E2E tests that build a template then open no project. Run them with
   TEMP and TMP set to the long path (`%USERPROFILE%\AppData\Local\Temp` spelled out). The same holds
   for `look.spec`.
-- The self-hosted CI runner (ADR 0022) dies with the Claude session that started it; restart with
-  `runner-control.ps1 -Action Start -Quiet`. At boot the scheduled task `PartBuddy-Runner` starts it.
-  PowerShell appends CRLF when piping into `wsl.exe`.
 - pnpm 12 writes a two-part lockfile that Dependabot cannot read, hence Renovate. Private
   repositories of a personal account have no CodeQL, secret scanning or dependency review; gitleaks,
   zizmor, `pnpm audit` and the licence gate stand in. gitleaks' Windows-path rule also hits test
