@@ -56,7 +56,8 @@ export function playStep(value: number, direction: 1 | -1, [min, max]: [number, 
     else from = heading === 1 ? min : max;
   }
   const next = from + heading * amount;
-  if (next > min && next < max) return { value: next, direction: heading, turned: false };
+  // Only the end it heads for turns it: a frame of no time at the other one threw the joint across its whole way.
+  if (heading === 1 ? next < max : next > min) return { value: next, direction: heading, turned: false };
   return { value: heading === 1 ? max : min, direction: heading, turned: true };
 }
 

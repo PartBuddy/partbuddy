@@ -142,7 +142,8 @@ export function JointPanel({ joints }: { joints: Joint[] }) {
     }
     let last = performance.now();
     let frame = requestAnimationFrame(function tick(now) {
-      const seconds = Math.min((now - last) / 1000, 0.1);
+      // The first frame may carry a time from before the press.
+      const seconds = Math.min(Math.max(now - last, 0) / 1000, 0.1);
       last = now;
       const shown = useStudio.getState().jointPreview ?? [];
       const mine = order === 'inTurn' ? targets[turn.current.at % targets.length] : null;

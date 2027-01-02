@@ -3166,9 +3166,14 @@ test('the playback stops where the check found parts in the joint\'s way, and go
   await panel.getByTestId('joint-stopped-show').click();
   // Playing again goes back from the touch, and stops there again on its way back down. At half speed, so the way is seen.
   await panel.getByRole('radio', { name: '0.5×' }).click();
+  // The whole way there and back takes 1.6 s: watched in the page from before the press, as a busy machine asks too late.
+  const wentBack = page.waitForFunction(() => {
+    const { document } = globalThis as unknown as { document: { querySelector(selector: string): { getAttribute(name: string): string | null } | null } };
+    const value = document.querySelector('[data-testid="joint-panel"] [data-testid="joint-value"]')?.getAttribute('data-shown');
+    return value != null && Number(value) > -20 && !document.querySelector('[data-testid="joint-stopped"]');
+  }, undefined, { timeout: 30_000 });
   await play.click();
-  await expect(stopped).toHaveCount(0);
-  await expect.poll(shown, { timeout: 30_000 }).toBeGreaterThan(-20);
+  await wentBack;
   await expect(stopped).toBeVisible({ timeout: 30_000 });
   expect(await shown()).toBeCloseTo(-28.1);
   // As designed: back in the view, nothing to drive.
