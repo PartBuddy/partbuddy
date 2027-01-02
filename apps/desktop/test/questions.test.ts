@@ -438,6 +438,15 @@ describe('sizes with their place on the model', () => {
     expect(shown()).toHaveLength(1);
   });
 
+  it('a place the view found stays with its size when the sheet comes again without places', async () => {
+    const { tools, shown } = withView((wishes) => Promise.resolve(wishes.map((wish) => ('axis' in wish ? found : { miss: '"from" is 20.3 mm off its surface' }))));
+    const refused = await tools.callTool(ASK_TOOL, sheet({ of: 'Scan 1', from: [-4, 0, 40], to: [4, 0, 40] }, place));
+    expect(JSON.stringify(refused.content)).toContain('The other places were found: keep them.');
+    expect((await tools.callTool(ASK_TOOL, sheet(null, null))).isError).toBeUndefined();
+    const [entry] = shown()[0]?.questions ?? [];
+    expect(entry && 'measures' in entry ? entry.measures.map((measure) => measure.place) : []).toEqual([undefined, found]);
+  });
+
   it('a view that does not answer holds no question back', async () => {
     const { tools, shown } = withView(() => Promise.reject(new Error('the view did not answer in time')));
     expect((await tools.callTool(ASK_TOOL, sheet(place))).isError).toBeUndefined();

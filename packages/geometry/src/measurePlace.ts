@@ -1,4 +1,4 @@
-import { DoubleSide, Ray, Vector3, type BufferGeometry } from 'three';
+import { DoubleSide, Ray, Vector3, type BufferGeometry, type Matrix4 } from 'three';
 import type { MeshBVH } from 'three-mesh-bvh';
 
 /**
@@ -71,9 +71,21 @@ function whole(geometry: BufferGeometry, axis: 'x' | 'y' | 'z'): MeasurePlace | 
   return { from: start.toArray(), to: end.toArray(), along: [...AXES[axis]] };
 }
 
-/** The place meant on the surface of `geometry`, or why there is none that is sure. */
-export function placeOn(geometry: BufferGeometry, wish: PlaceWish): MeasurePlace | PlaceMiss {
+/**
+ * The place meant on the surface of `geometry`, or why there is none that is sure. `pose`: where a scan was laid since it
+ * came in (put into a body, gone along with one). A place read off it before is looked for there, if it fits nothing as it lies.
+ * shortcut: a place read while it lay elsewhere still, in an earlier seat, is missed; keep the pose with each sheet if that comes up.
+ */
+export function placeOn(geometry: BufferGeometry, wish: PlaceWish, pose?: Matrix4): MeasurePlace | PlaceMiss {
   if ('axis' in wish) return whole(geometry, wish.axis);
+  const found = between(geometry, wish);
+  if (!pose || !('miss' in found)) return found;
+  const laid = (at: Vec3) => new Vector3(...at).applyMatrix4(pose).toArray();
+  const before = between(geometry, { from: laid(wish.from), to: laid(wish.to) });
+  return 'miss' in before ? found : before;
+}
+
+function between(geometry: BufferGeometry, wish: { from: Vec3; to: Vec3 }): MeasurePlace | PlaceMiss {
   const tree = treeOf(geometry);
   const [from, to] = [new Vector3(...wish.from), new Vector3(...wish.to)];
   const length = from.distanceTo(to);

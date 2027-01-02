@@ -1,4 +1,4 @@
-import { BoxGeometry, type BufferGeometry, CylinderGeometry } from 'three';
+import { BoxGeometry, type BufferGeometry, CylinderGeometry, Matrix4 } from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
 import { describe, expect, it } from 'vitest';
 
@@ -55,6 +55,22 @@ describe('the place of a size on the model', () => {
   it('gives no place between two walls about as near', () => {
     // The wall is 2 mm thick and the place named in its middle.
     expect(placeOn(withTree(new BoxGeometry(2, 40, 40)), { from: [-0.1, 0, 0], to: [30, 0, 0] })).toMatchObject({ miss: 'unsure' });
+  });
+
+  it('finds a place named as the scan lay before it was put into a body', () => {
+    // Turned upright and moved, as a pin put into its holder.
+    const pose = new Matrix4().makeRotationX(Math.PI / 2).setPosition(0, 31, 24);
+    const pin = new CylinderGeometry(4, 4, 50, 128);
+    pin.applyMatrix4(pose);
+    withTree(pin);
+    const wish = { from: [-3.97, 20, 0] as [number, number, number], to: [3.97, 20, 0] as [number, number, number] };
+    expect(placeOn(pin, wish)).toHaveProperty('miss');
+    const { from, to } = placed(placeOn(pin, wish, pose));
+    near(from, [-4, 31, 44]);
+    near(to, [4, 31, 44]);
+    // One named as it lies now is taken as it is, and one that fits neither way still gets none.
+    near(placed(placeOn(pin, { from: [-4, 31, 30], to: [4, 31, 30] }, pose)).from, [-4, 31, 30]);
+    expect(placeOn(pin, { from: [-20, 20, 0], to: [20, 20, 0] }, pose)).toMatchObject({ miss: 'from' });
   });
 
   it('no longer holds once the body moved or grew', () => {

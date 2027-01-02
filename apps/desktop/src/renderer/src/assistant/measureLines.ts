@@ -69,7 +69,7 @@ export async function findPlaces(wishes: PlaceWishOf[], revision: number): Promi
       const [scan] = named;
       const geometry = scan ? scan.geometry : model.status === 'ready' ? model.bodies.find((body) => body.name === wish.of)?.model.geometry : undefined;
       if (!geometry) return { miss: 'the view does not show it yet' };
-      const found = placeOn(geometry, wish);
+      const found = placeOn(geometry, wish, scan?.pose);
       if ('miss' in found) return { miss: WHY[found.miss](found.off === null ? 'too far' : `${found.off.toFixed(1)} mm`) };
       return { on: scan?.id ?? wish.of, ...(scan ? { scan: true as const } : {}), ...found, ...('axis' in wish ? { axis: wish.axis } : {}) };
   });

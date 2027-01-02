@@ -148,7 +148,7 @@ const askTool: UpstreamTool = {
                       'Give it whenever the thing to measure is shown there. Either axis, for the whole size along it, or from and to. Take the coordinates from what your tools told you, never guess them; leave place out when you do not know it.',
                     properties: {
                       of: { type: 'string', maxLength: 200, description: 'The body or scan by name.' },
-                      axis: { type: 'string', enum: ['x', 'y', 'z'], description: 'The whole size of it along this axis, at its outermost points.' },
+                      axis: { type: 'string', enum: ['x', 'y', 'z'], description: 'The whole size of it along this axis as it lies in the view now, at its outermost points; for a part of it, such as a shaft up to its shoulder, give from and to.' },
                       from: { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3, description: 'Where one jaw of the caliper touches the surface, within 1 to 2 mm.' },
                       to: { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3, description: 'Where the other one touches. The line between both is the direction measured in, so keep the other coordinates alike for a size straight across.' },
                     },
@@ -300,6 +300,8 @@ export class Questions {
   private approved = false;
   /** The last sheet was refused for its places: the next one is shown, whatever becomes of them. */
   private misplaced = false;
+  /** The places of that sheet the view did find: they hold for the next one when it leaves them out. */
+  private sure: { label: string; how: string; place: PlaceWishOf }[] = [];
   /** A question whose places are still looked for: the user has not seen it yet. */
   private looking: AgentQuestion | null = null;
   /** The rounds the user answered in this conversation, a size left empty included: the check's pass takes them as given. */
@@ -435,6 +437,7 @@ export class Questions {
     this.hold = null;
     this.approved = false;
     this.misplaced = false;
+    this.sure = [];
     this.answered = [];
     this.read.clear();
   }
@@ -473,7 +476,10 @@ export class Questions {
       const asked: AgentQuestion = { id, kind: 'ask', questions };
       // Open already while the places are looked for, so nothing sent along with the question builds past it.
       this.pending = asked;
-      const wished = parsed.data.questions.flatMap((entry, i) => (entry.measures ?? []).flatMap((measure, n) => (measure.place ? [{ i, n, label: measure.label, wish: measure.place }] : [])));
+      const wished = parsed.data.questions.flatMap((entry, i) => (entry.measures ?? []).flatMap((measure, n) => {
+        const wish = measure.place ?? this.sure.find((one) => one.label === measure.label && one.how === measure.how)?.place;
+        return wish ? [{ i, n, label: measure.label, how: measure.how, wish }] : [];
+      }));
       if (wished.length > 0) {
         this.looking = asked;
         const found = await this.find(wished.map(({ wish }) => wish)).catch(() => null);
@@ -484,8 +490,12 @@ export class Questions {
         });
         if (missed.length > 0 && !this.misplaced) {
           this.misplaced = true;
+          this.sure = wished.flatMap(({ label, how, wish }, k) => {
+            const place = found?.[k];
+            return place && !('miss' in place) ? [{ label, how, place: wish }] : [];
+          });
           this.pending = null;
-          return refusal(`Not shown yet: no sure place on the model for ${missed.join('; ')}. Call ${ASK_TOOL} again with the place put right, or without place for a size you do not know it of.`);
+          return refusal(`Not shown yet: no sure place on the model for ${missed.join('; ')}. Call ${ASK_TOOL} again with the place put right, or without place for a size you do not know it of.${this.sure.length > 0 ? ' The other places were found: keep them.' : ''}`);
         }
         const placed = new Map(wished.map(({ i, n }, k) => [`${String(i)}.${String(n)}`, found?.[k]]));
         this.pending = {
@@ -505,6 +515,7 @@ export class Questions {
         if (!found || missed.length > 0) unplaced = ` Without a dimension line on the model: ${found ? missed.join('; ') : 'the view did not answer'}. Leave that as it is.`;
       }
       this.misplaced = false;
+      this.sure = [];
     } else {
       const parsed = planInput.safeParse(fitPlan(args));
       if (!parsed.success) return refusal(`Invalid ${PLAN_TOOL} input: ${parsed.error.issues.map((issue) => issue.message).join('; ')}`.slice(0, 500));
