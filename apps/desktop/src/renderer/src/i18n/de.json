@@ -1429,6 +1429,11 @@
       "free": "Nachgemessen: überall mindestens {least} mm Spiel, gewollt sind {wanted} mm.",
       "tight": "Rot markiert: Dort bleiben nur {least} mm statt {wanted} mm Spiel; 99 % der Stellen haben {low} mm oder mehr. Mach den Schritt rückgängig und nimm mehr Spiel, wenn es dort klemmen würde.",
       "collides": "Rot markiert: Dort steckt der Scan bis zu {least} mm im Körper. Mach den Schritt rückgängig und nimm mehr Spiel oder eine andere Richtung.",
+      "meanwhile": {
+        "free": "Die Tasche in „{body}“ hat überall mindestens {least, number, ::.00} mm Spiel, gewollt sind {wanted, number, ::.00} mm.",
+        "tight": "Die Tasche in „{body}“ ist stellenweise eng: Dort bleiben nur {least, number, ::.00} mm statt {wanted, number, ::.00} mm Spiel; 99 % der Stellen haben {low, number, ::.00} mm oder mehr. Mach den Schritt rückgängig und nimm mehr Spiel, wenn es dort klemmen würde.",
+        "collides": "Der Scan passt nicht in die Tasche in „{body}“: Stellenweise steckt er bis zu {least, number, ::.00} mm im Körper. Mach den Schritt rückgängig und nimm mehr Spiel oder eine andere Richtung."
+      },
       "apart": "„{body}“ liegt nicht am Scan, es gibt kein Spiel zu messen.",
       "timeout": "SolidCraft hat die Tasche nicht rechtzeitig geschnitten und wurde neu gestartet. Dein Entwurf ist wie davor. Schneide Unnötiges vom Scan ab oder nimm mehr Spiel.",
       "refused": "Die Tasche ließ sich nicht aus „{body}“ schneiden."

@@ -585,12 +585,17 @@ export function cutPocket(id: string, body: string, t: TFunction): Promise<void>
     const room = await askScanWorker({ call: 'room', scan: id, positions: Float32Array.from(now.model.geometry.getAttribute('position').array), index: Uint32Array.from(index.array), clearance });
     if (room) attach(id, now);
     const { treeSelection, model: after } = useStudio.getState();
-    if (treeSelection?.kind !== 'scan' || treeSelection.id !== id || after.status !== 'ready') return;
+    if (after.status !== 'ready') return;
     if (!room) {
       useStudio.getState().setNotice({ tone: 'info', text: t('scan.pocket.apart', { body }) });
       return;
     }
     useStudio.setState({ scanRoom: { revision: after.revision, least: room.least, low: room.low, clearance, tight: room.tight.length > 0 ? lit(room.tight) : null } });
+    // The panel of the scan says it; with something else selected meanwhile nobody would hear that the thing jams.
+    if (treeSelection?.kind === 'scan' && treeSelection.id === id) return;
+    const { least, low } = room;
+    const jams = room.tight.length > 0;
+    useStudio.getState().setNotice({ tone: jams ? 'warning' : 'info', text: t(`scan.pocket.meanwhile.${least < 0 ? 'collides' : jams ? 'tight' : 'free'}`, { body, least: Math.abs(least), low, wanted: clearance }) });
   });
 }
 

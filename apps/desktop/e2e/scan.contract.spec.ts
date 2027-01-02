@@ -612,6 +612,16 @@ test('a pocket is cut for a scan and its room measured, one step to undo; that i
     await expect(room).toHaveCount(0);
     await expect(page.getByTestId('structure-body')).toHaveCount(1);
 
+    // The body selected while SolidCraft cuts: the room is said all the same.
+    await page.getByTestId('scan-pocket-hull').click();
+    await expect(page.getByTestId('scan-hull')).toBeVisible({ timeout: 60_000 });
+    await page.getByTestId('scan-pocket-cut').click();
+    await page.getByTestId('structure-body').click();
+    await expect(room).toHaveCount(0);
+    await expect(page.getByTestId('notice')).toContainText(/The pocket in "Holder" has at least 0\.\d\d mm of room everywhere, 0\.40 mm were wanted/, { timeout: 120_000 });
+    await undo();
+    await expect(page.getByTestId('structure-body')).toHaveCount(1);
+
     // The assistant reads the same scan by its tool, and cuts the same pocket.
     const say = async (text: string) => {
       // In a window as small as the runner's the project's tab took the assistant's place.
