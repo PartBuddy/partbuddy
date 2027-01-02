@@ -29,7 +29,7 @@ through another service.
 * **Profiles:** provider type, endpoint, model, key reference (the key itself stays in the Windows
   credential store via `@napi-rs/keyring`), data-policy flags (training default, data location).
 * **Detection:** parallel probes with short timeouts on the documented defaults: Strata
-  `127.0.0.1:8080` (`/health`, `/props`, `/status`), llama.cpp `:9931` and `:8080` (`/health`
+  `127.0.0.1:8080` (`/health`, `/props`, `/status`) and its desktop app `:47831` (`/api/health`, `/v1/models`), llama.cpp `:9931` and `:8080` (`/health`
   returns 503 while loading), Ollama `:11434` (`/api/tags`, `/api/ps`), LM Studio `:1234`
   (`/v1/models`), vLLM `:8000` (`/health`, `/v1/models`).
 * **Capability check before a session:** context limit (refuse agent sessions below a configured

@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { UpstreamTools } from '../src/main/agents/gateProxy';
 import { photoFile, photoNote } from '../src/main/agents/photoNote';
 import type { AgentEvent } from '../src/shared/contract';
-import { strataFromHealth } from '../src/main/local/strata';
+import { strataFromHealth, strataFromModels } from '../src/main/local/strata';
 
 import { LocalAgent, UNSEEN_PICTURE, usableModels } from '../src/main/local/localAgent';
 import { contextFor, findOllama, modelFromShow, modelNames } from '../src/main/local/ollama';
@@ -95,7 +95,7 @@ function fakeStrata(health: Record<string, unknown> = HEALTH) {
 
 describe('local models through Strata (F8)', () => {
   it('tells Strata from other servers on its port by /health', () => {
-    expect(strataFromHealth(HEALTH)).toEqual({ model: 'qwen3.8-flash-next-iq3_xxs', context: 131072, vision: true, keyNeeded: false, loaded: true, busy: false });
+    expect(strataFromHealth(HEALTH)).toEqual({ url: 'http://127.0.0.1:8080', model: 'qwen3.8-flash-next-iq3_xxs', context: 131072, vision: true, keyNeeded: false, loaded: true, busy: false });
     // llama.cpp answers /health on 8080 too, without "service".
     expect(strataFromHealth({ status: 'ok' })).toBeNull();
     expect(strataFromHealth({ ...HEALTH, max_context: 0, loaded: false })).toMatchObject({ context: null, loaded: false });
@@ -165,5 +165,81 @@ describe('local models through Strata (F8)', () => {
     const status = await local.refresh();
     expect(status.state).toBe('unavailable');
     expect(status.detail).toContain('API key');
+  });
+});
+
+// The Strata desktop app 0.2.49 on its own port, after app/host/server/index.mjs (/api/health, openai) and native-models.mjs (nativeModelEntries).
+const APP_HEALTH = { ok: true, uptimeSec: 812, backend: null, engine: { state: 'idle' }, clients: 1, ownWindow: true };
+const appRow = (id: string, status: object = { value: 'loaded' }, more: object = {}) => ({
+  id,
+  object: 'model',
+  owned_by: 'strata',
+  status,
+  architecture: { input_modalities: ['text', 'image'], output_modalities: ['text'] },
+  context_length: 65536,
+  meta: { instanceId: 'a1', gpus: [0], label: 'Qwen4 35B', aliases: [id, 'qwen4'], n_ctx: 65536 },
+  ...more,
+});
+const APP_MODELS = { object: 'list', data: [appRow('qwen4-35b-iq4_s'), appRow('qwen4', { value: 'loaded' }, { alias_of: 'qwen4-35b-iq4_s' })] };
+
+/** The app on :47831 with `models` (a number: that refusal) and, with `terminal`, `strata serve` on :8080 too. */
+function fakeStrataApp(models: object | number, terminal = false) {
+  const asked: { url: string; body: Record<string, unknown> }[] = [];
+  const serve = fakeStrata();
+  const fetchFn = ((input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
+    if (url.port === '8080' && terminal) return serve.fetchFn(input, init);
+    if (url.port !== '47831') return Promise.reject(new TypeError('fetch failed'));
+    if (url.pathname === '/api/health') return Promise.resolve(Response.json(APP_HEALTH));
+    if (url.pathname === '/v1/models') return Promise.resolve(typeof models === 'number' ? Response.json({ error: 'Invalid API key' }, { status: models }) : Response.json(models));
+    if (url.pathname === '/v1/chat/completions') {
+      asked.push({ url: url.href, body: JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as Record<string, unknown> });
+      url.port = '8080';
+      return serve.fetchFn(url, init);
+    }
+    return Promise.resolve(new Response('not found', { status: 404 }));
+  }) as typeof fetch;
+  return { fetchFn, asked };
+}
+
+describe('a model loaded in the Strata desktop app', () => {
+  const agentWith = (fetchFn: typeof fetch, events: AgentEvent[] = []) =>
+    new LocalAgent({ tools: () => Promise.resolve({ instructions: () => undefined, listTools: () => Promise.resolve([{ name: 'measure', inputSchema: { type: 'object', properties: {} } }]), callTool: () => Promise.resolve({ content: [] }) }), event: (event) => events.push(event), changed: () => undefined, log: () => undefined, choices: noChoices, fetch: fetchFn });
+
+  it('is offered and answers through the app, with tools and effort', async () => {
+    const app = fakeStrataApp(APP_MODELS);
+    const events: AgentEvent[] = [];
+    const local = agentWith(app.fetchFn, events);
+    const status = await local.refresh();
+    expect(status).toMatchObject({ state: 'ready', account: 'Strata', model: 'strata:qwen4-35b-iq4_s' });
+    expect(status.models).toEqual([{ id: 'strata:qwen4-35b-iq4_s', name: 'qwen4-35b-iq4_s · Strata', efforts: ['low', 'medium', 'high'], description: 'In memory · 64K context', context: 65536 }]);
+    await local.chooseModel({ model: 'strata:qwen4-35b-iq4_s', effort: 'high' }, false);
+    await local.send('Hello');
+    await vi.waitFor(() => expect(events.some((e) => e.type === 'done')).toBe(true));
+    expect(events.find((e) => e.type === 'done')).toMatchObject({ ok: true });
+    expect(app.asked[0]).toMatchObject({ url: 'http://127.0.0.1:47831/v1/chat/completions', body: { model: 'qwen4-35b-iq4_s', reasoning_effort: 'high' } });
+    expect((app.asked[0]?.body.tools as unknown[] | undefined)?.length).toBe(1);
+  });
+
+  it('stands beside a Strata started in the terminal', async () => {
+    const status = await agentWith(fakeStrataApp(APP_MODELS, true).fetchFn).refresh();
+    expect(status.models?.map((model) => model.id)).toEqual(['strata:qwen3.8-flash-next-iq3_xxs', 'strata:qwen4-35b-iq4_s']);
+  });
+
+  it('says what to do in Strata when a key is set or no model is loaded', async () => {
+    const locked = await agentWith(fakeStrataApp(401).fetchFn).refresh();
+    expect(locked.state).toBe('unavailable');
+    expect(locked.detail).toContain('Remove the API key in Strata');
+    const empty = await agentWith(fakeStrataApp({ object: 'list', data: [] }).fetchFn).refresh();
+    expect(empty.detail).toContain('no model is loaded');
+  });
+
+  it('reads context, pictures and state, and leaves aliases and the design demo out', () => {
+    // A model the app loads on the first request (lazyModelEntries), and a row of its demo mode, which has no native engine.
+    const rows = { data: [...APP_MODELS.data, appRow('ling-3', { value: 'unloaded', lazy_load: true }, { architecture: { input_modalities: ['text'] }, context_length: undefined }), { id: 'demo', object: 'model', owned_by: 'strata', meta: { mode: 'simulated' } }] };
+    expect(strataFromModels(rows).map(({ model, context, vision, loaded }) => ({ model, context, vision, loaded }))).toEqual([
+      { model: 'qwen4-35b-iq4_s', context: 65536, vision: true, loaded: true },
+      { model: 'ling-3', context: null, vision: false, loaded: false },
+    ]);
   });
 });
